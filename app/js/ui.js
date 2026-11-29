@@ -1096,7 +1096,7 @@ const UI = (() => {
       }
       if (hit.ext.type === 'equip' && window.EquipPanel) {
         if (window.QuestPanel && window.QuestPanel.closeCard) window.QuestPanel.closeCard();
-        window.EquipPanel.openCard(hit.ext.equip);
+        window.EquipPanel.openCard(hit.ext.equip, hit.ext._p);
       }
       return;
     }

@@ -311,7 +311,7 @@
   function hit(mx, my) {
     if (!map) return null;
     var tol = (window.CardLayout.markerSize(map.view.scale) * 0.8 / 2 + 4) / map.view.scale;
-    var best = null, bd = 1e18;
+    var best = null, bestPt = null, bd = 1e18;
     for (var i = 0; i < ITEMS.length; i++) {
       var it = ITEMS[i];
       if (!eLayers[it.kind]) continue;
@@ -326,12 +326,12 @@
           var dx = p[0] - mx, dy = p[1] - my;
           if (Math.abs(dx) <= tol && Math.abs(dy) <= tol) {
             var d = dx * dx + dy * dy;
-            if (d < bd) { bd = d; best = it; }
+            if (d < bd) { bd = d; best = it; bestPt = p; }
           }
         }
       }
     }
-    return best ? { type: 'equip', equip: best, _r: best, _p: null } : null;
+    return best ? { type: 'equip', equip: best, _r: best, _p: bestPt } : null;
   }
 
   /* 定位：飞到装备首个获取点（或指定点）；P4a：无宝箱点的纯营地掉落武器回落营地首个刷点 */
@@ -499,7 +499,7 @@
   }
 
   /* V1.6.1 调整5：hover 预览态机 hidden | preview | fixed（同 quest.js） */
-  var pv = { mode: 'hidden', ref: null };
+  var pv = { mode: 'hidden', ref: null, pt: null };
   var previewNow = false;
 
   /* P4a：openCard 入口归一——外部（搜索/测试/其他模块）可能传 dex 原始条目
@@ -530,13 +530,13 @@
     };
   }
 
-  function openCard(rawIt) {
+  function openCard(rawIt, initPt) {
     var it = normItem(rawIt);
     var card = document.getElementById('equipCard');
     var body = document.getElementById('equipCardBody');
     if (!card || !body) return;
     card.dataset.manual = '';   /* V1.6.1 调整i：新卡 → 清除手动态，重新避让 */
-    pv.mode = 'fixed'; pv.ref = it;   /* 点击路径默认固定态（onHoverExt 随后覆盖为 preview） */
+    pv.mode = 'fixed'; pv.ref = it; pv.pt = null;   /* 点击路径默认固定态（onHoverExt 随后覆盖为 preview） */
 
     var isEn = (window.I18N && window.I18N.getLang() === 'en');
     var kindCn = getCatName(it.kind);
@@ -683,7 +683,7 @@
     if (closer) closer.addEventListener('click', function (e) {
       e.stopPropagation();
       card.classList.add('hidden');
-      pv.mode = 'hidden'; pv.ref = null; previewNow = false;
+      pv.mode = 'hidden'; pv.ref = null; pv.pt = null; previewNow = false;
     });
     var cp = document.getElementById('eqCopy');
     if (cp) cp.addEventListener('click', function (e) {
@@ -694,19 +694,33 @@
         if (typeof UI !== 'undefined' && UI.toast) UI.toast((window.I18N ? window.I18N.t('toast.copied', '已复制：') : '已复制：') + cText);
       }
     });
+    var initIdx = -1;
+    if (initPt && allPts.length) {
+      for (var pi = 0; pi < allPts.length; pi++) {
+        if (allPts[pi] === initPt || (allPts[pi][0] === initPt[0] && allPts[pi][1] === initPt[1])) {
+          initIdx = pi;
+          break;
+        }
+      }
+    }
+    var activePt = (initIdx >= 0) ? allPts[initIdx]
+      : (allPts.length ? allPts[0] : (it.camps && it.camps.length ? locateCampPt(it, 0) : null));
+    pv.pt = activePt;
+    if (initIdx >= 0) {
+      var curChip = body.querySelector('.fp[data-eq-pt="' + initIdx + '"]');
+      if (curChip) curChip.classList.add('is-cur');
+    }
     var lf = document.getElementById('eqLocateFirst');
     if (lf) lf.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (allPts.length) locateByPoint(allPts[0]);
-      else {
-        /* P4a：无宝箱点的纯营地掉落武器 → 定位到首个营地刷点 */
-        var cp0 = locateCampPt(it, 0);
-        if (cp0) { locateByPoint(cp0); if (window.SpotMark) window.SpotMark.set(cp0); }
-        else if (typeof UI !== 'undefined' && UI.toast) UI.toast('未找到该武器的营地刷点坐标');
+      if (activePt) {
+        locateByPoint(activePt);
+        if (!allPts.length && window.SpotMark) window.SpotMark.set(activePt);
+      } else if (typeof UI !== 'undefined' && UI.toast) {
+        UI.toast(allPts.length ? '未找到该装备的坐标点' : '未找到该武器的营地刷点坐标');
       }
       positionCard();
     });
-    var activePt = allPts.length ? allPts[0] : (it.camps && it.camps.length ? locateCampPt(it, 0) : null);
     function syncEqNavBtn() {
       var nv = document.getElementById('eqNav');
       if (!nv || !activePt) return;
@@ -744,6 +758,7 @@
         var cp = locateCampPt(it, +btn.dataset.eqCamp);
         if (!cp) { if (typeof UI !== 'undefined' && UI.toast) UI.toast('未找到该营地刷点坐标'); return; }
         activePt = cp;
+        pv.pt = cp;
         syncEqNavBtn();
         body.querySelectorAll('.fp.is-cur').forEach(function (x) { x.classList.remove('is-cur'); });
         btn.classList.add('is-cur');
@@ -759,6 +774,7 @@
         var p = allPts[+btn.dataset.eqPt];
         if (!p) { if (typeof UI !== 'undefined' && UI.toast) UI.toast('定位失败：点位数据缺失（请 Ctrl+F5 强刷缓存后重试）'); return; }
         activePt = p;
+        pv.pt = p;
         syncEqNavBtn();
         body.querySelectorAll('.fp.is-cur').forEach(function (x) { x.classList.remove('is-cur'); });
         btn.classList.add('is-cur');
@@ -779,7 +795,7 @@
           LIVE.clearNav();
         }
       }
-      openCard(it);
+      openCard(it, activePt);
       if (map) map.draw();
       var dName = isEn ? (it.en || it.name) : it.name;
       if (typeof UI !== 'undefined' && UI.toast) {
@@ -814,15 +830,15 @@
     if (pv.mode === 'fixed') return;
     var mine = ext && ext.type === 'equip' ? ext.equip : null;
     if (mine) {
-      if (pv.mode === 'preview' && pv.ref === mine) return;
+      if (pv.mode === 'preview' && pv.ref === mine && pv.pt === (ext._p || null)) return;
       previewNow = true;
-      openCard(mine);
-      pv.mode = 'preview'; pv.ref = mine;
+      openCard(mine, ext._p);
+      pv.mode = 'preview'; pv.ref = mine; pv.pt = ext._p || null;
       previewNow = false;
     } else if (pv.mode !== 'hidden') {
       var card = document.getElementById('equipCard');
       if (card) card.classList.add('hidden');
-      pv.mode = 'hidden'; pv.ref = null;
+      pv.mode = 'hidden'; pv.ref = null; pv.pt = null;
     }
   }
 
@@ -830,7 +846,7 @@
   window.addEventListener('botw:blankclose', function () {
     var card = document.getElementById('equipCard');
     if (card) card.classList.add('hidden');
-    pv.mode = 'hidden'; pv.ref = null; previewNow = false;
+    pv.mode = 'hidden'; pv.ref = null; pv.pt = null; previewNow = false;
   });
 
   /* ---------- 搜索（装备并入 ui.js 索引） ---------- */
@@ -904,7 +920,7 @@
         window.ChestPanel.onChange(function () {
           if (map && map.draw) map.draw();
           var card = document.getElementById('equipCard');
-          if (card && !card.classList.contains('hidden') && pv.ref) openCard(pv.ref);
+          if (card && !card.classList.contains('hidden') && pv.ref) openCard(pv.ref, pv.pt);
         });
       }
       if (window.I18N && window.I18N.onChange) {
@@ -922,7 +938,7 @@
           }
           var card = document.getElementById('equipCard');
           if (card && !card.classList.contains('hidden') && pv.ref) {
-            openCard(pv.ref);
+            openCard(pv.ref, pv.pt);
           }
         });
       }
