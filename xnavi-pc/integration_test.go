@@ -19,7 +19,7 @@ func TestIntegration(t *testing.T) {
 	var e processEntry32W
 	t.Logf("sizeof(PROCESSENTRY32W) = %d", unsafe.Sizeof(e))
 
-	if findProcessPID("savagewind.exe") == 0 {
+	if len(findProcessPIDs("savagewind.exe")) == 0 {
 		t.Skip("Savage Wind 未运行，跳过集成验收")
 	}
 

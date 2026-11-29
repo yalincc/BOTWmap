@@ -77,96 +77,73 @@ type memRegion struct {
 // debugProbe 由 --debug 打开，用于排查进程枚举异常（不影响正常运行）。
 var debugProbe atomic.Bool
 
-// lastFallbackUnix / fallbackPID：兜底查询结果缓存 2 秒。
-// tick 里一拍会调用两次进程发现，必须复用结果，否则第二次会被限流挡掉。
-var (
-	lastFallbackUnix atomic.Int64
-	fallbackPID      atomic.Uint32
-)
+// lastBypassQuery 兜底查询（会起 tasklist 子进程）的限频时间戳，秒级。
+// 正常双击运行时根本走不到兜底，这条只为受限运行环境兜住开销。
+var lastBypassQuery atomic.Int64
 
 var (
-	procEnumMu   sync.Mutex
-	procEnumBuf  processEntry32W
-	memQueryMu   sync.Mutex
-	memQueryBuf  memoryBasicInformation
+	procEnumMu  sync.Mutex
+	procEnumBuf processEntry32W
+	memQueryMu  sync.Mutex
+	memQueryBuf memoryBasicInformation
 )
 
-// findProcessPID 按进程名精确匹配（大小写不敏感），返回第一个命中的 PID。
-func findProcessPID(want string) uint32 {
+// findProcessPIDs 按进程名精确匹配（大小写不敏感），返回**全部**命中的 PID。
+//
+// ★ 为什么是"全部"而不是"第一个"：Savage Wind 带启动参数时会自我重启一次
+// （savagewind.log 里 `[flags] ... restarting with them`），于是同时存在两个同名进程——
+// 先起来的那个只是等子进程的空壳（1 线程 / 10MB / 无窗口），真身在它派生的子进程里。
+// 取第一个必然锁到空壳，表现为「游戏进程未就绪」永久卡住。
+// 名字只负责"发现候选"，"是不是游戏主体"由能否读到游戏内存决定，见 locate.go attachGame。
+func findProcessPIDs(want string) []uint32 {
 	procEnumMu.Lock()
 	defer procEnumMu.Unlock()
 	dbg := debugProbe.Load()
 	e := &procEnumBuf
-	snap, _, snapErr := pCreateToolhelp32Snapshot.Call(th32csSnapProcess, 0)
-	if dbg {
-		fmt.Printf("  [probe] snapshot=0x%X err=%v sizeof=%d\n", snap, snapErr, unsafe.Sizeof(procEnumBuf))
-	}
+	snap, _, _ := pCreateToolhelp32Snapshot.Call(th32csSnapProcess, 0)
 	if snap == 0 || snap == ^uintptr(0) {
-		return 0
+		return nil
 	}
 	defer syscall.CloseHandle(syscall.Handle(snap))
 
+	var pids []uint32
+	seen := make(map[uint32]bool, 4)
 	e.Size = uint32(unsafe.Sizeof(procEnumBuf))
-	r, _, firstErr := pProcess32FirstW.Call(snap, uintptr(unsafe.Pointer(e)))
-	if dbg {
-		fmt.Printf("  [probe] first=%d err=%v first=%q\n", r, firstErr, syscall.UTF16ToString(e.ExeFile[:]))
-	}
-	if r == 0 {
-		return 0
-	}
-	n := 0
-	for {
-		name := syscall.UTF16ToString(e.ExeFile[:])
-		n++
-		if dbg && n <= 3 {
-			fmt.Printf("  [probe] proc[%d]=%q\n", n, name)
-		}
-		if strings.EqualFold(name, want) {
-			if dbg {
-				fmt.Printf("  [probe] hit pid=%d after %d\n", e.ProcessID, n)
-			}
-			return e.ProcessID
+	r, _, _ := pProcess32FirstW.Call(snap, uintptr(unsafe.Pointer(e)))
+	for r != 0 {
+		if strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), want) && !seen[e.ProcessID] {
+			seen[e.ProcessID] = true
+			pids = append(pids, e.ProcessID)
 		}
 		r, _, _ = pProcess32NextW.Call(snap, uintptr(unsafe.Pointer(e)))
-		if r == 0 {
-			break
-		}
 	}
 	if dbg {
-		fmt.Printf("  [probe] no hit, enumerated=%d\n", n)
+		fmt.Printf("  [probe] 名字命中 %d 个: %v\n", len(pids), pids)
+	}
+	if len(pids) > 0 {
+		return pids
 	}
 	// 兜底：某些受限运行环境（沙箱 / 作业对象）下 Toolhelp32Snapshot 只返回
 	// 本环境可见的少量进程，看不到用户手动启动的游戏。此时改用系统自带查询，
 	// 它在该环境下仍能看到完整进程表。正常双击运行时上面的枚举直接命中，
-	// 不会走到这里，零额外开销。
+	// 不会走到这里，零额外开销。兜底要起子进程，限频 2 秒一次。
 	now := time.Now().Unix()
-	last := lastFallbackUnix.Load()
-	if cached := fallbackPID.Load(); cached != 0 && now-last < 2 {
-		return cached
+	if now-lastBypassQuery.Load() < 2 {
+		return nil
 	}
-	if now-last >= 2 {
-		lastFallbackUnix.Store(now)
-		pid := findProcessPIDByQuery(want)
-		fallbackPID.Store(pid)
-		if dbg {
-			fmt.Printf("  [probe] fallback pid=%d\n", pid)
-		}
-		return pid
-	}
-	return 0
+	lastBypassQuery.Store(now)
+	return findProcessPIDsByQuery(want)
 }
 
-// findProcessPIDByQuery 用系统自带进程查询兜底（隐藏控制台窗口，不闪黑窗）。
-func findProcessPIDByQuery(want string) uint32 {
+// findProcessPIDsByQuery 用系统自带进程查询兜底（隐藏控制台窗口，不闪黑窗）。
+func findProcessPIDsByQuery(want string) []uint32 {
 	cmd := exec.Command("tasklist", "/FI", "IMAGENAME eq "+want, "/FO", "CSV", "/NH")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	out, err := cmd.Output()
-	if debugProbe.Load() {
-		fmt.Printf("  [probe] tasklist err=%v raw=%q\n", err, string(out))
-	}
 	if err != nil {
-		return 0
+		return nil
 	}
+	var pids []uint32
 	for _, line := range strings.Split(string(out), "\n") {
 		parts := strings.Split(line, "\",\"")
 		if len(parts) < 2 {
@@ -178,10 +155,13 @@ func findProcessPIDByQuery(want string) uint32 {
 		}
 		pid, e := strconv.Atoi(strings.Trim(parts[1], "\" \r\n"))
 		if e == nil && pid > 0 {
-			return uint32(pid)
+			pids = append(pids, uint32(pid))
 		}
 	}
-	return 0
+	if debugProbe.Load() {
+		fmt.Printf("  [probe] 兜底查询命中 %d 个: %v\n", len(pids), pids)
+	}
+	return pids
 }
 
 var singleInstanceMutex syscall.Handle

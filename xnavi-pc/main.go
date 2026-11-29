@@ -28,7 +28,7 @@ import (
 )
 
 // CoreVersion 遵循发布版本号（与模拟器版一致）。
-const CoreVersion = "v3.3.3"
+const CoreVersion = "v3.3.4"
 
 var (
 	loc         *locator
@@ -86,6 +86,7 @@ func main() {
 	fmt.Println("==============================================")
 	fmt.Println("  xnavi-pc · 旷野之息 PC 移植版 定位导航")
 	fmt.Println("  只读内存 / 不修改游戏 / 不改存档")
+	fmt.Println("  [core] 进程识别：按可读性择优（兼容 SWMM+ 双进程启动）")
 	fmt.Println("==============================================")
 
 	if !multiInst && !acquireSingleInstance("Local\\xnavi-core-v3") {

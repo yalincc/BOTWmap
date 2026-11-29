@@ -53,10 +53,8 @@ type locator struct {
 	mu sync.RWMutex
 	st locatorState
 
-	h          syscall.Handle
-	pid        uint32
-	procName   string
-	lastPidChk time.Time
+	h        syscall.Handle
+	procName string
 
 	// 当前锁
 	lock    chainLock
@@ -124,12 +122,40 @@ func newLocator(name string) *locator {
 	return l
 }
 
-// resolvePID 优先用手动指定的 PID（--pid），否则自动发现游戏进程。
-func resolvePID(want string) uint32 {
-	if manualPID != 0 {
-		return manualPID
+// attachGame 找到一个「可定位的游戏进程」并返回它的只读句柄。
+//
+// ★ 身份判据只有一条：能读到游戏主体内存（guestBase 起 16 字节）。
+// 进程名只负责"发现候选"，不负责"认定身份"。Savage Wind 带启动参数时会自我重启一次，
+// 于是同时存在两个同名进程：先起来的是等子进程的空壳（1 线程 / 10MB / 无窗口），
+// 真身在它派生的子进程里。这里逐个试读，第一个读得通的就是真身——判据唯一，
+// 不需要窗口、内存量之类的打分排序。
+//
+// 返回：pid / 句柄（都读不到为 0）/ 候选个数（0 = 根本没有同名进程，用于区分提示文案）。
+func attachGame(name string) (uint32, syscall.Handle, int) {
+	cands := []uint32{manualPID}
+	if manualPID == 0 {
+		cands = findProcessPIDs(name)
 	}
-	return findProcessPID(want)
+	dbg := debugProbe.Load()
+	for _, pid := range cands {
+		h := openProcessRO(pid)
+		if h == 0 {
+			if dbg {
+				fmt.Printf("  [probe] pid %d 打不开（权限不足或正在退出），跳过\n", pid)
+			}
+			continue
+		}
+		// 试读一次 guest 映射：读得到 = 游戏主体；读不到 = 空壳 / 正在启动或退出。
+		if _, ok := readProcess(h, chainGuestBase, 16); !ok {
+			syscall.CloseHandle(h)
+			if dbg {
+				fmt.Printf("  [probe] pid %d 无 guest 映射（非游戏主体），跳过\n", pid)
+			}
+			continue
+		}
+		return pid, h, len(cands)
+	}
+	return 0, 0, len(cands)
 }
 
 // snapshot 供 /pos 与 status.json 读取。
@@ -391,12 +417,12 @@ func (l *locator) tick() {
 	l.checkCalibration()
 
 	// 句柄存活时快速校验进程是否已退出（GetExitCodeProcess）。
+	// 游戏退出 / 重启都靠这一条：旧句柄一失效就丢锁，下一拍 attachGame 重新挑真身。
 	if l.h != 0 {
 		var exitCode uint32
 		if err := syscall.GetExitCodeProcess(l.h, &exitCode); err == nil && exitCode != 259 /* STILL_ACTIVE */ {
 			syscall.CloseHandle(l.h)
 			l.h = 0
-			l.pid = 0
 			l.dropLock("游戏进程已退出")
 			l.shrineMode = false
 			l.hasPrev = false
@@ -410,47 +436,17 @@ func (l *locator) tick() {
 		}
 	}
 
-	// 每 2 秒核对进程是否还是同一个（游戏重启后 PID 会变）。
-	if time.Since(l.lastPidChk) > 2*time.Second {
-		l.lastPidChk = time.Now()
-		if pid := resolvePID(l.procName); pid == 0 || (l.pid != 0 && pid != l.pid) {
-			if l.h != 0 {
-				syscall.CloseHandle(l.h)
-				l.h = 0
-			}
-			l.pid = 0
-			l.dropLock("游戏进程变化")
-			l.shrineMode = false
-			l.hasPrev = false
-			l.cache = nil
-			l.fp = ""
-			l.mu.Lock()
-			l.st.PID = 0
-			l.mu.Unlock()
-		}
-	}
-
 	if l.h == 0 {
-		pid := resolvePID(l.procName)
-		if pid == 0 {
-			l.markOffline("等待 Savage Wind 启动")
-			return
-		}
-		h := openProcessRO(pid)
+		pid, h, cand := attachGame(l.procName)
 		if h == 0 {
-			l.markOffline("无法只读打开游戏进程")
-			return
-		}
-		// ★ 进程刚退出时，Windows 还没把它从进程表摘掉，OpenProcess 仍会成功。
-		// 必须试读一次 guest 映射，确认真的可用，否则会把"正在死的进程"当成新进程
-		// 反复附加 + 空扫一次静态区（2026-11-06 实测到的假附加）。
-		if _, ok := readProcess(h, chainGuestBase, 16); !ok {
-			syscall.CloseHandle(h)
-			l.markOffline("游戏进程未就绪（正在启动或退出）")
+			if cand == 0 {
+				l.markOffline("等待 Savage Wind 启动")
+			} else {
+				l.markOffline("检测到 Savage Wind 进程，尚未就绪（启动中或已退出）")
+			}
 			return
 		}
 		l.h = h
-		l.pid = pid
 		setGameExePath(processExePath(h))
 		l.cache = loadChainCache()
 		l.fp = ""
