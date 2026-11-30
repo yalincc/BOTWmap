@@ -78,3 +78,23 @@ app/assets/tiles/4_*.webp
 app/assets/tiles/5_*.webp
 app/assets/tiles/6_*.webp
 app/assets/tiles/7_*.webp
+
+# xnavi-rc（合并新版，2026-11-30）：只入源码+参考表，产物/运行文件/文档不入库
+xnavi-rc/docs/
+xnavi-rc/core/*.exe
+xnavi-rc/core/*.log
+xnavi-rc/core/*.err
+xnavi-rc/core/status.json
+xnavi-rc/core/known_*.json
+xnavi-rc/core/chain_cache*.json
+xnavi-rc/core/diagnostics/
+xnavi-rc/core/data/*
+!xnavi-rc/core/data/progress_points.json
+!xnavi-rc/core/data/save_stats.json
+
+# xnavi-rc 前端与构建产物（2026-11-30）
+xnavi-rc/frontend/node_modules/
+xnavi-rc/frontend/dist/
+xnavi-rc/build/bin/
+xnavi-rc/*.log
+xnavi-rc/xnavi-core-out.log

@@ -371,13 +371,28 @@ const LIVE = (() => {
         const dx = p.mx - L.lastMx;
         const dy = p.my - L.lastMy;
         const d = Math.hypot(dx, dy);
-        // 位移有效判断：0.8px ~ 120px（约 0.4m ~ 60m 走动/奔跑/风弹，排除原地静止微抖与传送）
-        if (d >= 0.8 && d <= 120) {
-          smooth.targetHeading = Math.atan2(dy, dx) * 180 / Math.PI;
+        // 位移门限 1.5px（≈0.75m）：低于它视为原地微抖，不动朝向——站着不动箭头不会乱晃
+        if (d >= 1.5 && d <= 120) {
+          const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+          // 方向一致性门限：与当前朝向差 <5° 不更新，抑制来回抖；真转身会超过
+          const cur = (typeof smooth.targetHeading === 'number') ? smooth.targetHeading : null;
+          const diff = (cur == null) ? 999 : Math.abs(((ang - cur + 540) % 360) - 180);
+          if (diff >= 5) smooth.targetHeading = ang;
         }
       }
-      if (typeof p.camFacing === 'number' && !isNaN(p.camFacing)) {
+      // ★ 视野扇形按"版本"分流（老大口径）：
+      //   PC 移植版（family=pc）→ 有真实相机，开扇形；
+      //   模拟器（family=emu）→ 没有相机数据，永远不画假扇形。
+      // 用平台判据而不是逐帧 hasCam，避免 PC 版某帧没算出相机时扇形闪一下。
+      // 老 core 没有 family 字段：按 hasCam 兜底，行为不回归。
+      const fam = (typeof p.family === 'string') ? p.family
+        : (p.hasCam === true ? 'pc' : 'emu');
+      L.fovEnabled = (fam === 'pc');
+      if (L.fovEnabled && typeof p.camFacing === 'number' && !isNaN(p.camFacing)) {
         smooth.targetCamFacing = p.camFacing;
+      } else if (!L.fovEnabled) {
+        smooth.targetCamFacing = null;
+        L.camFacing = null;
       }
       L.lastMx = p.mx;
       L.lastMy = p.my;
@@ -434,6 +449,7 @@ const LIVE = (() => {
       if (failCnt >= 5) {
         L.heading = null;
         L.camFacing = null;
+        L.fovEnabled = null;
         L.lastMx = null;
         L.lastMy = null;
         smooth.targetHeading = null;
@@ -1347,7 +1363,8 @@ const LIVE = (() => {
     const radDot = L.verified ? 7 : 5;
 
     // 玩家位置：优先走高级设置统一渲染器（视野扇形 + 自定义箭头/阴影），缺失时回退内置逻辑
-    const fovAngle = (typeof L.camFacing === 'number') ? L.camFacing : L.heading;
+    // 视野扇形只看平台：PC 移植版才有；模拟器一律 null（只画箭头，老套路）
+    const fovAngle = (L.fovEnabled && typeof L.camFacing === 'number') ? L.camFacing : null;
     if (window.BOTW_ADV && typeof window.BOTW_ADV.drawPlayer === 'function') {
       rad = window.BOTW_ADV.drawPlayer(ctx, px, py, {
         verified: !!L.verified,

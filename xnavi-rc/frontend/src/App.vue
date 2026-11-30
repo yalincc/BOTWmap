@@ -1,0 +1,172 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import NormalView from './views/NormalView.vue'
+import AdvancedView from './views/AdvancedView.vue'
+import * as core from './composables/useCore'
+
+const mode = ref(location.hash.startsWith('#advanced') ? 'advanced' : 'normal')
+// 支持 #advanced/relocate 这类深链（截图核对与"直接打开某一页"用）
+const tab = ref((location.hash.match(/^#advanced\/([a-z]+)/) || [])[1] || 'logs')
+const settingsOpen = ref(false)
+const toast = ref('')
+let toastTimer = null
+let pollTimer = null
+let progTimer = null
+
+// ---------- 主题 ----------
+const THEMES = [
+  { id: 'parchment', name: '羊皮纸', bg: '#F7F5F0', accent: '#3D6B52' },
+  { id: 'sheikah', name: '希卡石板', bg: '#111720', accent: '#22D3EE' },
+  { id: 'mist', name: '旷野晨雾', bg: '#F2F4F8', accent: '#2563EB' },
+  { id: 'emerald', name: '深海翠影', bg: '#111B17', accent: '#52B788' }
+]
+const theme = ref(localStorage.getItem('xnavi.theme') || 'parchment')
+const custom = ref(JSON.parse(localStorage.getItem('xnavi.custom') || '{"winBg":"#F7F5F0","cardBg":"#FFFFFF","accent":"#3D6B52","text":"#222724"}'))
+const customOn = ref(localStorage.getItem('xnavi.customOn') === '1')
+const showCustom = ref(false)
+
+const rootStyle = computed(() => {
+  if (!customOn.value) return {}
+  const c = custom.value
+  return {
+    '--win-bg': c.winBg, '--card-bg': c.cardBg, '--accent': c.accent,
+    '--text-primary': c.text, '--subtle-bg': c.winBg, '--log-bg': c.winBg
+  }
+})
+
+function setTheme(id) {
+  theme.value = id
+  customOn.value = false
+  localStorage.setItem('xnavi.theme', id)
+  localStorage.setItem('xnavi.customOn', '0')
+}
+function applyCustom() {
+  customOn.value = true
+  localStorage.setItem('xnavi.custom', JSON.stringify(custom.value))
+  localStorage.setItem('xnavi.customOn', '1')
+}
+
+// ---------- 开关（即时生效，先落本地） ----------
+const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true}'))
+function setOpt(k) {
+  localStorage.setItem('xnavi.opts', JSON.stringify(opts.value))
+  showToast('已保存')
+}
+
+// ---------- toast ----------
+function showToast(msg) {
+  toast.value = msg
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast.value = '' }, 1800)
+}
+function copyTheme() {
+  const txt = JSON.stringify({ theme: theme.value, custom: custom.value }, null, 2)
+  navigator.clipboard?.writeText(txt).then(() => showToast('主题 JSON 已复制')).catch(() => showToast('复制失败'))
+}
+
+// ---------- 窗口控制 ----------
+function minimise() { window.runtime?.WindowMinimise?.() }
+function closeWin() { window.runtime?.Quit?.() }
+
+// ---------- 数据轮询 ----------
+onMounted(async () => {
+  await core.ensureCore()   // 找不到 core 就通过 Wails 绑定拉起它
+  try { core.lockVersion(await window.go?.main?.App?.Version?.()) } catch (e) { /* 浏览器调试无绑定 */ }
+  await core.refresh()
+  await core.refreshProgress()
+  await core.initLogs()
+  pollTimer = setInterval(core.refresh, 600)
+  progTimer = setInterval(core.refreshProgress, 5000)
+})
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (progTimer) clearInterval(progTimer)
+})
+
+function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.value = false }
+</script>
+
+<template>
+  <div class="app-window" id="appWin" :data-theme="theme" :style="rootStyle">
+    <header class="titlebar">
+      <div class="brand-zone">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 19 21 12 16.5 5 21 12 2" />
+          </svg>
+        </div>
+        <span class="brand-name">Xnavi</span>
+        <span class="ed-tag" v-if="core.family.value === 'pc'">PC</span>
+        <button class="ver-chip" title="版本">
+          <span class="mono">{{ core.version.value }}</span>
+        </button>
+      </div>
+
+      <div class="segmented" :data-mode="mode">
+        <div class="seg-slider"></div>
+        <button class="seg-opt" :class="{ active: mode === 'normal' }" @click="mode = 'normal'">普通模式</button>
+        <button class="seg-opt" :class="{ active: mode === 'advanced' }" @click="mode = 'advanced'">高级模式</button>
+      </div>
+
+      <div class="win-controls">
+        <button class="icon-btn" title="设置" @click.stop="settingsOpen = !settingsOpen">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <button class="icon-btn" title="最小化" @click="minimise">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        </button>
+        <button class="icon-btn close" title="关闭" @click="closeWin">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 设置浮层 -->
+    <div v-if="settingsOpen" class="popover" @click.stop>
+      <div class="pop-head">
+        <span>设置</span>
+        <button class="icon-btn" style="width:20px;height:20px;" @click="settingsOpen = false">✕</button>
+      </div>
+      <div class="pop-sec">外观主题　<button class="text-link" style="font-size: var(--fs-xs);" @click="showCustom = !showCustom">自定义配色 ▾</button></div>
+      <div class="theme-grid">
+        <button v-for="t in THEMES" :key="t.id" class="theme-btn" :class="{ active: theme === t.id && !customOn }" @click="setTheme(t.id)">
+          <span class="swatch"><i :style="{ background: t.bg }"></i><i :style="{ background: t.accent }"></i></span>{{ t.name }}
+        </button>
+      </div>
+      <div v-if="showCustom" class="custom-theme-box">
+        <div class="color-grid">
+          <label class="color-item"><span>窗口底色</span><input type="color" v-model="custom.winBg" @input="applyCustom" /></label>
+          <label class="color-item"><span>卡片底色</span><input type="color" v-model="custom.cardBg" @input="applyCustom" /></label>
+          <label class="color-item"><span>主题强调</span><input type="color" v-model="custom.accent" @input="applyCustom" /></label>
+          <label class="color-item"><span>文字主色</span><input type="color" v-model="custom.text" @input="applyCustom" /></label>
+        </div>
+        <div style="display:flex; gap:5px; justify-content:flex-end; padding-top:2px;">
+          <button class="sm-btn" style="height:22px; font-size: var(--fs-xs);" @click="copyTheme">导出 JSON</button>
+        </div>
+      </div>
+
+      <label class="pop-row"><span>定位成功后自动打开地图</span>
+        <span class="sw"><input type="checkbox" v-model="opts.autoMap" @change="setOpt('autoMap')" /><span class="sw-track"><i></i></span></span>
+      </label>
+      <label class="pop-row"><span>自动同步存档</span>
+        <span class="sw"><input type="checkbox" v-model="opts.autoSave" @change="setOpt('autoSave')" /><span class="sw-track"><i></i></span></span>
+      </label>
+      <label class="pop-row"><span>优先使用离线地图</span>
+        <span class="sw"><input type="checkbox" v-model="opts.preferLocal" @change="setOpt('preferLocal')" /><span class="sw-track"><i></i></span></span>
+      </label>
+      <label class="pop-row"><span>启动时检查更新</span>
+        <span class="sw"><input type="checkbox" v-model="opts.autoUpdate" @change="setOpt('autoUpdate')" /><span class="sw-track"><i></i></span></span>
+      </label>
+    </div>
+
+    <div class="window-body" @click="settingsOpen = false">
+      <NormalView v-if="mode === 'normal'" @open-logs="goLogs" />
+      <AdvancedView v-else :model-tab="tab" />
+    </div>
+
+    <div class="toast" :class="{ show: !!toast }">{{ toast }}</div>
+  </div>
+</template>
