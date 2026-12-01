@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "generated": "2026-12-01T23:03:22+0800",
+  "filesUrl": "https://botw.yalin.site/update/files/",
+  "nav": {
+    "version": "v4.0.0-rc1",
+    "notes": [],
+    "files": [
+      {
+        "p": "README.txt",
+        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
+        "s": 1866
+      },
+      {
+        "p": "START-CORE.bat",
+        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
+        "s": 216
+      },
+      {
+        "p": "TROUBLESHOOTING.md",
+        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
+        "s": 13030
+      },
+      {
+        "p": "data/progress_points.json",
+        "h": "ad9239ca4af3e957e36e50591cbef75dcc34332e860c05baa1156ea0727825ec",
+        "s": 133995
+      },
+      {
+        "p": "data/save_stats.json",
+        "h": "2aeb10d71d20ffb44a00714d26fd29194491c8dbeb9c03ce630dc50ba7d1fb8c",
+        "s": 23546
+      },
+      {
+        "p": "xnavi-core.exe",
+        "h": "54958611742d65d9cd2f18b79568a71e9dc9ff616787feb8073c8bc3fee57251",
+        "s": 8137216
+      },
+      {
+        "p": "xnavi.exe",
+        "h": "f8aca1739b20078a9fc81a16f24e905a3660cd52bba3e34f44f676da6a7f9b1b",
+        "s": 12905472
+      }
+    ],
+    "count": 7,
+    "bytes": 21215341
+  }
+}
