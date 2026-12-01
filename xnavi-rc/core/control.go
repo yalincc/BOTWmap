@@ -155,7 +155,8 @@ func (s *server) handleControl(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleProcesses 列出可定位的游戏进程（Q5 手动选进程）。
-// 目前只列 Savage Wind；模拟器三家的候选留给后续"手动指定模拟器实例"。
+// 四把钥匙各探一次：只返回"在跑"的进程，并标注 loaded（是否真的加载了游戏内存）。
+// 前端据此让用户在多个候选里手动指定，而不是只列 Savage Wind。
 func (s *server) handleProcesses(w http.ResponseWriter, r *http.Request) {
 	corsHeaders(w)
 	type item struct {
@@ -165,8 +166,33 @@ func (s *server) handleProcesses(w http.ResponseWriter, r *http.Request) {
 		Key    string `json:"key"`
 	}
 	items := []item{}
-	for _, c := range (&savageWindKey{}).Probe() {
-		items = append(items, item{PID: c.PID, Exe: c.Exe, Loaded: c.GameLoaded, Key: "savagewind"})
+	seen := map[uint32]bool{}
+	add := func(pid uint32, exe, key string, loaded bool) {
+		if pid == 0 || seen[pid] {
+			return
+		}
+		seen[pid] = true
+		items = append(items, item{PID: pid, Exe: exe, Loaded: loaded, Key: key})
+	}
+	// 1) 先用探测器列出"真正加载了游戏"的进程（loaded=true 优先，手动指定才有效）。
+	for _, k := range allKeys() {
+		for _, c := range k.Probe() {
+			add(c.PID, c.Exe, k.ID(), c.GameLoaded)
+		}
+	}
+	// 2) 再补上系统里在跑、但还没加载游戏的相关进程（loaded=false，让用户看得见"系统进程"）。
+	//    只列这四款程序的进程名，不列无关系统进程，避免几十条噪音。
+	for _, pid := range findPidsLoose("cemu") {
+		add(pid, "cemu", "cemu", false)
+	}
+	for _, pid := range findPidsLoose("ryujinx") {
+		add(pid, "ryujinx", "ryujinx", false)
+	}
+	for _, pid := range findPidsLoose("eden") {
+		add(pid, "eden", "eden", false)
+	}
+	for _, pid := range findPidsLoose("savagewind") {
+		add(pid, "savagewind", "savagewind", false)
 	}
 	writeJSON(w, map[string]any{"ok": true, "items": items})
 }
@@ -177,10 +203,11 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 	corsHeaders(w)
 	if r.Method == http.MethodGet {
 		writeJSON(w, map[string]any{
-			"ok":      true,
-			"cemu":    cemuSaveDirOverride,
-			"ryujinx": ryujinxSaveDirOverride,
-			"eden":    edenSaveDirOverride,
+			"ok":          true,
+			"savagewind":  savageWindSaveDirOverride,
+			"cemu":        cemuSaveDirOverride,
+			"ryujinx":     ryujinxSaveDirOverride,
+			"eden":        edenSaveDirOverride,
 		})
 		return
 	}
@@ -189,20 +216,43 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Cemu    string `json:"cemu"`
-		Ryujinx string `json:"ryujinx"`
-		Eden    string `json:"eden"`
+		Key        string `json:"key"`   // 单行保存时指定：savagewind|cemu|ryujinx|eden
+		Path       string `json:"path"`  // 单行保存时的路径
+		SavageWind string `json:"savagewind"`
+		Cemu       string `json:"cemu"`
+		Ryujinx    string `json:"ryujinx"`
+		Eden       string `json:"eden"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, map[string]any{"ok": false, "error": "bad json"})
 		return
 	}
-	setCemuSaveDirOverride(req.Cemu)
-	setRyujinxSaveDirOverride(req.Ryujinx)
-	setEdenSaveDirOverride(req.Eden)
+	setOne := func(key, path string) {
+		switch key {
+		case "savagewind":
+			setSavageWindSaveDirOverride(path)
+		case "cemu":
+			setCemuSaveDirOverride(path)
+		case "ryujinx":
+			setRyujinxSaveDirOverride(path)
+		case "eden":
+			setEdenSaveDirOverride(path)
+		}
+	}
+	if req.Key != "" {
+		// 单行保存：只动指定平台，不碰其他三行未保存的输入。
+		setOne(req.Key, req.Path)
+		logInfo("/save-dirs: %s=%q (single)", req.Key, req.Path)
+	} else {
+		// 整体设置（兼容旧调用）。
+		setSavageWindSaveDirOverride(req.SavageWind)
+		setCemuSaveDirOverride(req.Cemu)
+		setRyujinxSaveDirOverride(req.Ryujinx)
+		setEdenSaveDirOverride(req.Eden)
+		logInfo("/save-dirs: savagewind=%q cemu=%q ryujinx=%q eden=%q", req.SavageWind, req.Cemu, req.Ryujinx, req.Eden)
+	}
 	if progress != nil {
 		progress.refresh()
 	}
-	logInfo("/save-dirs: cemu=%q ryujinx=%q eden=%q", req.Cemu, req.Ryujinx, req.Eden)
 	writeJSON(w, map[string]any{"ok": true})
 }

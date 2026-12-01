@@ -25,7 +25,12 @@ func init() {
 func (p *ryujinxPlatform) Name() string { return "Ryujinx" }
 
 func (p *ryujinxPlatform) Attach() bool {
-	pid := findPid("ryujinx")
+	pid := uint32(0)
+	if ids := findPidsLoose("ryujinx"); len(ids) > 0 {
+		pid = ids[0]
+	} else {
+		pid = findPid("ryujinx") // 受限环境兜底（前缀匹配）
+	}
 	if pid == 0 {
 		if p.h != 0 {
 			closeHandle(p.h)

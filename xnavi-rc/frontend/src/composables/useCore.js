@@ -27,11 +27,33 @@ export const savePath = ref('')
 export const pos = reactive({ ok: false, gx: 0, gy: 0, gz: 0 })
 export const counts = reactive({ shrine: [0, 0], korok: [0, 0] })
 export const saveSource = ref('')
+export const saveKey = ref('')     // 当前真实存档所属平台钥匙
 
 export const logs = ref([])
 export const version = ref('')
+export const verified = ref(false)   // 是否完全锁定（自动打开地图的判据）
+export const lanUrl = ref('')        // core 算好的局域网地址（/pos.lanUrl，默认路由 IPv4）
+export const savePathReal = ref('')  // 当前真实存档路径（/pos.save）
+export const saveMtime = ref(0)      // 存档修改时间（/progress.saveMtime）
+export const playtime = ref('')      // 游戏时长
+export const gameVer = ref('')       // 游戏版本（暂用 core 上报）
+export const emuVer = ref('')        // 模拟器版本（暂用 core 上报）
+
+// 存档信息：直接读 status.json（对齐 v3.3.4），比 /pos 可靠
+export const saveInfo = reactive({ save: '', saveSource: '', saveMtime: 0, playtime: 0, key: '', emuVer: '' })
+export async function refreshSaveInfo() {
+  const w = window
+  if (!w.go?.main?.App?.SaveInfo) return saveInfo
+  try {
+    const j = await w.go.main.App.SaveInfo()
+    if (j) Object.assign(saveInfo, j)
+  } catch (e) { /* 忽略抖动 */ }
+  return saveInfo
+}
 
 let versionLocked = false
+let mapAutoOpened = false  // 本会话是否已自动开过网页（只开一次）
+let mapArmed = false       // 用户主动点了定位，等待锁定后开网页
 
 // lockVersion 由 App 用 Go 侧版本号锁定，避免被 core 的 /pos 覆盖（core 仍报旧的 v3.3.4）
 export function lockVersion(v) {
@@ -71,8 +93,31 @@ async function jpost(path, body) {
   return await r.json()
 }
 
+// ---- 打开在线地图：走系统默认浏览器（Wails 绑定），不是 WebView2 内置窗口 ----
+export function openMap() {
+  const w = window
+  if (w.go?.main?.App?.OpenMap) {
+    try { w.go.main.App.OpenMap(); return } catch (e) { /* 下面兜底 */ }
+  }
+  window.open('https://botw.yalin.site/?follow=1&game=botw', '_blank')
+}
+
+// 用系统默认浏览器打开外部链接（网盘 / GitHub / 官网）。
+export function openUrl(url) {
+  const w = window
+  if (w.go?.main?.App?.OpenUrl) {
+    try { w.go.main.App.OpenUrl(url); return } catch (e) { /* 下面兜底 */ }
+  }
+  window.open(url, '_blank')
+}
+
+// resetMapAutoOpen 保留给外部显式复位（默认不用；整个会话只自动开一次网页）
+export function resetMapAutoOpen() { mapAutoOpened = false; mapArmed = false }
+
 // ---- 轮询：一次拿齐 control + pos ----
-export async function refresh() {  if (!api.value) { await discover(); if (!api.value) return }
+// core 没启动（api 为空）时直接返回——界面显示待命，探端口只在用户点定位时做。
+export async function refresh() {
+  if (!api.value) return
   try {
     const [c, p] = await Promise.all([jget('/control'), jget('/pos')])
     if (c && c.locate) {
@@ -94,6 +139,23 @@ export async function refresh() {  if (!api.value) { await discover(); if (!api.
       pos.gz = src.gz || 0
       if (p.ver && !versionLocked) version.value = p.ver
       if (p.saveSource) saveSource.value = p.saveSource
+      if (p.saveKey) saveKey.value = p.saveKey
+      if (p.lanUrl) lanUrl.value = p.lanUrl
+      if (p.save) savePathReal.value = p.save
+      if (p.saveMtime) saveMtime.value = p.saveMtime
+      if (p.playtime !== undefined) playtime.value = p.playtime
+      if (p.emuVer) emuVer.value = p.emuVer
+      if (p.gameVer) gameVer.value = p.gameVer
+      const nowVerified = !!p.verified
+      // 只有"用户主动点定位"武装过、且本会话还没开过，才在刚锁定时开一次网页
+      if (mapArmed && !mapAutoOpened && nowVerified && !verified.value) {
+        mapAutoOpened = true
+        mapArmed = false
+        let opts = {}
+        try { opts = JSON.parse(localStorage.getItem('xnavi.opts') || '{}') } catch (e) { /* 忽略 */ }
+        if (opts.autoMap !== false) openMap()
+      }
+      verified.value = nowVerified
     }
     connected.value = true
   } catch (e) {
@@ -114,9 +176,34 @@ export async function refreshProgress() {
 }
 
 // ---- 动作 ----
-// startLocate 开始定位。pid = 指定进程；platform = 指定平台（"auto" 恢复自动）。
+// 启动时若发现"已经存在的 core"（上次残留的进程），先停掉它的定位，保证界面干净待命。
+// 注意：不杀进程（存档/地图服务要留着），只关定位模块。
+export async function ensureFreshStart() {
+  if (!(await discover())) return   // 没有 core 是最理想状态，什么都不用做
+  try { await jpost('/control', { target: 'locate', action: 'stop' }) } catch (e) { /* 忽略 */ }
+  verified.value = false
+  mapArmed = false
+}
+
+// startCore 拉起 core 并等它就绪。GUI 启动时不调用，只有用户点定位才走这里。
+async function startCore() {
+  if (api.value && await discover()) return true
+  const w = window
+  if (!w.go?.main?.App?.StartCore) return false   // 浏览器调试态没有 core，直接失败
+  try { await w.go.main.App.StartCore() } catch (e) { /* 下面重试兜底 */ }
+  for (let i = 0; i < 24; i++) {
+    await new Promise(r => setTimeout(r, 250))
+    if (await discover()) return true
+  }
+  return false
+}
+
+// startLocate 开始定位：先按需拉起 core，再开启定位。
+// pid = 指定进程；platform = 指定平台（"auto" 恢复自动）。
 export async function startLocate(targetPid, platform) {
-  if (!api.value && !(await discover())) return false
+  if (!(await startCore())) return false
+  // 用户主动点定位 → 武装一次性自动开网页（锁定成功后开一次，之后本会话不再开）
+  if (!mapAutoOpened) mapArmed = true
   const body = { target: 'locate', action: 'start' }
   if (targetPid) body.pid = targetPid
   if (platform) body.key = platform
@@ -125,7 +212,7 @@ export async function startLocate(targetPid, platform) {
   return true
 }
 
-// 导出诊断包：Wails 环境下由 Go 写文件并选中；浏览器调试时退化为复制日志。
+// 导出诊断包（zip）：Wails 环境下由 Go 写文件；浏览器调试时退化为复制日志。
 export async function exportDiag() {
   const w = window
   if (w.go?.main?.App?.ExportDiagnostics) {
@@ -135,9 +222,29 @@ export async function exportDiag() {
   try { await navigator.clipboard.writeText(txt); return '日志已复制' } catch (e) { return '导出失败' }
 }
 
+// 上传反馈给作者（标签 + 附注 + 脱敏诊断摘要），沿用旧版 /api/diag 接口。
+export async function uploadDiag(tags, note) {
+  const w = window
+  if (w.go?.main?.App?.UploadDiagnostics) {
+    try { return await w.go.main.App.UploadDiagnostics(tags, note) } catch (e) { return '发送失败: ' + e }
+  }
+  return '浏览器调试模式不支持发送'
+}
+
+// 真网络自检：回环 HTTP + 系统代理 + 局域网地址（Go 侧实测）。
+export async function networkCheck() {
+  const w = window
+  if (w.go?.main?.App?.NetworkCheck) {
+    try { return await w.go.main.App.NetworkCheck() } catch (e) { return null }
+  }
+  return null
+}
+
 export async function stopLocate() {
   if (!api.value) return
   await jpost('/control', { target: 'locate', action: 'stop' })
+  mapArmed = false          // 停止即取消武装；已开过也不复位（本会话只开一次）
+  verified.value = false
   await refresh()
 }
 
@@ -182,28 +289,15 @@ export async function initLogs() {
   }
 }
 
-// ---- 确保 core 在跑：找不到就通过 Wails 绑定拉起，再重试发现 ----
-export async function ensureCore() {
-  if (await discover()) return true
-  const w = window
-  if (w.go?.main?.App?.StartCore) {
-    try { await w.go.main.App.StartCore() } catch (e) { /* 下面靠重试兜底 */ }
-    for (let i = 0; i < 12; i++) {
-      await new Promise(r => setTimeout(r, 400))
-      if (await discover()) return true
-    }
-  }
-  return false
-}
-
-// ---- 模拟器存档目录（连接页用）----
-export const saveDirs = reactive({ cemu: '', ryujinx: '', eden: '' })
+// ---- 模拟器存档目录（存档页用）----
+export const saveDirs = reactive({ savagewind: '', cemu: '', ryujinx: '', eden: '' })
 
 export async function loadSaveDirs() {
   if (!api.value && !(await discover())) return
   try {
     const j = await jget('/save-dirs')
     if (j && j.ok) {
+      saveDirs.savagewind = j.savagewind || ''
       saveDirs.cemu = j.cemu || ''
       saveDirs.ryujinx = j.ryujinx || ''
       saveDirs.eden = j.eden || ''
@@ -214,7 +308,18 @@ export async function loadSaveDirs() {
 export async function applySaveDirs() {
   if (!api.value) return false
   try {
-    await jpost('/save-dirs', { cemu: saveDirs.cemu, ryujinx: saveDirs.ryujinx, eden: saveDirs.eden })
+    await jpost('/save-dirs', { savagewind: saveDirs.savagewind, cemu: saveDirs.cemu, ryujinx: saveDirs.ryujinx, eden: saveDirs.eden })
+    await refreshProgress()
+    return true
+  } catch (e) { return false }
+}
+
+// 单行保存某个平台的存档目录（不动其他行）
+export async function saveDir(key, path) {
+  if (!api.value) return false
+  try {
+    await jpost('/save-dirs', { key, path })
+    await refresh()
     await refreshProgress()
     return true
   } catch (e) { return false }

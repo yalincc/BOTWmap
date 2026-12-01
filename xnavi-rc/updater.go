@@ -286,8 +286,14 @@ func (a *App) UpdateCheck() map[string]any {
 		upd.mapReady = mapNeed > 0
 		if m.Tiles != nil {
 			upd.tilesLocal = ap.TilesVersion
-			// 没装过瓦片、或版本号变了，才算可更新（整包 100MB 量级，不轻易下）
-			upd.tilesReady = ap.TilesVersion != m.Tiles.Version
+			// 没装过整包、但程序自带 app/assets/tiles 时按清单瓦片版本当作已装，避免误导成"未安装/需下载 100MB"
+			if upd.tilesLocal == "" {
+				if _, e := os.Stat(filepath.Join(a.mapRoot(), "assets", "tiles")); e == nil {
+					upd.tilesLocal = m.Tiles.Version
+				}
+			}
+			// 本地没有瓦片目录、或版本变了，才算可更新（整包 100MB 量级，不轻易下）
+			upd.tilesReady = upd.tilesLocal == "" || upd.tilesLocal != m.Tiles.Version
 			upd.filesTotal += 1
 			upd.bytesTotal += m.Tiles.Size
 		}

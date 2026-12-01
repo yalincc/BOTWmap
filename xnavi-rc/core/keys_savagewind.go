@@ -21,7 +21,11 @@ func (k *savageWindKey) Family() string { return "pc" }
 
 // Probe 同名进程可能有多个（SWMM+ 启动会自我重启一次，一空壳一真身），全部返回。
 func (k *savageWindKey) Probe() []Candidate {
-	pids := findProcessPIDs("savagewind.exe")
+	// 宽松名字匹配（改名 / 版本号 / mod 启动），为空再用精确+tasklist 兜底（受限环境）。
+	pids := findPidsLoose("savagewind")
+	if len(pids) == 0 {
+		pids = findProcessPIDs("savagewind.exe")
+	}
 	if len(pids) == 0 {
 		return nil
 	}
@@ -43,9 +47,17 @@ func (k *savageWindKey) NewTracker(c Candidate) Tracker {
 	return newSavageWindTracker(c.PID)
 }
 
+// savageWindSaveDirOverride 由 GUI 存档页指定（等价 --savagewind-save-dir）。
+var savageWindSaveDirOverride string
+
+func setSavageWindSaveDirOverride(d string) { savageWindSaveDirOverride = d }
+
 // SaveRoots 存档候选根（顺序即优先级）。
 func (k *savageWindKey) SaveRoots() []string {
 	var out []string
+	if v := savageWindSaveDirOverride; v != "" {
+		out = append(out, v)
+	}
 	if v := os.Getenv("SAVAGEWIND_SAVE_DIR"); v != "" {
 		out = append(out, v)
 	}

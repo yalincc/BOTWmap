@@ -44,7 +44,7 @@ func (p *cemuPlatform) Name() string { return "Cemu" }
 // 多个 cemu.exe 并存时（重启残留），优先选有 ≥minBlockMB 大块的实例，
 // 否则退回 pid 最大的最新实例（游戏可能还在加载）。
 func findLiveCemu() (uint32, uintptr) {
-	pids := findPids("cemu")
+	pids := findPidsLoose("cemu")
 	if len(pids) == 0 {
 		return 0, 0
 	}

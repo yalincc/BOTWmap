@@ -341,6 +341,7 @@ func (s *server) handleSaveOverride(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Clear || req.Path == "" {
+		setSavageWindSaveDirOverride("")
 		setCemuSaveDirOverride("")
 		setRyujinxSaveDirOverride("")
 		setEdenSaveDirOverride("")
@@ -406,6 +407,8 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 		"verified": state.verified,
 		"copies":   state.copies,
 		"source":   state.source,
+		"emuVer":   emulatorExeVersion(),
+		"gameVer":  CoreVersion,
 		"key":      selectedKeyID(),  // 当前钥匙：savagewind/cemu/eden/ryujinx
 		"family":   selectedFamily(), // emu | pc —— 网页按这个决定"要不要视野扇形"
 		"hasCam":   state.hasCam,     // 本帧是否有真实相机角（pc 版短暂缺失时网页沿用上次）
@@ -439,6 +442,10 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 		if pok, psum := progressSummarize(); pok {
 			payload["save"] = psum["save"]
 			payload["saveSource"] = psum["saveSource"]
+			payload["saveKey"] = psum["saveKey"]
+			payload["saveMtime"] = psum["saveMtime"]
+			payload["playtime"] = psum["playtime"]
+			payload["koroks"] = psum["koroks"]
 		}
 	}
 	payload["lanUrl"] = lanURL

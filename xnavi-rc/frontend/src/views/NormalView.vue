@@ -5,7 +5,7 @@ import { EDITION, stateDef, regionOf } from '../composables/states'
 import * as core from '../composables/useCore'
 
 const emit = defineEmits(['open-logs'])
-const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true}'))
+const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true,"tipsRotate":true}'))
 
 const fam = computed(() => core.family.value || 'emu')
 const def = computed(() => stateDef(core.phase.value, fam.value))
@@ -19,7 +19,7 @@ let fadeTimer = null
 function renderGuide() {
   clearInterval(guideTimer); clearTimeout(fadeTimer); guideTimer = null
   const tips = def.value.subTips
-  if (tips && tips.length > 1) {
+  if (tips && tips.length > 1 && opts.value.tipsRotate !== false) {
     let i = 0
     guideText.value = tips[0]
     guideTimer = setInterval(() => {
@@ -34,8 +34,12 @@ function renderGuide() {
   }
 }
 watch(() => core.phase.value + '|' + fam.value, renderGuide)
-onMounted(renderGuide)
-onUnmounted(() => { clearInterval(guideTimer); clearTimeout(fadeTimer) })
+function onOptsChanged() {
+  try { opts.value = JSON.parse(localStorage.getItem('xnavi.opts') || '{}') } catch (e) { /* 忽略 */ }
+  renderGuide()
+}
+onMounted(() => { renderGuide(); window.addEventListener('xnavi-opts', onOptsChanged) })
+onUnmounted(() => { clearInterval(guideTimer); clearTimeout(fadeTimer); window.removeEventListener('xnavi-opts', onOptsChanged) })
 
 // ---- 坐标 chip ----
 const shrine = computed(() => def.value.tone === 'gold')
@@ -84,9 +88,7 @@ async function toggleNav() {
   else await core.startLocate()
 }
 
-function openMap() {
-  if (core.api.value) window.open(core.api.value + '/botw/?follow=1&game=botw', '_blank')
-}
+function openMap() { core.openMap() }
 </script>
 
 <template>

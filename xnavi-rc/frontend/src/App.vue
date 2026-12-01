@@ -47,9 +47,10 @@ function applyCustom() {
 }
 
 // ---------- 开关（即时生效，先落本地） ----------
-const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true}'))
+const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true,"tipsRotate":true}'))
 function setOpt(k) {
   localStorage.setItem('xnavi.opts', JSON.stringify(opts.value))
+  window.dispatchEvent(new CustomEvent('xnavi-opts'))
   showToast('已保存')
 }
 
@@ -70,13 +71,15 @@ function closeWin() { window.runtime?.Quit?.() }
 
 // ---------- 数据轮询 ----------
 onMounted(async () => {
-  await core.ensureCore()   // 找不到 core 就通过 Wails 绑定拉起它
+  // 只启动界面：不拉 core。core 在用户点「开始定位」时才启动（见 useCore.startLocate）。
+  // 结束上次残留的 core 进程，保证下次定位跑的是新代码、界面是干净待命。
+  try { await window.go?.main?.App?.CleanupStaleCore?.() } catch (e) { /* 浏览器调试无绑定 */ }
+  await core.ensureFreshStart()   // 兜底：若有 core 没被清掉，至少停它的定位
   try { core.lockVersion(await window.go?.main?.App?.Version?.()) } catch (e) { /* 浏览器调试无绑定 */ }
-  await core.refresh()
-  await core.refreshProgress()
   await core.initLogs()
+  await core.refreshSaveInfo()
   pollTimer = setInterval(core.refresh, 600)
-  progTimer = setInterval(core.refreshProgress, 5000)
+  progTimer = setInterval(() => { core.refreshProgress(); core.refreshSaveInfo() }, 2000)
 })
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
@@ -125,7 +128,7 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
     </header>
 
     <!-- 设置浮层 -->
-    <div v-if="settingsOpen" class="popover" @click.stop>
+    <div v-if="settingsOpen" class="popover open" @click.stop>
       <div class="pop-head">
         <span>设置</span>
         <button class="icon-btn" style="width:20px;height:20px;" @click="settingsOpen = false">✕</button>
@@ -154,11 +157,11 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
       <label class="pop-row"><span>自动同步存档</span>
         <span class="sw"><input type="checkbox" v-model="opts.autoSave" @change="setOpt('autoSave')" /><span class="sw-track"><i></i></span></span>
       </label>
-      <label class="pop-row"><span>优先使用离线地图</span>
-        <span class="sw"><input type="checkbox" v-model="opts.preferLocal" @change="setOpt('preferLocal')" /><span class="sw-track"><i></i></span></span>
-      </label>
       <label class="pop-row"><span>启动时检查更新</span>
         <span class="sw"><input type="checkbox" v-model="opts.autoUpdate" @change="setOpt('autoUpdate')" /><span class="sw-track"><i></i></span></span>
+      </label>
+      <label class="pop-row"><span>提示文字轮播</span>
+        <span class="sw"><input type="checkbox" v-model="opts.tipsRotate" @change="setOpt('tipsRotate')" /><span class="sw-track"><i></i></span></span>
       </label>
     </div>
 

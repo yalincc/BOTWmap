@@ -106,6 +106,32 @@ func findPids(name string) []uint32 {
 	return out
 }
 
+// findPidsLoose 宽松匹配：进程名（去 .exe、小写）里包含 substr 即命中。
+// 用于改名 / 带版本号 / mod 启动的场景（如 cemu-1.28.exe、Ryujinx_mod.exe、savagewind-2.exe）。
+// 注意：宽松只放宽"名字"，是否真在跑游戏仍由各平台的内存判据（Blocks / guest 基址）决定。
+func findPidsLoose(substr string) []uint32 {
+	snap, _, _ := procCreateToolhelp32Snapshot.Call(th32csSnapprocess, 0)
+	if snap == 0 || snap == uintptr(^uintptr(0)) {
+		return nil
+	}
+	defer closeHandle(snap)
+	sub := strings.ToLower(strings.TrimSuffix(substr, ".exe"))
+	var out []uint32
+	seen := map[uint32]bool{}
+	var e ProcessEntry32W
+	e.Size = uint32(unsafe.Sizeof(e))
+	r, _, _ := procProcess32FirstW.Call(snap, uintptr(unsafe.Pointer(&e)))
+	for r != 0 {
+		name := strings.ToLower(strings.TrimSuffix(utf16ToString(e.ExeFile[:]), ".exe"))
+		if strings.Contains(name, sub) && !seen[e.ProcessID] {
+			seen[e.ProcessID] = true
+			out = append(out, e.ProcessID)
+		}
+		r, _, _ = procProcess32NextW.Call(snap, uintptr(unsafe.Pointer(&e)))
+	}
+	return out
+}
+
 // findPid 按进程名前缀匹配（不区分大小写），返回第一个匹配 pid。
 func findPid(prefix string) uint32 {
 	snap, _, _ := procCreateToolhelp32Snapshot.Call(th32csSnapprocess, 0)

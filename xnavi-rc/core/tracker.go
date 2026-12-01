@@ -85,6 +85,7 @@ func goUnlocked(reason string) {
 	setLock(0, false, 0, "locating...")
 	state.mu.Lock()
 	state.ok = false
+	state.verified = false // 停定位/丢锁后不再报"已确认"，避免网页误判为仍锁定
 	state.source = "locating..."
 	state.mu.Unlock()
 	noteRelock(3 * time.Second) // 界面显示"重新确认位置"1~2 秒

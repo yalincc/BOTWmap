@@ -232,7 +232,7 @@ func saveSourceTag(p Platform, savePath string) string {
 		return strings.HasPrefix(saveClean, ovClean) || saveClean == ovClean
 	}
 
-	if checkMatch(cemuSaveDirOverride) || checkMatch(edenSaveDirOverride) || checkMatch(ryujinxSaveDirOverride) {
+	if checkMatch(savageWindSaveDirOverride) || checkMatch(cemuSaveDirOverride) || checkMatch(edenSaveDirOverride) || checkMatch(ryujinxSaveDirOverride) {
 		return "手动指定"
 	}
 
@@ -271,6 +271,10 @@ func saveSourceTag(p Platform, savePath string) string {
 				return "自省命中: Ryujinx 便携版"
 			}
 		}
+	}
+
+	if platName == "Savage Wind" {
+		return "Savage Wind 游戏目录"
 	}
 
 	appdata := strings.ToLower(os.Getenv("APPDATA"))

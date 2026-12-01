@@ -12,6 +12,7 @@ import (
 	"embed"
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -44,6 +45,7 @@ type progressWatcher struct {
 	gen        string
 	save       string
 	saveSource string
+	saveKey    string // 当前存档所属钥匙（savagewind|cemu|ryujinx|eden）
 	modT       time.Time
 	init       bool
 	counts     map[string][2]int
@@ -128,12 +130,45 @@ func (w *progressWatcher) loadRefs() {
 		len(w.refs), n[0], n[1], n[2], n[3], n[4])
 }
 
+// savePlatform 把"当前钥匙"包装成 Platform 视图，只供存档发现用（Name/SaveRoots）。
+// 关键：SW（PC 版）不设置 currentPlatform()，存档必须按 key 走，否则会一直读上一个模拟器的残留档。
+type savePlatform struct {
+	Platform // 其余方法不会被 SaveAnchors 调用，留空满足接口
+	name     string
+	roots    []string
+}
+
+func (p *savePlatform) Name() string        { return p.name }
+func (p *savePlatform) SaveRoots() []string { return p.roots }
+func (p *savePlatform) Handle() uintptr     { return 0 }
+func (p *savePlatform) PID() uint32         { return 0 }
+
+// activeSavePlatform 统一取"当前真正该读存档的平台"：优先当前钥匙，兼容 PLatform 残留。
+func activeSavePlatform() Platform {
+	if k := currentKey(); k != nil {
+		name := k.ID()
+		// SaveAnchors 按 Name 决定选档策略：SW 走 default（playtime 优先），模拟器用原名
+		switch name {
+		case "cemu":
+			name = "Cemu"
+		case "eden":
+			name = "Eden"
+		case "ryujinx":
+			name = "Ryujinx"
+		default:
+			name = "Savage Wind"
+		}
+		return &savePlatform{name: name, roots: k.SaveRoots()}
+	}
+	return currentPlatform()
+}
+
 // refresh 解析主档（平台策略）→ 按参考表 done_hash 现算 done → 缓存 JSON。
 func (w *progressWatcher) refresh() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	plat := currentPlatform()
+	plat := activeSavePlatform()
 	if plat == nil {
 		w.ok = false
 		return
@@ -229,6 +264,13 @@ func (w *progressWatcher) refresh() {
 	w.gen = gen
 	w.save = primary.Path
 	w.saveSource = saveSourceTag(plat, primary.Path)
+	if k := currentKey(); k != nil {
+		w.saveKey = k.ID()
+	} else if kp := keyForPlatform(plat); kp != nil {
+		w.saveKey = kp.ID()
+	} else {
+		w.saveKey = strings.ToLower(plat.Name())
+	}
 	w.counts = counts
 	// v3.2.1：扩展 12 项（任务 4 / 收集 5 / 讨伐 3），与网页 18 项口径对齐
 	w.stats = countSaveStats(entries)
@@ -248,9 +290,10 @@ func (w *progressWatcher) refresh() {
 
 // loop 每 2s 检查最新存档 mtime 变化 → 变化则重算（游戏内保存后 ~1-2s 内 /progress 更新）。
 func (w *progressWatcher) loop() {
+	var lastPlatform string
 	for {
 		time.Sleep(2 * time.Second)
-		plat := currentPlatform()
+		plat := activeSavePlatform()
 		if plat == nil {
 			continue
 		}
@@ -261,11 +304,25 @@ func (w *progressWatcher) loop() {
 			}
 		}
 		w.mu.Lock()
-		changed := !w.init || latest != w.save || !mtime.Equal(w.modT)
+		// 平台切换也算变化；找不到当前平台的存档时清空旧路径（否则会显示上一个平台的存档，见 status.json "emulator=Savage Wind 但 save=Ryujinx"）
+		platformChanged := plat.Name() != lastPlatform
+		changed := !w.init || platformChanged || latest != w.save || !mtime.Equal(w.modT)
+		w.save, w.modT = latest, mtime
+		w.saveKey = ""
 		if latest != "" {
-			w.save, w.modT = latest, mtime
+			if k := currentKey(); k != nil {
+				w.saveKey = k.ID()
+			} else if kp := keyForPlatform(plat); kp != nil {
+				w.saveKey = kp.ID()
+			} else {
+				w.saveKey = strings.ToLower(plat.Name())
+			}
+		}
+		if latest == "" {
+			w.ok = false
 		}
 		w.mu.Unlock()
+		lastPlatform = plat.Name()
 		if changed {
 			w.refresh()
 		}
@@ -365,6 +422,7 @@ func (w *progressWatcher) summarize() (bool, map[string]any) {
 	return true, map[string]any{
 		"save":       w.save,
 		"saveSource": w.saveSource,
+		"saveKey":    w.saveKey,
 		"saveMtime":  w.modT.Unix(),
 		"playtime":   w.playtime,
 		"koroks":     w.koroks,

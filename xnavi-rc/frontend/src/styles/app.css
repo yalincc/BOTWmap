@@ -370,6 +370,7 @@
     .card-ico { width: 24px; height: 24px; border-radius: 6px; flex: 0 0 auto; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
     .card-headtext { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
     .card-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .card-sub { font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-desc { font-size: var(--fs-xs); color: var(--text-muted); line-height: 15px; }
     .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .row {
@@ -496,6 +497,13 @@
     .fb-textarea { width: 100%; height: 60px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--subtle-bg); color: var(--text-primary); font-size: var(--fs-sm); resize: none; line-height: 1.5; }
     .fb-snap { margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: var(--subtle-bg); font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.6; }
     .fb-snap b { color: var(--text-secondary); font-weight: 600; }
+    .diag-detail { padding: 7px 10px; border-radius: 8px; background: var(--subtle-bg); font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.75; white-space: normal; width: 100%; }
+    .row-active { background: var(--accent-soft); border-radius: 6px; }
+    .active-tag { display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 9999px; font-size: var(--fs-xs); color: var(--accent); background: var(--card-bg); }
+    .src-tag { padding: 1px 6px; border-radius: 9999px; background: var(--subtle-bg); white-space: nowrap; }
+    .qr-card { text-align: center; }
+    .qr-img { display: block; margin: 12px auto 6px; width: 200px; height: 200px; background: #fff; border-radius: 8px; }
+    .qr-url { font-size: var(--fs-xs); color: var(--text-muted); word-break: break-all; padding: 4px 0; }
     .check-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-secondary); cursor: pointer; }
     .check-row input { accent-color: var(--accent); width: 13px; height: 13px; }
     .history-scroll { margin: 10px 0; overflow-y: auto; max-height: 180px; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }

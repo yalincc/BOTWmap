@@ -8,6 +8,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:frontend/dist
@@ -57,6 +58,16 @@ func main() {
 			WindowIsTranslucent:  false,
 		},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: false},
+		// 单实例锁：与 TOTKnavi v3.4.0 统一技术。再开一个不新起窗口，而是把已有窗口恢复置前。
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "xnavi-gui-v4",
+			OnSecondInstanceLaunch: func(secondInstanceData options.SecondInstanceData) {
+				if app.ctx != nil {
+					runtime.WindowUnminimise(app.ctx)
+					runtime.Show(app.ctx)
+				}
+			},
+		},
 		OnStartup:   app.startup,
 		OnShutdown:  app.onShutdown,
 		Bind:        []interface{}{app},

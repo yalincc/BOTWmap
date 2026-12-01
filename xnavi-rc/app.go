@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -66,6 +67,11 @@ func (a *App) StartCore() string {
 	exe := a.corePath()
 	if _, err := os.Stat(exe); err != nil {
 		return "找不到核心程序 xnavi-core.exe（应与本程序同目录）"
+	}
+	// 日志按会话轮转：每次启动 core 前把上次的日志改名 .prev，保证诊断只带本次会话，
+	// 不会把从测试开始的所有日志都发出去（老大反馈"提交一次收到整套历史日志"）。
+	if st, e := os.Stat(a.logPath); e == nil && st.Size() > 0 {
+		_ = os.Rename(a.logPath, a.logPath+".prev")
 	}
 	f, err := os.OpenFile(a.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
@@ -198,10 +204,93 @@ func (a *App) RestartApp() string {
 // WorkDir 程序所在目录（连接页显示离线地图路径用）。
 func (a *App) WorkDir() string { return a.workDir }
 
+// OpenMap 用系统默认浏览器打开在线地图（ShellExecute，不是 WebView2 内置窗口）。
+// follow=1 让网页打开即跟随玩家；game=botw 固定塞尔达。
+func (a *App) OpenMap() string {
+	const url = "https://botw.yalin.site/?follow=1&game=botw"
+	runtime.BrowserOpenURL(a.ctx, url)
+	return url
+}
+
+// OpenUrl 用系统默认浏览器打开任意链接（网盘 / GitHub / 官网）。
+func (a *App) OpenUrl(url string) string {
+	if url == "" {
+		return ""
+	}
+	runtime.BrowserOpenURL(a.ctx, url)
+	return url
+}
+
 // OpenLogDir 打开程序目录（日志与状态都在这里）。
 func (a *App) OpenLogDir() string {
 	_ = exec.Command("explorer", a.workDir).Start()
 	return a.workDir
+}
+
+// CleanupStaleCore 结束上次残留的 core 进程。
+// 新版设计：GUI 启动只显示界面，core 只在用户点定位时才拉起。所以启动时若发现
+// 上一次会话遗留的 core，直接结束它，保证下一次定位跑的是全新进程（避免旧代码/旧状态）。
+// 本 GUI 自己启动的 core（a.cmd）不在这里处理。
+func (a *App) CleanupStaleCore() string {
+	buf, err := os.ReadFile(filepath.Join(a.workDir, "status.json"))
+	if err != nil {
+		return ""
+	}
+	var st struct {
+		CorePID int `json:"corePid"`
+	}
+	if json.Unmarshal(buf, &st) != nil || st.CorePID <= 0 {
+		return ""
+	}
+	a.mu.Lock()
+	self := a.cmd != nil && a.cmd.Process != nil && a.cmd.Process.Pid == st.CorePID
+	a.mu.Unlock()
+	if self {
+		return "" // 本进程启动的，不动
+	}
+	p, err := os.FindProcess(st.CorePID)
+	if err != nil {
+		return ""
+	}
+	_ = p.Kill()
+	return fmt.Sprintf("已结束残留 core %d", st.CorePID)
+}
+
+// SaveInfo 从 status.json 读当前存档信息（对齐 v3.3.4：一次拿全 save/playtime/saveMtime/saveSource）。
+// 直接读状态文件而不是走 /pos，避免 core 版本差异导致字段缺失。
+func (a *App) SaveInfo() map[string]any {
+	out := map[string]any{"save": "", "saveSource": "", "saveMtime": 0, "playtime": 0, "key": "", "emuVer": ""}
+	buf, err := os.ReadFile(filepath.Join(a.workDir, "status.json"))
+	if err != nil {
+		return out
+	}
+	var st map[string]any
+	if json.Unmarshal(buf, &st) != nil {
+		return out
+	}
+	if v, ok := st["key"].(string); ok {
+		out["key"] = v
+	}
+	if v, ok := st["emuVer"].(string); ok {
+		out["emuVer"] = v
+	}
+	if v, ok := st["save"].(string); ok {
+		out["save"] = v
+	}
+	if v, ok := st["saveSource"].(string); ok {
+		out["saveSource"] = v
+	}
+	if v, ok := st["saveMtime"].(float64); ok {
+		out["saveMtime"] = int64(v)
+	}
+	if p, ok := st["progress"].(map[string]any); ok {
+		for _, k := range []string{"save", "saveSource", "saveMtime", "playtime", "koroks"} {
+			if v, exists := p[k]; exists {
+				out[k] = v
+			}
+		}
+	}
+	return out
 }
 
 // PickDir 让用户选一个目录（模拟器存档目录用）。
@@ -216,28 +305,3 @@ func (a *App) PickDir(title string) string {
 	return dir
 }
 
-// ExportDiagnostics 导出诊断：日志尾段 + 当前状态，写成一个 txt 并选中它。
-// 只带日志与状态，不碰存档、不碰内存。
-func (a *App) ExportDiagnostics() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	ts := time.Now().Format("20060102-150405")
-	out := filepath.Join(a.workDir, "xnavi-diag-"+ts+".txt")
-	var b strings.Builder
-	fmt.Fprintf(&b, "xnavi %s\nexported %s\n\n=== core log (tail) ===\n", appVersion, time.Now().Format(time.RFC3339))
-	if data, err := os.ReadFile(a.logPath); err == nil {
-		if len(data) > 512*1024 {
-			data = data[len(data)-512*1024:]
-		}
-		b.Write(data)
-	}
-	if st, err := os.ReadFile(filepath.Join(a.workDir, "status.json")); err == nil {
-		b.WriteString("\n=== status.json ===\n")
-		b.Write(st)
-	}
-	if err := os.WriteFile(out, []byte(b.String()), 0644); err != nil {
-		return "导出失败: " + err.Error()
-	}
-	_ = exec.Command("explorer", "/select,", out).Start()
-	return out
-}

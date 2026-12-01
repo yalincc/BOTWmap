@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import QRCode from 'qrcode'
 import * as core from '../composables/useCore'
 
 const TABS = [
   { id: 'logs', label: '运行日志' },
   { id: 'relocate', label: '重新定位' },
+  { id: 'save', label: '存档' },
   { id: 'conn', label: '连接' },
   { id: 'updates', label: '更新' }
 ]
@@ -17,11 +19,17 @@ const FOOT = {
     '只读取内存，不会改动你的存档',
     '也可以直接在地图上右键「从这里找」'
   ],
+  save: [
+    '存档位置留空 = 自动查找，不用手动填',
+    '换平台后存档会跟着自动切换',
+    '改完点「应用」立刻重读，不用重启',
+    '只读取存档内容，不会改动游戏数据'
+  ],
   conn: [
     '地图打不开？多半是 VPN / 代理拦截',
     '点右侧「网络自检」可以一键排查',
-    '改完即时生效，不用重启',
-    '手机导航走局域网，更快也更稳'
+    '手机导航地址由本机局域网 IP 生成',
+    '手机需和电脑在同一个 Wi-Fi 下'
   ],
   updates: [
     '程序更新失败会自动回滚，不用担心变砖',
@@ -40,9 +48,10 @@ const PRESETS = [
 ]
 
 const DIRS = [
-  { key: 'cemu', label: 'Cemu 存档' },
-  { key: 'ryujinx', label: 'Ryujinx 存档' },
-  { key: 'eden', label: 'Eden 存档' }
+  { key: 'savagewind', label: 'SavageWind' },
+  { key: 'cemu', label: 'Cemu' },
+  { key: 'ryujinx', label: 'Ryujinx' },
+  { key: 'eden', label: 'Eden' }
 ]
 
 const EMU_OPTS = [
@@ -66,13 +75,20 @@ const pcPid = ref('')
 const emuSel = ref('auto')
 const netState = ref('')
 const netOk = ref(false)
-const saveInput = ref('')
+const netDiag = ref(null)
+const showQr = ref(false)
+const qrData = ref('')
+async function showLanQr() {
+  const url = lanUrl.value
+  if (!url || url === '—') { showToast('请先启动程序获取局域网地址'); return }
+  try { qrData.value = await QRCode.toDataURL(url, { width: 260, margin: 1 }) } catch (e) { showToast('二维码生成失败'); return }
+  showQr.value = true
+}
 const workDir = ref('')
 const footIdx = ref(0)
 const toast = ref('')
 let footTimer = null
 let toastTimer = null
-let saveInputTouched = false
 
 function showToast(msg) {
   toast.value = msg
@@ -96,37 +112,74 @@ function restartFoot() {
   footIdx.value = 0
   if (footTimer) clearInterval(footTimer)
   footTimer = null
-  if (tips.value.length > 1) footTimer = setInterval(() => { footIdx.value = (footIdx.value + 1) % tips.value.length }, 4500)
+  let rotate = true
+  try { rotate = JSON.parse(localStorage.getItem('xnavi.opts') || '{}').tipsRotate !== false } catch (e) { /* 忽略 */ }
+  if (tips.value.length > 1 && rotate) footTimer = setInterval(() => { footIdx.value = (footIdx.value + 1) % tips.value.length }, 4500)
 }
+function onOptsChanged() { restartFoot() }
 
 watch(tab, t => {
   restartFoot()
-  if (t === 'conn') { core.loadSaveDirs(); loadLocal() }
+  if (t === 'save' || t === 'conn') { core.loadSaveDirs(); loadLocal() }
   if (t === 'updates') core.refreshUpdateState()
 })
 onMounted(async () => {
   restartFoot()
+  window.addEventListener('xnavi-opts', onOptsChanged)
   await refreshProcs()
   loadLocal()
   await core.refreshUpdateState()
   stopUpdWatch = core.watchUpdate(600)
 })
-onUnmounted(() => { clearInterval(footTimer); clearTimeout(toastTimer); stopUpdWatch && stopUpdWatch() })
+onUnmounted(() => { clearInterval(footTimer); clearTimeout(toastTimer); stopUpdWatch && stopUpdWatch(); window.removeEventListener('xnavi-opts', onOptsChanged) })
 
-function loadLocal() {
-  try { workDir.value = window.go?.main?.App?.WorkDir?.() || '' } catch (e) { workDir.value = '' }
-  if (!saveInputTouched) saveInput.value = core.savePath.value || ''
+async function loadLocal() {
+  try { workDir.value = (await window.go?.main?.App?.WorkDir?.()) || '' } catch (e) { workDir.value = '' }
 }
-// 存档路径由 core 自动解析后回填（用户改过就不覆盖）
-watch(() => core.savePath.value, v => { if (!saveInputTouched) saveInput.value = v || '' })
+// 当前存档落在哪个目录（用于高亮"在干活"的那一行）
+const activeDirKey = computed(() => {
+  // core 直接上报存档所属平台，最可靠
+  if (core.saveInfo.key) return core.saveInfo.key
+  const p = (core.saveInfo.save || '').toLowerCase().replace(/\\/g, '/')
+  if (!p) return ''
+  for (const d of DIRS) {
+    const dir = (core.saveDirs[d.key] || '').toLowerCase().replace(/\\/g, '/')
+    if (dir && p.startsWith(dir)) return d.key
+  }
+  // 没手动设目录时不硬标——用 saveSource 里带平台名的话认一下，否则不显示"使用中"
+  const src = (core.saveInfo.saveSource || '').toLowerCase()
+  for (const d of DIRS) {
+    if (src.includes(d.key) || src.includes(d.key === 'savagewind' ? 'savage' : d.key)) return d.key
+  }
+  return ''
+})
+const saveMtimeText = computed(() => {
+  const t = core.saveInfo.saveMtime
+  if (!t) return '—'
+  const d = new Date(t * 1000)
+  return d.toLocaleString('zh-CN', { hour12: false })
+})
+function playtimeText(v) {
+  if (!v || v <= 0) return '—'
+  const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60)
+  return h ? `${h} 小时 ${m} 分` : `${m} 分`
+}
+async function saveOneDir(d) {
+  const ok = await core.saveDir(d.key, core.saveDirs[d.key])
+  showToast(ok ? `${d.label} 存档目录已保存` : '保存失败')
+}
 
 async function refreshProcs() {
   procs.value = await core.listProcesses()
-  if (!pcPid.value && procs.value.length) {
-    const real = procs.value.find(p => p.loaded) || procs.value[0]
+  if (!pcPid.value && pcProcs.value.length) {
+    const real = pcProcs.value.find(p => p.loaded) || pcProcs.value[0]
     pcPid.value = String(real.pid)
   }
 }
+
+// 下拉分组：PC 段只列 Savage Wind，模拟器段只列三家模拟器（都在跑的进程）
+const pcProcs = computed(() => procs.value.filter(p => p.key === 'savagewind'))
+const emuProcs = computed(() => procs.value.filter(p => p.key === 'cemu' || p.key === 'ryujinx' || p.key === 'eden'))
 
 // 手动选进程（PC 版）：只认这一个进程，SWMM+ 双进程排查用
 async function applyPc() {
@@ -135,10 +188,18 @@ async function applyPc() {
   showToast('已指定 Savage Wind #' + pcPid.value)
 }
 
-// 手动选进程（模拟器）：把范围固定到选中的平台
+// 手动选进程（模拟器）：选中一个真实在跑的模拟器进程，按其平台锁定；
+// emuSel 为 auto 时恢复自动识别。
 async function applyEmu() {
-  await core.startLocate(0, emuSel.value)
-  showToast(emuSel.value === 'auto' ? '已改为自动识别' : '已指定 ' + (EMU_OPTS.find(o => o.id === emuSel.value)?.label || emuSel.value))
+  if (emuSel.value === 'auto') {
+    await core.startLocate(0, 'auto')
+    showToast('已改为自动识别')
+    return
+  }
+  const p = emuProcs.value.find(x => String(x.pid) === emuSel.value)
+  if (!p) { showToast('该模拟器已不在运行，请刷新'); return }
+  await core.startLocate(p.pid, p.key)
+  showToast(`已指定 ${KEY_NAMES[p.key] || p.key} #${p.pid}`)
 }
 
 async function relock() {
@@ -155,11 +216,27 @@ function usePreset(p) {
 }
 
 const endpoint = computed(() => core.api.value ? core.api.value.replace('http://127.0.0.1', '') : '未连接')
-const lanUrl = computed(() => core.api.value ? core.api.value.replace('127.0.0.1', '本机IP') + '/botw/?follow=1&game=botw' : '—')
+const lanUrl = computed(() => core.lanUrl.value || '—')
 const localMap = computed(() => workDir.value ? workDir.value + '\\app' : '.\\app')
 // ---- 增量更新（S5）----
 const showNotes = ref(false)
 const notesKind = ref('nav')
+const showFeedback = ref(false)
+const netDetail = computed(() => {
+  const d = netDiag.value
+  if (!d) return '尚未检测'
+  return `本机服务 ${d.loopbackOk ? '正常' : '无响应'}；系统代理 ${d.proxyEnabled ? (d.proxyBypassLocal ? '已绕过本机' : '未绕过本机') : '未启用'}；局域网 ${d.lanIP || '未获取'}`
+})
+const fbTag = ref('wrong')
+const fbNote = ref('')
+const fbSending = ref(false)
+const FB_TAGS = [
+  { id: 'nofind', label: '一直找不到' },
+  { id: 'wrong', label: '红点位置不对' },
+  { id: 'lag', label: '红点卡住 / 乱跳' },
+  { id: 'save', label: '存档读不出' },
+  { id: 'update', label: '更新 / 下载失败' }
+]
 let stopUpdWatch = null
 
 const hasUpdate = computed(() => !!(core.upd.navReady || core.upd.mapReady))
@@ -194,8 +271,8 @@ const mapChecked = computed(() => !!core.upd.checkedAt && !!core.upd.mapVersion)
 // 瓦片：整包 zip（十多张 webp → 一百多 MB），只有版本变了才提示
 const tilesPill = computed(() => {
   const u = core.upd
-  if (!u.tilesVersion && !u.tilesLocal) return '未安装'
-  if (u.tilesReady) return `${u.tilesLocal || '未安装'} → ${u.tilesVersion}`
+  if (!u.tilesVersion && !u.tilesLocal) return '随程序自带'
+  if (u.tilesReady) return `${u.tilesLocal || '随程序自带'} → ${u.tilesVersion}`
   return `${u.tilesVersion || u.tilesLocal}（已最新）`
 })
 const tilesSize = computed(() => core.upd.tilesBytes ? (core.upd.tilesBytes / 1048576).toFixed(0) + ' MB' : '')
@@ -243,43 +320,50 @@ const platformText = computed(() => {
 async function netCheck() {
   netOk.value = false
   netState.value = '检测中…'
-  try {
-    const r = await fetch(core.api.value + '/pos', { cache: 'no-store', signal: AbortSignal.timeout(1500) })
-    const j = await r.json()
-    netOk.value = !!(j && (j.app === 'xnavi' || 'gx' in j))
-    netState.value = netOk.value ? '✓ 一切正常' : '× 无响应'
-  } catch (e) {
-    netState.value = '× 连接失败'
+  const d = await core.networkCheck()
+  if (!d) {
+    netState.value = '× 当前环境不支持自检'
+    return
   }
+  netDiag.value = d
+  const bad = []
+  if (!d.loopbackOk) bad.push('本机服务无响应')
+  if (d.proxyEnabled && !d.proxyBypassLocal) bad.push('系统代理未绕过本机')
+  netOk.value = bad.length === 0 && !!d.lanIP
+  if (netOk.value) netState.value = `✓ 正常 · 局域网 ${d.lanIP}`
+  else netState.value = '× ' + (bad.join('；') || '未取到局域网地址')
 }
 
 async function browse(d) {
-  const dir = await core.pickDir(`选择 ${d.label} 目录`)
-  if (dir) { core.saveDirs[d.key] = dir; showToast('已选择，点「应用」生效') }
-}
-async function applyDirs() {
-  const ok = await core.applySaveDirs()
-  showToast(ok ? '已生效，存档已重读' : '应用失败')
-}
-
-async function browseSave() {
-  const dir = await core.pickDir('选择存档目录（game_data.sav 所在目录）')
-  if (dir) { saveInput.value = dir; saveInputTouched = true; showToast('已选择，点「应用」生效') }
-}
-async function applySavePath() {
-  const ok = await core.setSaveOverride(saveInput.value.trim())
-  showToast(ok ? '存档路径已更新' : '更新失败')
-  if (ok) saveInputTouched = false
-}
-async function resetSavePath() {
-  await core.setSaveOverride('')
-  saveInputTouched = false
-  showToast('已恢复自动查找')
+  const dir = await core.pickDir(`选择 ${d.label} 存档目录`)
+  if (dir) { core.saveDirs[d.key] = dir; showToast('已选择，点「保存」生效') }
 }
 
 async function doExport() {
   const r = await core.exportDiag()
-  showToast(r && r.includes('失败') ? r : '诊断已导出')
+  showToast(r && r.includes('失败') ? r : '诊断包已导出')
+}
+
+function openFeedback(tag) {
+  // 按当前状态预选问题标签（对齐 v12 原型逻辑）
+  const k = core.phase.value === 'hunt' || core.phase.value === 'scan' || core.phase.value === 'confirm' || core.phase.value === 'lost'
+    ? 'nofind'
+    : (core.phase.value === 'relock' ? 'lag' : 'wrong')
+  fbTag.value = tag || k
+  fbNote.value = ''
+  showFeedback.value = true
+}
+async function submitFeedback() {
+  if (fbSending.value) return  // 发送中禁用按钮，防重复点击导致发多次
+  fbSending.value = true
+  try {
+    const label = FB_TAGS.find(t => t.id === fbTag.value)?.label || ''
+    const r = await core.uploadDiag(label, fbNote.value)
+    showFeedback.value = false
+    showToast(r && r.includes('失败') ? r : '已发送，谢谢！')
+  } finally {
+    fbSending.value = false
+  }
 }
 
 function openAppDir() {
@@ -299,7 +383,6 @@ function copyText(t) {
           {{ t.label }}<span v-if="t.id === 'updates' && hasUpdate" class="tab-dot"></span>
         </button>
       </div>
-      <button class="endpoint-chip mono" title="本地服务地址，点击复制" @click="copyText(endpoint)">{{ endpoint }}</button>
     </div>
 
     <div class="adv-body">
@@ -323,7 +406,7 @@ function copyText(t) {
             <button class="sm-btn" @click="core.logs.value = []">清空</button>
             <button class="sm-btn" @click="doExport">导出</button>
             <button class="sm-btn" @click="openAppDir">目录</button>
-            <button class="sm-btn soft" @click="copyText(core.logs.value.map(l => l.text).join('\n'))">反馈问题</button>
+            <button class="sm-btn soft" @click="openFeedback()">反馈问题</button>
           </div>
         </div>
       </div>
@@ -336,14 +419,13 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">游戏进程</span>
               <div class="row-ctl">
-                <select v-model="pcPid" class="field">
+                <select v-model="pcPid" class="field" @change="applyPc">
                   <option value="">未检测到 Savage Wind</option>
-                  <option v-for="p in procs" :key="p.pid" :value="String(p.pid)">
+                  <option v-for="p in pcProcs" :key="p.pid" :value="String(p.pid)">
                     #{{ p.pid }}{{ p.loaded ? ' · 已加载游戏' : ' · 未就绪' }}
                   </option>
                 </select>
                 <button class="sm-btn" @click="refreshProcs">刷新</button>
-                <button class="sm-btn" @click="applyPc">手动选进程</button>
               </div>
             </div>
             <div class="row">
@@ -362,11 +444,13 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">模拟器进程</span>
               <div class="row-ctl">
-                <select v-model="emuSel" class="field">
-                  <option v-for="o in EMU_OPTS" :key="o.id" :value="o.id">{{ o.label }}</option>
+                <select v-model="emuSel" class="field" @change="applyEmu">
+                  <option value="auto">自动识别</option>
+                  <option v-for="p in emuProcs" :key="p.key + p.pid" :value="String(p.pid)">
+                    {{ KEY_NAMES[p.key] || p.key }} #{{ p.pid }}{{ p.loaded ? ' · 已加载' : ' · 未就绪' }}
+                  </option>
                 </select>
                 <button class="sm-btn" @click="refreshProcs">刷新</button>
-                <button class="sm-btn" @click="applyEmu">手动选进程</button>
               </div>
             </div>
             <div class="card-head" title="红点位置不对时用：以这个坐标为中心重新扫描">
@@ -394,41 +478,50 @@ function copyText(t) {
         </div>
       </div>
 
-      <!-- 连接 -->
-      <div v-else-if="tab === 'conn'" class="adv-pane">
+      <!-- 存档 -->
+      <div v-else-if="tab === 'save'" class="adv-pane">
         <div class="adv-scroll">
           <div class="card">
             <div class="row">
-              <span class="row-lbl">当前平台</span>
+              <span class="row-lbl">存档信息</span>
               <div class="row-ctl">
-                <input class="field" :value="platformText" readonly />
-                <span class="hint" style="margin-left:auto;">{{ core.forcedKey.value === 'auto' ? '自动识别' : '已手动指定' }}</span>
-              </div>
-            </div>
-            <div class="row" v-for="d in DIRS" :key="d.key">
-              <span class="row-lbl">{{ d.label }}</span>
-              <div class="row-ctl">
-                <input v-model="core.saveDirs[d.key]" class="field mono" placeholder="留空 = 自动查找" />
-                <button class="sm-btn" @click="browse(d)">浏览</button>
+                <span class="hint">{{ core.saveInfo.emuVer || core.emuVer.value || platformText }} · {{ saveMtimeText }} · 游玩 {{ playtimeText(core.saveInfo.playtime) }}</span>
               </div>
             </div>
             <div class="row">
-              <span class="row-lbl"></span>
+              <span class="row-lbl">当前存档</span>
               <div class="row-ctl">
-                <span class="hint" style="margin-left:auto;">改完点「应用」立刻重读存档</span>
-                <button class="sm-btn primary" @click="applyDirs">应用</button>
+                <input class="field mono" :value="core.saveInfo.save || '未检测到存档（点开始定位后读取）'" readonly />
+                <span v-if="core.saveInfo.saveSource" class="hint src-tag">{{ core.saveInfo.saveSource }}</span>
+                <button class="sm-btn" @click="core.openSaveDir()">打开目录</button>
               </div>
             </div>
           </div>
 
+          <div class="card">
+            <div class="row" v-for="d in DIRS" :key="d.key" :class="{ 'row-active': activeDirKey === d.key }">
+              <span class="row-lbl">
+                {{ d.label }}<span v-if="activeDirKey === d.key" class="active-tag">使用中</span>
+              </span>
+              <div class="row-ctl">
+                <input v-model="core.saveDirs[d.key]" class="field mono" placeholder="留空 = 自动查找" />
+                <button class="sm-btn" @click="browse(d)">浏览</button>
+                <button class="sm-btn primary" @click="saveOneDir(d)">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 连接 -->
+      <div v-else-if="tab === 'conn'" class="adv-pane">
+        <div class="adv-scroll">
           <div class="card">
             <div class="row">
               <span class="row-lbl">本地端口</span>
               <div class="row-ctl">
                 <input class="field mono" :value="endpoint.replace(':','')" readonly style="width:72px; text-align:center; flex:0 0 72px;" />
                 <span class="hint">被占用时自动顺延到 8770</span>
-                <span class="hint" :class="{ ok: netOk }" style="margin-left:auto;">{{ netState }}</span>
-                <button class="sm-btn soft" @click="netCheck">网络自检</button>
               </div>
             </div>
             <div class="row">
@@ -446,19 +539,18 @@ function copyText(t) {
               </div>
             </div>
             <div class="row">
-              <span class="row-lbl">存档位置</span>
-              <div class="row-ctl">
-                <input v-model="saveInput" class="field mono" placeholder="留空 = 自动查找" @input="saveInputTouched = true" />
-                <button class="sm-btn" @click="browseSave">浏览</button>
-                <button class="sm-btn" @click="applySavePath">应用</button>
-                <button class="sm-btn" @click="resetSavePath">重置</button>
-              </div>
-            </div>
-            <div class="row">
               <span class="row-lbl">手机导航</span>
               <div class="row-ctl">
                 <input class="field mono" :value="lanUrl" readonly />
+                <button class="sm-btn" @click="showLanQr">二维码</button>
                 <button class="sm-btn" @click="copyText(lanUrl)">复制</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="row-lbl">网络自检</span>
+              <div class="row-ctl">
+                <button class="sm-btn soft" @click="netCheck">开始检测</button>
+                <span class="hint" :class="{ ok: netOk }" :title="netDetail" style="margin-left:auto;">{{ netState || '点「开始检测」排查地图打不开的原因' }}</span>
               </div>
             </div>
           </div>
@@ -475,6 +567,7 @@ function copyText(t) {
               </span>
               <div class="card-headtext">
                 <div class="card-title">定位导航程序 <span class="ver-pill mono" :class="{ new: core.upd.navReady }">{{ navPill }}</span></div>
+                <div class="card-sub">{{ core.upd.kind === 'nav' ? updText : (core.upd.pendingRestart ? '已更新，重启程序生效' : '只下载有变化的文件，失败自动回滚') }}</div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
@@ -488,7 +581,6 @@ function copyText(t) {
               <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'nav' }">
                 <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'nav' ? updPct : 0) + '%' }"></div>
               </div>
-              <div class="hint" style="margin-top:6px;">{{ core.upd.kind === 'nav' ? updText : (core.upd.pendingRestart ? '已更新，重启程序生效' : '只下载有变化的文件，失败自动回滚') }}</div>
             </div>
           </div>
 
@@ -499,6 +591,7 @@ function copyText(t) {
               </span>
               <div class="card-headtext">
                 <div class="card-title">离线地图包 <span class="ver-pill mono" :class="{ new: core.upd.mapReady }">{{ mapPill }}</span></div>
+                <div class="card-sub">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
@@ -512,17 +605,6 @@ function copyText(t) {
               <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'map' }">
                 <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'map' ? updPct : 0) + '%' }"></div>
               </div>
-              <div class="hint" style="margin-top:6px;">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
-              <div class="row" style="margin-top:4px;">
-                <span class="row-lbl">瓦片</span>
-                <div class="row-ctl">
-                  <span class="hint" :class="{ ok: core.upd.tilesReady }">{{ tilesPill }}</span>
-                  <span class="spacer"></span>
-                  <button v-if="core.upd.tilesReady" class="sm-btn primary" :disabled="updBusy" @click="doUpdate('tiles')">
-                    更新瓦片{{ tilesSize ? '（' + tilesSize + '）' : '' }}
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -534,13 +616,14 @@ function copyText(t) {
               <div class="card-headtext"><div class="card-title">作者 GitHub 仓库</div></div>
               <span class="act-leader"></span>
               <div class="card-actions">
-                <button class="sm-btn soft act-btn" @click="copyText('https://github.com/yalincc')">反馈问题</button>
+                <button class="sm-btn soft act-btn" @click="openFeedback()">反馈问题</button>
               </div>
             </div>
             <div class="btnrow">
-              <button class="sm-btn" @click="copyText('https://github.com/yalincc')">GitHub ↗</button>
-              <button class="sm-btn" disabled title="网盘地址待补">国内网盘 ↗</button>
-              <button class="sm-btn" @click="copyText('https://botw.yalin.site')">官网 ↗</button>
+              <button class="sm-btn" @click="core.openUrl('https://github.com/yalincc')">GitHub ↗</button>
+              <button class="sm-btn" @click="core.openUrl('https://pan.baidu.com/s/1KMQ2Bmebb_Q_Kybodb7Zcg?pwd=7pzi')">百度网盘 ↗</button>
+              <button class="sm-btn" @click="core.openUrl('https://pan.quark.cn/s/acc2ad02a43e')">夸克网盘 ↗</button>
+              <button class="sm-btn" @click="core.openUrl('https://botw.yalin.site')">在线地图 ↗</button>
             </div>
           </div>
         </div>
@@ -566,6 +649,33 @@ function copyText(t) {
         <div style="display:flex; justify-content:flex-end; gap:6px; padding-top:8px;">
           <button class="sm-btn" @click="showNotes = false">关闭</button>
         </div>
+      </div>
+    </div>
+
+    <div v-if="showFeedback" class="modal-overlay open" @click.self="showFeedback = false">
+      <div class="modal-card">
+        <button class="modal-close" @click="showFeedback = false">✕</button>
+        <div class="modal-title">反馈问题</div>
+        <div class="modal-sub">遇到什么问题？选一个就行</div>
+        <div class="fb-tags">
+          <button v-for="t in FB_TAGS" :key="t.id" class="fb-tag" :class="{ selected: fbTag === t.id }" @click="fbTag = t.id">{{ t.label }}</button>
+        </div>
+        <textarea v-model="fbNote" class="fb-textarea" placeholder="补充一句（选填），比如刚做了什么操作"></textarea>
+        <div class="fb-snap">会一起发送：当前状态 <b>{{ platformText }}</b> · 日志摘要与环境信息（已脱敏，不含存档内容）</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:9px;">
+          <button class="text-link" @click="doExport">先导出诊断包</button>
+          <button class="sm-btn primary" :disabled="fbSending" @click="submitFeedback">{{ fbSending ? '发送中…' : '发送' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showQr" class="modal-overlay open" @click.self="showQr = false">
+      <div class="modal-card qr-card">
+        <button class="modal-close" @click="showQr = false">✕</button>
+        <div class="modal-title">手机扫码打开地图</div>
+        <div class="modal-sub">手机需与电脑在同一个 Wi-Fi 下</div>
+        <img v-if="qrData" :src="qrData" alt="局域网地址二维码" class="qr-img" />
+        <div class="qr-url mono">{{ lanUrl }}</div>
       </div>
     </div>
 
