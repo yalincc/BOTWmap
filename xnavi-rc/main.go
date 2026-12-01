@@ -56,6 +56,8 @@ func main() {
 		Windows: &windows.Options{
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
+			// 界面缩放由前端 CSS zoom 控制（设置里标准/大/超大），即时生效、无需重启。
+			// 这里不再设 ZoomFactor，避免两层缩放叠加。
 		},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: false},
 		// 单实例锁：与 TOTKnavi v3.4.0 统一技术。再开一个不新起窗口，而是把已有窗口恢复置前。

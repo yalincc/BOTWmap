@@ -154,7 +154,9 @@ def main():
     ap.add_argument("--tiles-version")
     ap.add_argument("--tiles-url", help="zip 的下载地址（GitHub Release / 网盘直链）")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--base-url", default="https://botw.yalin.site/update/files/")
+    ap.add_argument("--base-url", default="https://botw.yalin.site/update/files/", help="导航 blob 基址（内容寻址）")
+    ap.add_argument("--map-files-url", default="https://botw.yalin.site/", help="地图文件基址（在线地图站点根，app/ 已部署于此）")
+    ap.add_argument("--map-url-mode", default="path", choices=["path", "hash"], help="path=用相对路径直接取站点文件；hash=内容寻址到 files/<sha>")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
 
@@ -196,6 +198,9 @@ def main():
     if a.map_dir:
         man["map"], n = build_section(a.map_dir, a.map_version or "unknown",
                                       skip_map, files_dir, map_notes)
+        # 地图走在线站点原始路径：不往 /update/files/ 传 blob，直接从 botw.yalin.site/<相对路径> 取
+        man["map"]["filesUrl"] = a.map_files_url if a.map_files_url.endswith("/") else a.map_files_url + "/"
+        man["map"]["urlMode"] = a.map_url_mode
         if not a.quiet:
             print(f"map  {man['map']['version']}: {man['map']['count']} 个文件 / "
                   f"{man['map']['bytes']/1048576:.2f} MB，新增 {n} 个 blob")

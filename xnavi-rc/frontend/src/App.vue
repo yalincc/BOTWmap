@@ -25,13 +25,30 @@ const custom = ref(JSON.parse(localStorage.getItem('xnavi.custom') || '{"winBg":
 const customOn = ref(localStorage.getItem('xnavi.customOn') === '1')
 const showCustom = ref(false)
 
+// 界面缩放档位（CSS zoom：字体与排版等比放大，即时生效，不依赖 Wails 重启）
+const ZOOMS = [
+  { v: 1, label: '标准' },
+  { v: 1.2, label: '大' },
+  { v: 1.5, label: '超大' }
+]
+const zoom = ref(Number(localStorage.getItem('xnavi.zoom')) || 1)
+function setZoom(v) {
+  zoom.value = v
+  localStorage.setItem('xnavi.zoom', String(v))
+  // 内容（CSS zoom）与窗口尺寸同步等比放大，避免大字挤在小窗里
+  try { window.go?.main?.App?.SetZoom?.(v) } catch (e) { /* 浏览器调试无绑定 */ }
+}
+
 const rootStyle = computed(() => {
-  if (!customOn.value) return {}
-  const c = custom.value
-  return {
-    '--win-bg': c.winBg, '--card-bg': c.cardBg, '--accent': c.accent,
-    '--text-primary': c.text, '--subtle-bg': c.winBg, '--log-bg': c.winBg
+  const s = { zoom: zoom.value }
+  if (customOn.value) {
+    const c = custom.value
+    Object.assign(s, {
+      '--win-bg': c.winBg, '--card-bg': c.cardBg, '--accent': c.accent,
+      '--text-primary': c.text, '--subtle-bg': c.winBg, '--log-bg': c.winBg
+    })
   }
+  return s
 })
 
 function setTheme(id) {
@@ -76,6 +93,8 @@ onMounted(async () => {
   try { await window.go?.main?.App?.CleanupStaleCore?.() } catch (e) { /* 浏览器调试无绑定 */ }
   await core.ensureFreshStart()   // 兜底：若有 core 没被清掉，至少停它的定位
   try { core.lockVersion(await window.go?.main?.App?.Version?.()) } catch (e) { /* 浏览器调试无绑定 */ }
+  // 应用已保存的缩放档位到窗口尺寸（CSS zoom 已由 rootStyle 生效）
+  try { await window.go?.main?.App?.SetZoom?.(zoom.value) } catch (e) { /* 浏览器调试无绑定 */ }
   await core.initLogs()
   await core.refreshSaveInfo()
   pollTimer = setInterval(core.refresh, 600)
@@ -108,7 +127,7 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
       <div class="segmented" :data-mode="mode">
         <div class="seg-slider"></div>
         <button class="seg-opt" :class="{ active: mode === 'normal' }" @click="mode = 'normal'">普通模式</button>
-        <button class="seg-opt" :class="{ active: mode === 'advanced' }" @click="mode = 'advanced'">高级模式</button>
+        <button class="seg-opt" :class="{ active: mode === 'advanced' }" @click="mode = 'advanced'">高级设置</button>
       </div>
 
       <div class="win-controls">
@@ -132,6 +151,11 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
       <div class="pop-head">
         <span>设置</span>
         <button class="icon-btn" style="width:20px;height:20px;" @click="settingsOpen = false">✕</button>
+      </div>
+      <div class="pop-row"><span>界面大小</span>
+        <span class="zoom-pills">
+          <button v-for="z in ZOOMS" :key="z.v" class="zoom-pill" :class="{ active: zoom === z.v }" @click="setZoom(z.v)">{{ z.label }}</button>
+        </span>
       </div>
       <div class="pop-sec">外观主题　<button class="text-link" style="font-size: var(--fs-xs);" @click="showCustom = !showCustom">自定义配色 ▾</button></div>
       <div class="theme-grid">

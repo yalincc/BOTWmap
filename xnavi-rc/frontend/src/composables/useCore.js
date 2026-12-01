@@ -264,19 +264,41 @@ export async function openSaveDir() {
 }
 
 // ---- 日志：Wails 环境才有 Go 绑定；浏览器调试时为空 ----
+// 刷屏治理：同文本在 8 秒内的重复日志合并为一条（"... ×N"），避免"检测中/等待场景加载"刷屏。
+// 参考旧版 xnavi 的日志口径：关键日志（ok/warn/error）不去重，只压重复的 info。
+const REPEAT_WINDOW_MS = 8000
+const lastLogAt = new Map()
+function dedupeKey(text) {
+  const k = text.replace(/\s*\.\.\. ?×\d+\s*$/, '').replace(/0x[0-9A-Fa-f]+/g, '0xX').replace(/[\d.]+/g, '#')
+  return /等待|检测|未检测到|扫描中|探测|waiting|scanning|no emulator|detecting|probe/i.test(k) ? k : ''
+}
 export function pushLogs(lines) {
   if (!lines || !lines.length) return
-  const items = lines.map(l => {
+  const now = Date.now()
+  const items = []
+  for (const l of lines) {
     const m = l.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) ?(.*)$/)
     const time = m ? m[1].slice(11) : ''
-    const text = m ? m[2] : l
+    let text = m ? m[2] : l
     let level = 'info'
     if (/ERROR|FAILED|panic/i.test(text)) level = 'error'
     else if (/WARN|!!|占用|disconnected/i.test(text)) level = 'warn'
     else if (/confirmed|锁定|connected|命中/i.test(text)) level = 'ok'
-    return { time, text, level }
-  })
-  logs.value = logs.value.concat(items).slice(-1500)
+    const key = level === 'info' ? dedupeKey(text) : ''
+    if (key) {
+      const prev = logs.value[logs.value.length - 1]
+      if (prev && prev._key === key && now - (lastLogAt.get(key) || 0) < REPEAT_WINDOW_MS) {
+        const n = (prev._repeat || 1) + 1
+        prev._repeat = n
+        prev.text = text.replace(/\s*\.\.\. ?×\d+\s*$/, '') + ' … ×' + n
+        lastLogAt.set(key, now)
+        continue
+      }
+      lastLogAt.set(key, now)
+    }
+    items.push({ time, text, level, _key: key, _repeat: 1 })
+  }
+  if (items.length) logs.value = logs.value.concat(items).slice(-1500)
 }
 
 export async function initLogs() {

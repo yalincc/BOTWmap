@@ -456,6 +456,9 @@
     .pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-secondary); min-height: 30px; cursor: pointer; }
     .pop-row + .pop-row { border-top: 1px dashed var(--divider); }
     .pop-row small { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+    .zoom-pills { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 9999px; overflow: hidden; }
+    .zoom-pill { border: 0; background: transparent; color: var(--text-muted); padding: 2px 9px; font-size: var(--fs-xs); }
+    .zoom-pill.active { background: var(--accent); color: var(--accent-text); font-weight: 500; }
 
     /* v12：自定义配色（移植自 v8） */
     .custom-theme-box {
@@ -501,6 +504,16 @@
     .row-active { background: var(--accent-soft); border-radius: 6px; }
     .active-tag { display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 9999px; font-size: var(--fs-xs); color: var(--accent); background: var(--card-bg); }
     .src-tag { padding: 1px 6px; border-radius: 9999px; background: var(--subtle-bg); white-space: nowrap; }
+    .thanks-card { width: 340px; }
+    .thanks-body { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+    .thanks-qr { width: 132px; height: 132px; object-fit: contain; border-radius: 8px; background: #fff; flex: 0 0 132px; }
+    .thanks-side { min-width: 0; text-align: left; }
+    .thanks-lead { font-size: var(--fs-xs); color: var(--text-muted); }
+    .thanks-group { font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); margin: 2px 0 4px; }
+    .thanks-no { font-size: var(--fs-xs); color: var(--text-secondary); margin-bottom: 9px; }
+    .thanks-foot { margin-top: 10px; font-size: var(--fs-xs); color: var(--text-muted); text-align: center; }
+    .author-sign { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+    .author-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
     .qr-card { text-align: center; }
     .qr-img { display: block; margin: 12px auto 6px; width: 200px; height: 200px; background: #fff; border-radius: 8px; }
     .qr-url { font-size: var(--fs-xs); color: var(--text-muted); word-break: break-all; padding: 4px 0; }

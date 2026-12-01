@@ -51,11 +51,13 @@ type updEntry struct {
 }
 
 type updSection struct {
-	Version string     `json:"version"`
-	Notes   []string   `json:"notes"`
-	Files   []updEntry `json:"files"`
-	Count   int        `json:"count"`
-	Bytes   int64      `json:"bytes"`
+	Version  string     `json:"version"`
+	Notes    []string   `json:"notes"`
+	Files    []updEntry `json:"files"`
+	Count    int        `json:"count"`
+	Bytes    int64      `json:"bytes"`
+	FilesURL string     `json:"filesUrl,omitempty"` // 该段专属下载基址（地图走在线站点根）
+	URLMode  string     `json:"urlMode,omitempty"`  // path=相对路径 / hash=内容寻址（默认 hash）
 }
 
 // updTiles 瓦片整包：本地是 1 万张散装 webp，传不进 EdgeOne，只能整包 zip。
@@ -450,7 +452,21 @@ func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEnt
 		return err
 	}
 	sort.Slice(need, func(i, j int) bool { return need[i].Path < need[j].Path })
+	// 每段可用自己的下载基址：导航走 /update/files/<hash>，地图走在线站点根/<相对路径>。
 	filesURL := upd.man.FilesURL
+	urlMode := "hash"
+	if sec != nil {
+		if sec.FilesURL != "" {
+			base := sec.FilesURL
+			if !strings.HasSuffix(base, "/") {
+				base += "/"
+			}
+			filesURL = base
+		}
+		if sec.URLMode != "" {
+			urlMode = sec.URLMode
+		}
+	}
 	cli := &http.Client{Timeout: 0} // 大文件不设硬超时，靠整体进度判断
 
 	rels := make([]string, 0, len(need))
@@ -459,7 +475,11 @@ func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEnt
 		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
 			return err
 		}
-		if err := downloadTo(cli, filesURL+e.Hash, dst, e.Size, func(n int64) {
+		remote := filesURL + e.Hash
+		if urlMode == "path" {
+			remote = filesURL + strings.TrimPrefix(filepath.ToSlash(e.Path), "/")
+		}
+		if err := downloadTo(cli, remote, dst, e.Size, func(n int64) {
 			upd.mu.Lock()
 			upd.bytesDone += n
 			upd.mu.Unlock()

@@ -1,7 +1,12 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
+import qqGroupQr from '../assets/qq-group.jpg'
+import bilibiliAvatar from '../assets/bilibili-avatar.png'
 import * as core from '../composables/useCore'
+
+const QQ_GROUP_URL = 'https://qm.qq.com/q/jUvEBQ1iXS'
+const QQ_GROUP_NO = '1129187280'
 
 const TABS = [
   { id: 'logs', label: '运行日志' },
@@ -230,6 +235,7 @@ const netDetail = computed(() => {
 const fbTag = ref('wrong')
 const fbNote = ref('')
 const fbSending = ref(false)
+const showThanks = ref(false)
 const FB_TAGS = [
   { id: 'nofind', label: '一直找不到' },
   { id: 'wrong', label: '红点位置不对' },
@@ -360,7 +366,8 @@ async function submitFeedback() {
     const label = FB_TAGS.find(t => t.id === fbTag.value)?.label || ''
     const r = await core.uploadDiag(label, fbNote.value)
     showFeedback.value = false
-    showToast(r && r.includes('失败') ? r : '已发送，谢谢！')
+    if (r && r.includes('失败')) showToast(r)
+    else showThanks.value = true
   } finally {
     fbSending.value = false
   }
@@ -485,14 +492,14 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">存档信息</span>
               <div class="row-ctl">
-                <span class="hint">{{ core.saveInfo.emuVer || core.emuVer.value || platformText }} · {{ saveMtimeText }} · 游玩 {{ playtimeText(core.saveInfo.playtime) }}</span>
+                <span class="hint" v-if="core.saveInfo.save">{{ core.saveInfo.emuVer || core.emuVer.value || platformText }} · {{ saveMtimeText }} · 游玩 {{ playtimeText(core.saveInfo.playtime) }}</span>
+                <span class="hint" v-else>未检测到存档（点开始定位后读取）</span>
               </div>
             </div>
             <div class="row">
               <span class="row-lbl">当前存档</span>
               <div class="row-ctl">
-                <input class="field mono" :value="core.saveInfo.save || '未检测到存档（点开始定位后读取）'" readonly />
-                <span v-if="core.saveInfo.saveSource" class="hint src-tag">{{ core.saveInfo.saveSource }}</span>
+                <input class="field mono" :value="core.saveInfo.save || ''" readonly placeholder="未检测到存档（点开始定位后读取）" />
                 <button class="sm-btn" @click="core.openSaveDir()">打开目录</button>
               </div>
             </div>
@@ -616,6 +623,7 @@ function copyText(t) {
               <div class="card-headtext"><div class="card-title">作者 GitHub 仓库</div></div>
               <span class="act-leader"></span>
               <div class="card-actions">
+                <span class="author-sign"><img :src="bilibiliAvatar" alt="疋林" class="author-avatar" />疋林</span>
                 <button class="sm-btn soft act-btn" @click="openFeedback()">反馈问题</button>
               </div>
             </div>
@@ -666,6 +674,24 @@ function copyText(t) {
           <button class="text-link" @click="doExport">先导出诊断包</button>
           <button class="sm-btn primary" :disabled="fbSending" @click="submitFeedback">{{ fbSending ? '发送中…' : '发送' }}</button>
         </div>
+      </div>
+    </div>
+
+    <div v-if="showThanks" class="modal-overlay open" @click.self="showThanks = false">
+      <div class="modal-card thanks-card">
+        <button class="modal-close" @click="showThanks = false">✕</button>
+        <div class="modal-title">感谢反馈！</div>
+        <div class="modal-sub">你的日志已收到，我会尽快查看</div>
+        <div class="thanks-body">
+          <img :src="qqGroupQr" alt="xnavi 技术交流群二维码" class="thanks-qr" />
+          <div class="thanks-side">
+            <div class="thanks-lead">有问题欢迎加入</div>
+            <div class="thanks-group">xnavi游戏工具技术交流</div>
+            <div class="thanks-no mono">QQ 群 {{ QQ_GROUP_NO }}</div>
+            <button class="sm-btn primary" @click="core.openUrl(QQ_GROUP_URL)">加入群聊 ↗</button>
+          </div>
+        </div>
+        <div class="thanks-foot">扫码或点按钮加入，反馈进度也会在群里同步</div>
       </div>
     </div>
 

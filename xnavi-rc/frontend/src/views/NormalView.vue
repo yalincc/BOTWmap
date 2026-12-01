@@ -55,9 +55,19 @@ async function copyPos() {
 const hasSave = computed(() => core.counts.shrine[1] > 0)
 const shrineTxt = computed(() => hasSave.value ? `${core.counts.shrine[0]}/${core.counts.shrine[1]}` : '—')
 const korokTxt = computed(() => hasSave.value ? `${core.counts.korok[0]}/${core.counts.korok[1]}` : '—')
+// 存档相对时间：刚刚 / N 分钟前 / N 小时前（对齐旧版的"刚刚"口径）
+const saveAgeText = computed(() => {
+  const t = core.saveInfo.saveMtime
+  if (!t || t <= 0) return ''
+  const sec = Math.max(0, Math.floor(Date.now() / 1000 - t))
+  if (sec < 60) return '刚刚'
+  if (sec < 3600) return Math.floor(sec / 60) + ' 分钟前'
+  if (sec < 86400) return Math.floor(sec / 3600) + ' 小时前'
+  return Math.floor(sec / 86400) + ' 天前'
+})
 const saveStateText = computed(() => {
   if (!hasSave.value) return opts.value.autoSave ? '跟随后自动读取' : '未读取'
-  return opts.value.autoSave ? '自动同步' : '刚刚'
+  return saveAgeText.value || (opts.value.autoSave ? '自动同步' : '刚刚')
 })
 const saveBtnText = computed(() => hasSave.value ? '刷新' : '读取')
 const saveDotClass = computed(() => hasSave.value ? 'ok' : (core.connected.value ? 'busy' : ''))

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -48,6 +49,7 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	applyPendingExe(a) // 上次更新把 xnavi.exe 换掉了，这里清残留
+	a.rotateCoreLog()  // GUI 启动即归档上次日志（新架构 core 只在点定位时启动，不能等 StartCore 才轮转）
 }
 
 func (a *App) onShutdown(ctx context.Context) { a.StopCore() }
@@ -56,6 +58,28 @@ func (a *App) onShutdown(ctx context.Context) { a.StopCore() }
 func (a *App) Version() string { return appVersion }
 
 func (a *App) corePath() string { return filepath.Join(a.workDir, "xnavi-core.exe") }
+
+// rotateCoreLog 每次启动 core 前把上次日志归档为带时间戳的 .log，最多保留 7 份。
+// 本次会话从空文件开始，诊断包只带本次日志；旧日志仍可查（xnavi-core-out-YYYYMMDD-HHMMSS.log）。
+func (a *App) rotateCoreLog() {
+	const keep = 7
+	if st, e := os.Stat(a.logPath); e != nil || st.Size() == 0 {
+		return
+	}
+	stamp := time.Now().Format("20060102-150405")
+	archived := filepath.Join(a.workDir, "xnavi-core-out-"+stamp+".log")
+	if err := os.Rename(a.logPath, archived); err != nil {
+		return
+	}
+	// 清理超出 keep 份的旧归档（按文件名排序 = 按时间排序）
+	matches, _ := filepath.Glob(filepath.Join(a.workDir, "xnavi-core-out-*.log"))
+	if len(matches) > keep {
+		sort.Strings(matches)
+		for _, old := range matches[:len(matches)-keep] {
+			_ = os.Remove(old)
+		}
+	}
+}
 
 // StartCore 拉起核心。**不带 --autostart**：定位由界面经 /control 开启（Q3）。
 func (a *App) StartCore() string {
@@ -68,11 +92,8 @@ func (a *App) StartCore() string {
 	if _, err := os.Stat(exe); err != nil {
 		return "找不到核心程序 xnavi-core.exe（应与本程序同目录）"
 	}
-	// 日志按会话轮转：每次启动 core 前把上次的日志改名 .prev，保证诊断只带本次会话，
-	// 不会把从测试开始的所有日志都发出去（老大反馈"提交一次收到整套历史日志"）。
-	if st, e := os.Stat(a.logPath); e == nil && st.Size() > 0 {
-		_ = os.Rename(a.logPath, a.logPath+".prev")
-	}
+	// 日志按会话轮转：每次启动 core 前归档上次日志，最多保留 7 份，本次日志干净。
+	a.rotateCoreLog()
 	f, err := os.OpenFile(a.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
 		return "无法写日志: " + err.Error()
@@ -204,6 +225,16 @@ func (a *App) RestartApp() string {
 // WorkDir 程序所在目录（连接页显示离线地图路径用）。
 func (a *App) WorkDir() string { return a.workDir }
 
+// SetZoom 按缩放档位等比调整窗口尺寸（基准 520×375）。
+// 前端 CSS zoom 已把内容等比放大，这里同步放大窗口，避免"大字挤在小窗里"。
+func (a *App) SetZoom(v float64) {
+	if v <= 0 || v > 3 || a.ctx == nil {
+		return
+	}
+	baseW, baseH := 520, 375
+	runtime.WindowSetSize(a.ctx, int(float64(baseW)*v), int(float64(baseH)*v))
+}
+
 // OpenMap 用系统默认浏览器打开在线地图（ShellExecute，不是 WebView2 内置窗口）。
 // follow=1 让网页打开即跟随玩家；game=botw 固定塞尔达。
 func (a *App) OpenMap() string {
@@ -236,24 +267,40 @@ func (a *App) CleanupStaleCore() string {
 	if err != nil {
 		return ""
 	}
-	var st struct {
-		CorePID int `json:"corePid"`
+	var st map[string]any
+	if json.Unmarshal(buf, &st) != nil {
+		return ""
 	}
-	if json.Unmarshal(buf, &st) != nil || st.CorePID <= 0 {
+	// GUI 启动即清空上次会话的存档字段，避免显示上一次的 Ryujinx 目录/时间/来源标签。
+	// 新 core 定位后会重新写入，界面自然更新。
+	for _, k := range []string{"save", "saveSource", "saveMtime", "playtime", "koroks"} {
+		delete(st, k)
+	}
+	if p, ok := st["progress"].(map[string]any); ok {
+		for _, k := range []string{"save", "saveSource", "saveMtime", "playtime", "koroks"} {
+			delete(p, k)
+		}
+	}
+	if clean, e := json.Marshal(st); e == nil {
+		_ = os.WriteFile(filepath.Join(a.workDir, "status.json"), clean, 0644)
+	}
+	pidF, _ := st["corePid"].(float64)
+	pid := int(pidF)
+	if pid <= 0 {
 		return ""
 	}
 	a.mu.Lock()
-	self := a.cmd != nil && a.cmd.Process != nil && a.cmd.Process.Pid == st.CorePID
+	self := a.cmd != nil && a.cmd.Process != nil && a.cmd.Process.Pid == pid
 	a.mu.Unlock()
 	if self {
 		return "" // 本进程启动的，不动
 	}
-	p, err := os.FindProcess(st.CorePID)
+	p, err := os.FindProcess(pid)
 	if err != nil {
 		return ""
 	}
 	_ = p.Kill()
-	return fmt.Sprintf("已结束残留 core %d", st.CorePID)
+	return fmt.Sprintf("已结束残留 core %d", pid)
 }
 
 // SaveInfo 从 status.json 读当前存档信息（对齐 v3.3.4：一次拿全 save/playtime/saveMtime/saveSource）。
