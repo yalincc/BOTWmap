@@ -52,6 +52,7 @@ type updEntry struct {
 
 type updSection struct {
 	Version  string     `json:"version"`
+	Build    string     `json:"build,omitempty"` // 内容指纹（同版本内区分构建），老的清单无此字段
 	Notes    []string   `json:"notes"`
 	Files    []updEntry `json:"files"`
 	Count    int        `json:"count"`
@@ -98,6 +99,8 @@ type updState struct {
 
 	baseUsed           string   // 本次实际使用的更新源（便于排查"读的是哪台服务器"）
 	navLocal, mapLocal string   // 本地已装版本（读 state.json / 全等推断）
+	navLocalBuild      string   // 本地已装导航内容指纹（老程序无此字段时为空）
+	navRemoteBuild     string   // 线上清单的导航内容指纹
 	tilesLocal         string   // 本地瓦片版本（装过才有）
 	navReady, mapReady bool     // 是否"可更新"
 	tilesReady         bool     // 瓦片整包可更新
@@ -109,6 +112,7 @@ const updStateFile = ".update/state.json"
 
 type updApplied struct {
 	NavVersion   string `json:"navVersion"`
+	NavBuild     string `json:"navBuild,omitempty"` // 上次落地的导航内容指纹
 	MapVersion   string `json:"mapVersion"`
 	TilesVersion string `json:"tilesVersion"`
 	AppliedAt    string `json:"appliedAt"`
@@ -174,6 +178,33 @@ func skipUpdatePath(rel string, forNav bool) bool {
 		}
 	}
 	return updateSkipFiles[base]
+}
+
+// localNavBuild 算本地导航内容指纹，和 gen_manifest.py 同算法：
+// 清单 nav 段每个文件取本地实际 sha256 → 排序拼接 → sha256 前 8 位。
+// 用于干净安装（没 state.json 记录）时判断本地 build，避免空值误判"有更新"。
+func localNavBuild(a *App) string {
+	if upd.man == nil || upd.man.Nav == nil {
+		return ""
+	}
+	hashes := make([]string, 0, len(upd.man.Nav.Files))
+	for _, e := range upd.man.Nav.Files {
+		if skipUpdatePath(e.Path, true) {
+			continue
+		}
+		full := filepath.Join(a.workDir, filepath.FromSlash(e.Path))
+		h, err := sha256File(full)
+		if err != nil {
+			return "" // 有文件缺失/读不到 → 不猜 build
+		}
+		hashes = append(hashes, h)
+	}
+	if len(hashes) == 0 {
+		return ""
+	}
+	sort.Strings(hashes)
+	sum := sha256.Sum256([]byte(strings.Join(hashes, "")))
+	return hex.EncodeToString(sum[:])[:8]
 }
 
 // localPlan 比对清单与本地文件，返回需要下载的条目与总字节。
@@ -300,12 +331,24 @@ func (a *App) UpdateCheck() map[string]any {
 			upd.bytesTotal += m.Tiles.Size
 		}
 		upd.navLocal = ap.NavVersion
+		upd.navLocalBuild = ap.NavBuild
 		upd.mapLocal = ap.MapVersion
 		if upd.navLocal == "" {
 			upd.navLocal = appVersion // 干净安装（没有 state.json）时按程序自身版本显示
 		}
-		if m.Nav != nil && navNeed == 0 {
-			upd.navLocal = m.Nav.Version
+		// 地图包不随程序分发（发布包只有 exe + data + 文档，没有 app/）。
+		// 没通过更新器下载过就显示"未下载"——这是诚实的，点下载会从站点取地图文件。
+		if m.Nav != nil {
+			upd.navRemoteBuild = m.Nav.Build
+			// 干净安装时用程序自带的 build 标识（老程序没写 state.json 时，
+			// 靠 exe 内容指纹算出，和线上清单同算法）——否则旧的 build 空值会误判成有更新。
+			if upd.navLocalBuild == "" {
+				upd.navLocalBuild = localNavBuild(a)
+			}
+			if navNeed == 0 {
+				upd.navLocal = m.Nav.Version
+				upd.navLocalBuild = m.Nav.Build
+			}
 		}
 		if m.Map != nil && mapNeed == 0 {
 			upd.mapLocal = m.Map.Version
@@ -498,7 +541,7 @@ func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEnt
 	}
 
 	plan := updPlan{
-		Kind: kind, Version: sec.Version, Files: rels,
+		Kind: kind, Version: sec.Version, Build: sec.Build, Files: rels,
 		Created: time.Now().Format(time.RFC3339),
 	}
 	if err := writePlan(a, plan); err != nil {
@@ -517,6 +560,7 @@ func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEnt
 type updPlan struct {
 	Kind     string   `json:"kind"` // nav | map
 	Version  string   `json:"version"`
+	Build    string   `json:"build,omitempty"` // 清单里的内容指纹，落地后记进 state.json
 	Files    []string `json:"files"`
 	Created  string   `json:"created"`
 	Attempts int      `json:"attempts"`
@@ -605,8 +649,10 @@ func applyPending(a *App, p updPlan) error {
 	ap := readApplied(a)
 	if p.Kind == "nav" {
 		ap.NavVersion = p.Version
+		ap.NavBuild = p.Build
 		upd.mu.Lock()
 		upd.navLocal, upd.navReady = p.Version, false
+		upd.navLocalBuild = p.Build
 		upd.mu.Unlock()
 	} else {
 		ap.MapVersion = p.Version
@@ -902,6 +948,7 @@ func (s *updState) snapshotLocked() map[string]any {
 		"bytesDone": s.bytesDone, "bytesTotal": s.bytesTotal,
 		"filesDone": s.filesDone, "filesTotal": s.filesTotal,
 		"navLocal": s.navLocal, "mapLocal": s.mapLocal,
+		"navLocalBuild": s.navLocalBuild, "navRemoteBuild": s.navRemoteBuild,
 		"tilesLocal": s.tilesLocal, "tilesReady": s.tilesReady,
 		"navReady": s.navReady, "mapReady": s.mapReady,
 		"pendingRestart": s.pendingRestart,
@@ -915,6 +962,7 @@ func (s *updState) snapshotLocked() map[string]any {
 		out["checkedAt"] = s.checkedAt.Format("2006-01-02 15:04")
 		if s.man.Nav != nil {
 			out["navVersion"] = s.man.Nav.Version
+			out["navBuild"] = s.man.Nav.Build
 			out["navNotes"] = s.man.Nav.Notes
 			out["navBytes"] = s.man.Nav.Bytes
 		}

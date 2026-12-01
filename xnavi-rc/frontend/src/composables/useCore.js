@@ -57,11 +57,16 @@ export async function refreshSaveInfo() {
     const j = await w.go.main.App.SaveInfo()
     if (j) {
       Object.assign(saveInfo, j)
-      // 18 项探索度跟存档信息一起读（status.json 比 /progress 可靠）
+      // 18 项探索度跟存档信息一起读（status.json 比 /progress 可靠）。
+      // 没有当前存档时同步清空——进度和存档要么都在、要么都没有，不留旧档残影。
       if (j.counts && Object.keys(j.counts).length) {
         progressAll.counts = j.counts
         progressAll.stats = j.stats || {}
         progressAll.ok = true
+      } else {
+        progressAll.counts = {}
+        progressAll.stats = {}
+        progressAll.ok = false
       }
     }
   } catch (e) { /* 忽略抖动 */ }
@@ -390,6 +395,7 @@ export const upd = reactive({
   busy: false, kind: '', phase: 'idle', msg: '', error: '', checkError: '',
   bytesDone: 0, bytesTotal: 0, filesDone: 0, filesTotal: 0,
   navLocal: '', mapLocal: '', navVersion: '', mapVersion: '',
+  navLocalBuild: '', navRemoteBuild: '', navBuild: '',
   navReady: false, mapReady: false, pendingRestart: false,
   navNotes: [], mapNotes: [], checkedAt: '', base: ''
 })

@@ -273,9 +273,17 @@ const updText = computed(() => {
 })
 const navPill = computed(() => {
   const u = core.upd
+  // build = 内容指纹：版本号相同但内容变了，显示 build 变化，不再是 rc1 → rc1 的迷糊账
+  const withBuild = (v, b) => b ? `${v || ''} (${b})` : (v || '')
   if (u.pendingRestart && u.navVersion) return `${u.navVersion}（重启生效）`
-  if (u.navReady && u.navVersion) return `${u.navLocal || core.version.value} → ${u.navVersion}`
-  return u.navVersion || u.navLocal || core.version.value
+  if (u.navReady && u.navVersion) {
+    const sameVersion = u.navLocal === u.navVersion
+    if (sameVersion && u.navLocalBuild && u.navRemoteBuild && u.navLocalBuild !== u.navRemoteBuild) {
+      return `${u.navVersion} (${u.navLocalBuild}→${u.navRemoteBuild})`
+    }
+    return `${withBuild(u.navLocal || core.version.value, sameVersion ? '' : u.navLocalBuild)} → ${withBuild(u.navVersion, u.navRemoteBuild)}`
+  }
+  return withBuild(u.navVersion || u.navLocal || core.version.value, u.navLocal === u.navVersion ? u.navLocalBuild : '')
 })
 const mapPill = computed(() => {
   const u = core.upd

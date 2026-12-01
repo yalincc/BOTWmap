@@ -340,12 +340,17 @@ func (a *App) SaveInfo() map[string]any {
 				out[k] = v
 			}
 		}
-		// 18 项探索度：进度 tab 也走 status.json，避免 /progress 接口偶发 503
-		if v, exists := p["counts"]; exists {
-			out["counts"] = v
-		}
-		if v, exists := p["stats"]; exists {
-			out["stats"] = v
+		// 18 项探索度：进度 tab 也走 status.json，避免 /progress 接口偶发 503。
+		// 但必须以"当前存档存在"为门禁：core 停了以后 status.json 是残留快照，
+		// 里面 counts/stats 是上一个存档的数据，save 已清空——此时不能带出，
+		// 否则进度 tab 显示旧档数字、存档 tab 却显示无档，两边不同步。
+		if sv, ok := p["save"].(string); ok && sv != "" {
+			if v, exists := p["counts"]; exists {
+				out["counts"] = v
+			}
+			if v, exists := p["stats"]; exists {
+				out["stats"] = v
+			}
 		}
 	}
 	return out

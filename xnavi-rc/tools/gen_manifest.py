@@ -129,8 +129,13 @@ def build_section(root, version, skip, files_dir, notes):
             copied += 1
         entries.append({"p": rel, "h": h, "s": size})
     total = sum(e["s"] for e in entries)
+    # build = 内容指纹：所有文件哈希排序后拼起来再 sha256，取前 8 位。
+    # 版本号给人看（发布那刻才定），build 给机器比对——同版本内容变了也能识别，
+    # 界面显示 v4.0.0-rc1 (build a1b2c3d4 → e5f6a7b8)，不再是 rc1 → rc1。
+    digest = hashlib.sha256("".join(sorted(e["h"] for e in entries)).encode()).hexdigest()[:8]
     return {
         "version": version,
+        "build": digest,
         "notes": notes,
         "files": entries,
         "count": len(entries),

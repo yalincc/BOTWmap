@@ -1,9 +1,10 @@
 {
   "schema": 1,
-  "generated": "2026-12-02T00:55:17+0800",
+  "generated": "2026-12-02T01:16:51+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc1",
+    "build": "ca57dbaa",
     "notes": [],
     "files": [
       {
@@ -38,11 +39,11 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "ef6b10d7817969ad9ed4e869f6216d7a44e437c908560f78a867f4de9c1e147e",
-        "s": 12905984
+        "h": "1c62aa9632579c2b89851129181854b7179477a1fb90ae139643568899eafbdb",
+        "s": 12908544
       }
     ],
     "count": 7,
-    "bytes": 21215853
+    "bytes": 21218413
   }
 }
