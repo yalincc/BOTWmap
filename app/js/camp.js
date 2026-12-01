@@ -291,9 +291,10 @@
     if (!map || !p) return;
     map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
     map.view.x = map.w / 2 - p[0] * map.view.scale;
-    var vy = (window.CardLayout && window.CardLayout.isMobile()) ? map.h * 0.35 : map.h / 2;
+    var vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
     map.view.y = vy - p[1] * map.view.scale;
     map.draw();
+    if (window.closeMobileSidebar) window.closeMobileSidebar();
     if (map.pulseAt) map.pulseAt(p[0], p[1]);
     var card = document.getElementById('campCard');
     if (card && !card.classList.contains('hidden') && map.m2s) {
@@ -358,8 +359,9 @@
     h += '<span class="tk-grip-acts">' +
       (order > 0 ? '<button type="button" class="tk-icon-btn tk-nav" id="cpPrev" title="' + (window.I18N ? window.I18N.t('card.prev', '上一个') : '上一个营地') + '">‹</button>' : '') +
       (order < CAMP_ORDER.length - 1 ? '<button type="button" class="tk-icon-btn tk-nav" id="cpNext" title="' + (window.I18N ? window.I18N.t('card.next', '下一个') : '下一个营地') + '">›</button>' : '') +
+      '<button type="button" class="tk-icon-btn mob-only mob-expand-btn" id="cpMobExpand" title="' + (isEn ? 'Expand / Collapse' : '展开 / 收起') + '">⤢</button>' +
       '<button type="button" class="tk-close" id="cpCardClose" title="' + (window.I18N ? window.I18N.t('side.close', '关闭') : '关闭') + '">×</button></span>';
-    h += '</div>';
+    h += '</div><div class="mob-scroll">';
 
     var tw = nearestTower(anchor);
     var mainTitle = isEn
@@ -395,10 +397,15 @@
     var tNavStop = window.I18N ? window.I18N.t('card.navStop', '停止导航') : '停止导航';
     var curNav = (typeof LIVE !== 'undefined' && LIVE.currentTarget) ? LIVE.currentTarget() : null;
     var isNav = !!(curNav && anchor && curNav.x === anchor[0] && curNav.y === anchor[1]);
-    h += '<div class="tk-actions"><button type="button" class="btn act" id="cpLocate">' + tLocate + '</button>' +
+    h += '</div><div class="tk-actions"><button type="button" class="btn act" id="cpLocate">' + tLocate + '</button>' +
       '<button type="button" class="btn act" id="cpNav">' + (isNav ? tNavStop : tNav) + '</button></div>';
 
     body.innerHTML = h;
+    if (window.CardLayout) {
+      window.CardLayout.closeOthersMobile('campCard');
+      window.CardLayout.resetMobileExpand(card);
+      window.CardLayout.bindMobileExpand(card, document.getElementById('cpMobExpand'));
+    }
     card.classList.remove('hidden');
 
     /* 武器清单直绑（除 document 级委托外的双保险：闭包内逐行 addEventListener） */

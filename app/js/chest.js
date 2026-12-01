@@ -65,6 +65,10 @@
     wild_set: {
       zh: function () { return '【全神庙终极奖励】通关全部 120 座神庙后，前往遗忘神殿女神像前才会生成（旷野之勇者套装）'; },
       en: function () { return '[120 Shrines Ultimate Reward] Only spawns before the Goddess Statue in the Forgotten Temple after completing all 120 shrines (Cap/Tunic/Trousers of the Wild)'; }
+    },
+    bug_unreachable: {
+      zh: function () { return '⚠️ 不可到达 Bug 宝箱（任天堂官方穿模掉入地底，常规流程无法获取）'; },
+      en: function () { return '⚠️ Unreachable Bug Chest (clipped deep underground in vanilla game)'; }
     }
   };
 
@@ -95,7 +99,8 @@
       tree: ['大树宝箱（触发才出现）', 'Tree chest (triggered)'],
       ichigeki: ['一击之剑（触发才出现）', 'One-Hit Obliterator (triggered)'],
       story_fallback: ['保底生成（老人离开后）', 'Fallback (after Old Man departs)'],
-      wild_set: ['全神庙通关奖励', '120 Shrines Reward']
+      wild_set: ['全神庙通关奖励', '120 Shrines Reward'],
+      bug_unreachable: ['⚠️ 不可到达 Bug 宝箱', '⚠️ Unreachable Bug']
     }[t.kind];
     return m ? (isEnLang() ? m[1] : m[0]) : null;
   }
@@ -527,10 +532,10 @@
     if (!map || !p) return;
     map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
     map.view.x = map.w / 2 - p[0] * map.view.scale;
-    /* V1.6.1：手机端底部抽屉（55vh）会盖住下半屏，定位时把目标点推到上方 35% 处 */
-    var vy = (window.CardLayout && window.CardLayout.isMobile()) ? map.h * 0.35 : map.h / 2;
+    var vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
     map.view.y = vy - p[1] * map.view.scale;
     map.draw();
+    if (window.closeMobileSidebar) window.closeMobileSidebar();
     if (map.pulseAt) map.pulseAt(p[0], p[1]);   /* V1.6.1 调整g：定位脉冲光圈 */
     /* V1.6.1 调整i：跳转后按新目标点重算避让 */
     var card = document.getElementById('chestCard');
@@ -588,6 +593,11 @@
       /* V1.6.2 修复：只有 DLC 宝箱点才可能显示「归属待确认」；普通宝箱一律不显示 */
       badgeHtml = '<span class="q-badge-hard" style="background:rgba(255,255,255,.1);border-color:#666;color:#aaa">' + (isEn ? 'DLC (Pending)' : 'DLC（归属待确认）') + '</span>';
     }
+    var trgInfo = triggerOf(p);
+    var isBug = !!(trgInfo && trgInfo.kind === 'bug_unreachable');
+    if (isBug) {
+      badgeHtml += '<span class="q-badge-hard" style="background:rgba(239,68,68,.18);border-color:#ef4444;color:#fca5a5">' + (isEn ? '⚠️ Bug Chest' : '⚠️ 不可达Bug') + '</span>';
+    }
     var inGround = isChestInGround(entry);
     if (inGround) {
       var inGroundTag = (window.I18N && window.I18N.t) ? window.I18N.t('chest.inGroundTag', '🧲 埋地') : (isEn ? '🧲 Buried' : '🧲 埋地');
@@ -615,8 +625,9 @@
     h += '<span class="tk-grip-acts">' +
       (hasSeq ? '<button type="button" class="card-nav tk-icon-btn tk-nav" id="chPrev" title="' + esc(tPrev) + '"' + (entry.seqIdx <= 0 ? ' disabled' : '') + '>‹</button>' +
                 '<button type="button" class="card-nav tk-icon-btn tk-nav" id="chNext" title="' + esc(tNext) + '"' + (entry.seqIdx >= subList.length - 1 ? ' disabled' : '') + '>›</button>' : '') +
+      '<button type="button" class="tk-icon-btn mob-only mob-expand-btn" id="chMobExpand" title="' + (isEn ? 'Expand / Collapse' : '展开 / 收起') + '">⤢</button>' +
       '<button type="button" class="tk-close" id="chCardClose" title="' + (window.I18N ? window.I18N.t('side.close', '关闭') : '关闭') + '">×</button></span>';
-    h += '</div>';
+    h += '</div><div class="mob-scroll">';
 
     var mainTitle = isEn ? (it.en || it.contentCn || it.content) : cnName(it);
     var subTitle = isEn ? (it.contentCn || CN_FALLBACK[it.content] || '') : (it.en || '');
@@ -627,15 +638,27 @@
     if (subTitle && subTitle !== mainTitle) h += '<div class="qcard-en">' + esc(subTitle) + '</div>';
 
     var tType = window.I18N ? window.I18N.t('chest.type', '宝箱类型') : '宝箱类型';
-    var tCount = window.I18N ? window.I18N.t('chest.count', '数量') : '数量';
+    var tCount = isEn ? 'Same item' : '全图同类';
     h += '<div class="tk-kv"><span class="tk-k">' + tType + '</span><span class="tk-v">' +
       esc(chestTypeName(p[2])) + '</span></div>';
 
-    /* 触发型宝箱：获取方式说明（数据缺失时整行不出现，普通宝箱零影响） */
+    /* 坐标（X · Z · 高度 Y） */
+    var gx = Math.round((p[0] - 12000) / 2), gz = Math.round((p[1] - 10000) / 2);
+    var gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(null, p) : null;
+    if (gyH == null && trgInfo && trgInfo.y != null) gyH = Math.round(trgInfo.y);
+    var tCoord = window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标';
+    var hText = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
+    h += '<div class="tk-kv"><span class="tk-k">' + esc(tCoord) + '</span><span class="tk-v fd-num"><a href="#" class="co-link" id="chCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
+
+    /* 触发型宝箱 / 不可达 Bug 宝箱：获取方式说明 */
     var how = triggerHow(p);
     if (how) {
       var tHow = window.I18N ? window.I18N.t('chest.how', '获取方式') : '获取方式';
-      h += '<div class="tk-kv"><span class="tk-k">' + tHow + '</span><span class="tk-v" style="color:#eac27e">' + esc(how) + '</span></div>';
+      if (isBug) {
+        h += '<div class="tk-kv" style="margin:4px 0 6px 0;padding:6px 8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);border-radius:4px;color:#fca5a5;font-size:12px;font-weight:500;line-height:1.4">' + esc(how) + '</div>';
+      } else {
+        h += '<div class="tk-kv"><span class="tk-k">' + tHow + '</span><span class="tk-v" style="color:#eac27e">' + esc(how) + '</span></div>';
+      }
     }
 
     /* 埋地属性：醒目提示（需使用磁力抓取拉出） */
@@ -650,8 +673,8 @@
     /* V1.6.2：去掉「坐标 X/Z 数字」行——游戏内并无此坐标，对玩家无意义（保留底部「定位」按钮） */
     var totalN = entry.hard ? (it.hardChestCount || 0) : (it.chestCount || 0);
     var countVal = entry.hard
-      ? (isEn ? 'Master Mode ' + totalN + ' spots' : '大师模式 ' + totalN + ' 处')
-      : (isEn ? 'Normal ' + totalN + ' spots' : '普通 ' + totalN + ' 处');
+      ? (isEn ? totalN + ' Master Mode spots' : '大师模式共 ' + totalN + ' 处')
+      : (isEn ? totalN + ' normal spots' : '普通共 ' + totalN + ' 处');
     h += '<div class="tk-kv"><span class="tk-k">' + tCount + '</span><span class="tk-v">' +
       countVal + '</span></div>';
 
@@ -664,13 +687,25 @@
     var doneBtnText = done
       ? (window.I18N ? window.I18N.t('card.undone', '取消完成') : '取消完成')
       : (window.I18N ? window.I18N.t('card.done', '标记完成') : '标记完成');
-    h += '<div class="tk-actions">' +
+    h += '</div><div class="tk-actions">' +
       '<button type="button" class="btn act" id="chNav">' + (isNav ? tNavStop : tNav) + '</button>' +
       '<button type="button" class="btn act' + (isColOn ? ' on' : '') + '" id="chCollect">' + (isColOn ? tColStop : tCol) + '</button>' +
       '<button type="button" class="btn done' + (done ? ' is-done' : '') + '" id="chDone">' + doneBtnText + '</button></div>';
 
     body.innerHTML = h;
+    if (window.CardLayout) {
+      window.CardLayout.closeOthersMobile('chestCard');
+      window.CardLayout.resetMobileExpand(card);
+      window.CardLayout.bindMobileExpand(card, document.getElementById('chMobExpand'));
+    }
     card.classList.remove('hidden');
+
+    var chCoordBtn = document.getElementById('chCoordLocate');
+    if (chCoordBtn) chCoordBtn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      locate(p);
+      if (window.SpotMark) window.SpotMark.set(p);
+    });
 
     var closer = document.getElementById('chCardClose');
     if (closer) closer.addEventListener('click', function (e) {

@@ -19,7 +19,7 @@
   var MIN_W = 240;   /* 卡片可被压缩到的最小宽度 */
   var MOBILE = 760;  /* 与 CSS @media 断点保持一致 */
   /* 多卡协同优先级：先挪的先占好位置，探索卡最大最容易挡视线 */
-  var PRIORITY = ['infoCard', 'questCard', 'chestCard', 'equipCard'];
+  var PRIORITY = ['infoCard', 'questCard', 'chestCard', 'equipCard', 'campCard'];
 
   function hostEl() { return document.getElementById('mapArea'); }
   function isMobile() { return window.innerWidth <= MOBILE; }
@@ -130,6 +130,7 @@
       card.style.left = ''; card.style.top = '';
       card.style.right = ''; card.style.bottom = '';
       card.style.maxHeight = ''; card.style.overflowY = '';
+      card.classList.remove('mob-dragged');
       return rectOf(card);
     }
     var host = hostEl();
@@ -302,6 +303,56 @@
     return 36;
   }
 
+  function hasVisibleCard() {
+    for (var i = 0; i < PRIORITY.length; i++) {
+      var el = document.getElementById(PRIORITY[i]);
+      if (isVisible(el)) return true;
+    }
+    return false;
+  }
+
+  /* 手机端画面聚焦纵坐标：默认无卡 60%（上6下4），有卡 70%；桌面端固定 50% */
+  function focusY(map, opts) {
+    var h = (map && map.h) || window.innerHeight || 600;
+    if (!isMobile()) return h / 2;
+    var mu = (window.BOTW_ADV && window.BOTW_ADV.getMobileUI) ? window.BOTW_ADV.getMobileUI() : null;
+    var withCard = (opts && typeof opts.withCard === 'boolean') ? opts.withCard : hasVisibleCard();
+    var pct = withCard ? (mu ? mu.focusWithCard : 70) : (mu ? mu.focusNoCard : 60);
+    return Math.round(h * (pct / 100));
+  }
+
+  /* 手机端单卡互斥：开新卡自动关闭其余卡片并复位展开态 */
+  function closeOthersMobile(keepId) {
+    if (!isMobile()) return;
+    for (var i = 0; i < PRIORITY.length; i++) {
+      var id = PRIORITY[i];
+      if (id === keepId) continue;
+      var el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('mob-expanded');
+      }
+    }
+  }
+
+  function resetMobileExpand(cardEl) {
+    if (!cardEl) return;
+    cardEl.classList.remove('mob-expanded');
+    cardEl.classList.remove('mob-dragged');
+    var btn = cardEl.querySelector('.mob-expand-btn');
+    if (btn) btn.textContent = '⤢';
+  }
+
+  function bindMobileExpand(cardEl, btnEl) {
+    if (!cardEl || !btnEl || btnEl._mobExpBound) return;
+    btnEl._mobExpBound = true;
+    btnEl.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var exp = cardEl.classList.toggle('mob-expanded');
+      btnEl.textContent = exp ? '⤡' : '⤢';
+    });
+  }
+
   window.CardLayout = {
     PAD: PAD,
     PRIORITY: PRIORITY,
@@ -313,6 +364,11 @@
     getAnchor: getAnchor,
     clearAnchor: clearAnchor,
     isMobile: isMobile,
+    hasVisibleCard: hasVisibleCard,
+    focusY: focusY,
+    closeOthersMobile: closeOthersMobile,
+    resetMobileExpand: resetMobileExpand,
+    bindMobileExpand: bindMobileExpand,
     doneCheck: doneCheck,
     markerSize: markerSize,
     /* 供拖动使用：把视口坐标转成卡片定位坐标系 */

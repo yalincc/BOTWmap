@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>旷野之息 互动地图 · 简体中文多图层版</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 6h4l3 3H9l-3-3zm10 0h10v4l-4 2-3-4-3 2V6zM5 10h5l3 3H8l-3-3zm7 4h4l3 3h-4l-3-3zm7 4h4l3 3h-4l-3-3z' fill='%23f2c94c' opacity='.9'/></svg>">
-<link rel="stylesheet" href="css/style.css?v=78&b=20261127">
+<link rel="stylesheet" href="css/style.css?v=80&b=20261201">
 <style>
 /* P4c：营地行图标用图钉 PNG（camp_pin）；卡片内武器清单可点（链装备卡） */
 .cp-wlink{cursor:pointer;}
@@ -318,9 +318,11 @@
         <span id="cardCat" class="chip fd-chip tk-chip"></span>
         <span id="cardDoneTick" class="tk-done-tick hidden" title="已完成">✓</span>
         <span class="tk-grip-acts" id="cardHeadActs">
+          <button type="button" id="cardMobExpand" class="tk-icon-btn mob-only mob-expand-btn" title="展开/收起">⤢</button>
           <button id="cardClose" class="card-close fd-card-close tk-close" aria-label="关闭">×</button>
         </span>
       </div>
+      <div class="mob-scroll">
       <div class="tk-title-row">
         <h3 id="cardName" class="fd-card-name tk-name"></h3>
         <button type="button" class="tk-copy" id="cardCopyBtn" title="复制名称" data-i18n="card.copy" data-i18n-title="card.copy.title">[复制]</button>
@@ -340,6 +342,7 @@
         <div id="cardCoord" class="row fd-row"></div>
         <div id="cardKorok" class="hidden"></div>
         <div id="cardExtra"></div>
+      </div>
       </div>
       <div class="card-actions fd-actions">
         <button id="cardNav" class="primary nav hidden" data-i18n="card.nav">导航</button>
@@ -405,16 +408,16 @@
 <script src="js/dragon_paths.js?v=3&b=1641016"></script>
 <script src="js/supercluster.min.js"></script>
 <script src="js/regions.js?v=rn6&b=1641016"></script>
-<script src="js/adv-settings.js?v=5&b=20261127"></script>
-<script src="js/map.js?v=60&b=20261127"></script>
-<script src="js/card-layout.js?v=8&b=1641016"></script>
+<script src="js/adv-settings.js?v=6&b=20261201"></script>
+<script src="js/map.js?v=62&b=20261201"></script>
+<script src="js/card-layout.js?v=10&b=20261201"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
-<script src="js/ui.js?v=92&b=20261129"></script>
-<script src="js/main.js?v=11&b=1641016"></script>
+<script src="js/ui.js?v=94&b=20261201"></script>
+<script src="js/main.js?v=12&b=20261201"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=1&b=20261122"></script>
 <script src="voice/voice-nav.js?v=5&b=20261122"></script>
-<script src="js/live.js?v=39&b=20261130"></script>
+<script src="js/live.js?v=40&b=20261201"></script>
 <script src="data/quest_save.js?v=2&b=1641016"></script>
 <!-- P4b：武器收集查找表（IsGet_Weapon 190 条，save_upload.js 反查；其余大表按需加载） -->
 <script src="data/weapon_collect_save.js?v=2&b=1641016"></script>
@@ -423,23 +426,23 @@
 <!-- V1.6.2 · M3：任务板块拆 5 模块（data → done → canvas → flow → panel → card），quest.js 只做装配 + 门面 -->
 <script src="js/quest/quest-data.js?v=2&b=1641016"></script>
 <script src="js/quest/quest-done.js?v=3&b=1641016"></script>
-<script src="js/quest/quest-canvas.js?v=6&b=20261127"></script>
+<script src="js/quest/quest-canvas.js?v=7&b=20261201"></script>
 <script src="js/quest/quest-flow.js?v=3&b=1641016"></script>
 <script src="js/quest/quest-panel.js?v=6&b=1641016"></script>
-<script src="js/quest/quest-card.js?v=12&b=1641016"></script>
+<script src="js/quest/quest-card.js?v=13&b=20261201"></script>
 <script src="js/quest.js?v=25&b=1641016"></script>
 <!-- P4a：武器图鉴库（196 条，含营地来源）+ 营地刷点表（卡片内定位反查，L3 图层属 P4c） -->
 <script src="data/weapon_dex.js?v=3&b=1641016"></script>
 <script src="data/weapons.js?v=1&b=1641016"></script>
 <script src="data/armors.js?v=1&b=1641016"></script>
 <script src="data/camp_weapons.js?v=1&b=1641016"></script>
-<script src="js/equip.js?v=41&b=20261129"></script>
+<script src="js/equip.js?v=43&b=20261201"></script>
 <!-- V1.6.1：DLC / 大师模式宝箱层（数据在前，模块在后） -->
 <script src="data/chests.js?v=4&b=1641016"></script>
 <!-- 触发型宝箱查表（狗狗/DLC埋藏/联动/大树，非常驻；生成器 source/build_chest_trigger.js） -->
-<script src="data/chest_trigger.js?v=3&b=1641016"></script>
-<script src="js/chest.js?v=32&b=20261127"></script>
-<script src="js/camp.js?v=22&b=20261127"></script>
+<script src="data/chest_trigger.js?v=4&b=20261201"></script>
+<script src="js/chest.js?v=34&b=20261201"></script>
+<script src="js/camp.js?v=23&b=20261201"></script>
 </body>
 </html>
 

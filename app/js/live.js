@@ -618,7 +618,8 @@ const LIVE = (() => {
     let s = map.view.scale;
     if (pull && s < FOLLOW_MIN_SCALE) s = FOLLOW_MIN_SCALE;
     map.view.x = map.w / 2 - L.mx * s;
-    map.view.y = map.h / 2 - L.my * s;
+    const vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
+    map.view.y = vy - L.my * s;
     map.view.scale = s;
   }
 

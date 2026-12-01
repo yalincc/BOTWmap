@@ -32,6 +32,14 @@ window.BOTW_ADV = (function () {
       shadowBlur: 10,    // 阴影模糊度（0 ~ 24）
       shadowColor: '#ff3232',
     },
+    mobileUI: {
+      cardWidthPct: 90,   // 70 ~ 96 (%)
+      cardMaxWidth: 340,  // 260 ~ 400 (px)
+      halfMaxVh: 44,      // 32 ~ 56 (vh)
+      fullMaxVh: 74,      // 60 ~ 84 (vh)
+      focusNoCard: 60,    // 50 ~ 75 (%) 无卡时定位/跟随画面锚点（默认 60% = 上6下4）
+      focusWithCard: 70,  // 55 ~ 80 (%) 有卡弹出时定位/跟随画面锚点（默认 70%）
+    },
   };
 
   function clone(obj) {
@@ -72,6 +80,14 @@ window.BOTW_ADV = (function () {
       if (typeof raw.arrow.shadowColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.arrow.shadowColor)) d.arrow.shadowColor = raw.arrow.shadowColor;
       if (d.arrow.shape === 'custom' && !d.arrow.customImg) d.arrow.shape = 'arrow';
     }
+    if (raw.mobileUI && typeof raw.mobileUI === 'object') {
+      d.mobileUI.cardWidthPct = clamp(raw.mobileUI.cardWidthPct, 70, 96, d.mobileUI.cardWidthPct);
+      d.mobileUI.cardMaxWidth = clamp(raw.mobileUI.cardMaxWidth, 260, 400, d.mobileUI.cardMaxWidth);
+      d.mobileUI.halfMaxVh = clamp(raw.mobileUI.halfMaxVh, 32, 56, d.mobileUI.halfMaxVh);
+      d.mobileUI.fullMaxVh = clamp(raw.mobileUI.fullMaxVh, 60, 84, d.mobileUI.fullMaxVh);
+      d.mobileUI.focusNoCard = clamp(raw.mobileUI.focusNoCard, 50, 75, d.mobileUI.focusNoCard);
+      d.mobileUI.focusWithCard = clamp(raw.mobileUI.focusWithCard, 55, 80, d.mobileUI.focusWithCard);
+    }
     return d;
   }
 
@@ -101,6 +117,21 @@ window.BOTW_ADV = (function () {
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function applyMobileVars() {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    const m = state.mobileUI || DEFAULT_ADV.mobileUI;
+    const root = document.documentElement.style;
+    root.setProperty('--mob-card-vw', m.cardWidthPct + 'vw');
+    root.setProperty('--mob-card-maxw', m.cardMaxWidth + 'px');
+    root.setProperty('--mob-half-vh', m.halfMaxVh + 'vh');
+    root.setProperty('--mob-full-vh', m.fullMaxVh + 'vh');
+  }
+  applyMobileVars();
+
+  function getMobileUI() {
+    return state.mobileUI || DEFAULT_ADV.mobileUI;
   }
 
   function isMobileDevice() {
@@ -239,6 +270,7 @@ window.BOTW_ADV = (function () {
 
   function applyChange(needResize) {
     save();
+    applyMobileVars();
     syncModalUI();
     renderPreview();
     if (window.__botwMap) {
@@ -411,6 +443,13 @@ window.BOTW_ADV = (function () {
         ? `${isMobileDevice() ? '手机端' : 'PC端'} · 屏幕约 ${measuredHz}Hz`
         : `${isMobileDevice() ? '手机端' : 'PC端'}`;
     }
+    const mu = getMobileUI();
+    setRange('advMobCardW', mu.cardWidthPct, v => v + '%');
+    setRange('advMobCardMaxW', mu.cardMaxWidth, v => v + 'px');
+    setRange('advMobHalfVh', mu.halfMaxVh, v => v + 'vh');
+    setRange('advMobFullVh', mu.fullMaxVh, v => v + 'vh');
+    setRange('advMobFocusNo', mu.focusNoCard, v => v + '%');
+    setRange('advMobFocusCard', mu.focusWithCard, v => v + '%');
     syncRegionStyleUI();
     updateUndoBtn();
   }
@@ -521,6 +560,7 @@ window.BOTW_ADV = (function () {
                 <button type="button" class="st-opt" data-v="0">隐藏</button>
               </div>
             </div>
+            <div style="font-size:11px;color:#9eb3a4;margin:-2px 0 8px 2px">仅 PC 移植版生效；模拟器仅显示定位箭头</div>
             <div class="st-row adv-slider-row">
               <span class="adv-rl">视野角度</span>
               <input type="range" id="advFovAngle" min="20" max="160" step="2" value="76">
@@ -670,6 +710,44 @@ window.BOTW_ADV = (function () {
             </div>
             </div>
           </div>
+
+          <!-- 5. 手机端弹窗与画面（默认折叠） -->
+          <div class="adv-sec collapsed">
+            <button type="button" class="adv-sec-title"><span>手机端弹窗与画面</span><span class="adv-sec-tri">▸</span></button>
+            <div class="adv-sec-body">
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">卡片宽度</span>
+              <input type="range" id="advMobCardW" min="70" max="96" step="2" value="90">
+              <span id="advMobCardWV" class="st-sval">90%</span>
+            </div>
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">最大宽度</span>
+              <input type="range" id="advMobCardMaxW" min="260" max="400" step="10" value="340">
+              <span id="advMobCardMaxWV" class="st-sval">340px</span>
+            </div>
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">半屏高度</span>
+              <input type="range" id="advMobHalfVh" min="32" max="56" step="2" value="44">
+              <span id="advMobHalfVhV" class="st-sval">44vh</span>
+            </div>
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">展开高度</span>
+              <input type="range" id="advMobFullVh" min="60" max="84" step="2" value="74">
+              <span id="advMobFullVhV" class="st-sval">74vh</span>
+            </div>
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">无卡锚点</span>
+              <input type="range" id="advMobFocusNo" min="50" max="75" step="1" value="60">
+              <span id="advMobFocusNoV" class="st-sval">60%</span>
+            </div>
+            <div class="st-row adv-slider-row">
+              <span class="adv-rl">弹卡锚点</span>
+              <input type="range" id="advMobFocusCard" min="55" max="80" step="1" value="70">
+              <span id="advMobFocusCardV" class="st-sval">70%</span>
+            </div>
+            <div style="font-size:11px;color:#9eb3a4;margin:2px 0 0 2px">锚点越大目标越靠屏幕下方，默认 60%/70%（上 6 下 4 预留上方弹窗空间）</div>
+            </div>
+          </div>
         </div>
 
         <div class="adv-foot">
@@ -812,6 +890,13 @@ window.BOTW_ADV = (function () {
     bindRange('advArrowShadowBlur', v => { state.arrow.shadowBlur = v; });
     bindColor('advArrowShadowColor', v => { state.arrow.shadowColor = v; });
 
+    bindRange('advMobCardW', v => { state.mobileUI.cardWidthPct = v; });
+    bindRange('advMobCardMaxW', v => { state.mobileUI.cardMaxWidth = v; });
+    bindRange('advMobHalfVh', v => { state.mobileUI.halfMaxVh = v; });
+    bindRange('advMobFullVh', v => { state.mobileUI.fullMaxVh = v; });
+    bindRange('advMobFocusNo', v => { state.mobileUI.focusNoCard = v; });
+    bindRange('advMobFocusCard', v => { state.mobileUI.focusWithCard = v; });
+
     const up = modalEl.querySelector('#advArrowUpload');
     if (up) {
       up.addEventListener('change', () => {
@@ -896,6 +981,7 @@ window.BOTW_ADV = (function () {
     reset: resetToDefault,
     getFpsCap,
     getEffectiveDpr,
+    getMobileUI,
     isMobileDevice,
     drawPlayer,
   };

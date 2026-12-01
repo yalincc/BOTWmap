@@ -1,7 +1,7 @@
 /* BOTWmap 触发型宝箱查表（生成器 source/build_chest_trigger.js，勿手改）
- * kind: dog=狗狗宝箱 / dlc=DLC埋藏 / dlc_pad=英杰诗篇传送Pad / collabo=联动流星 / tree=科莫德之树 / ichigeki=一击之剑试炼 */
+ * kind: dog=狗狗宝箱 / dlc=DLC埋藏 / dlc_pad=英杰诗篇传送Pad / collabo=联动流星 / tree=科莫德之树 / ichigeki=一击之剑试炼 / bug_unreachable=官方穿模地底不可达Bug宝箱 */
 var BOTW_CHEST_TRIGGER = {
-  meta:{"desc":"触发型宝箱（需 NPC / 任务 / 动物触发才在游戏里生成，非常驻）","generated":"2026-10-30","v":"1.0.0","source":"romfs radar mubin 快照 + save_flags_master + Dynamic.mubin 直提表对拍","kinds":{"dog":16,"dlc_pad":1,"dlc":23,"collabo":3,"tree":2,"ichigeki":4,"story_fallback":1,"wild_set":3},"count":53,"note":"键 = \"px,py\"（与 chests.js 点位同格式）；dog.px/py 为守宝狗位置，可用于找狗"},
+  meta:{"desc":"触发型/异常宝箱（需 NPC/任务/动物触发或官方穿模不可达）","generated":"2026-12-01","v":"1.1.0","source":"romfs radar mubin 快照 + save_flags_master + Dynamic.mubin 直提表对拍","kinds":{"dog":16,"dlc_pad":1,"dlc":23,"collabo":3,"tree":2,"ichigeki":4,"story_fallback":1,"wild_set":3,"bug_unreachable":4},"count":57,"note":"键 = \"px,py\"（与 chests.js 点位同格式）；dog.px/py 为守宝狗位置，可用于找狗"},
   points: {
   "20399.5,4504.1":{"kind":"dog","hash":"2782068585","flag":"MainField_TBox_Field_Iron_NoReaction_2782068585","place":"东阿卡莱驿站","placeEn":"East Akkala Stable","placeCat":"stable","placeD":14.8,"x":4199.8,"z":-2747.9,"inGround":true,"cell":"J-2_Static","dog":{"x":4227.2,"z":-2733.2,"px":20454.3,"py":4533.6,"d":31.1,"actor":"Animal_Dog_C"}},
   "13072.9,16850.4":{"kind":"dog","hash":"2463472452","flag":"MainField_TBox_Field_Iron_NoReaction_2463472452","place":"高原驿站","placeEn":"Highland Stable","placeCat":"stable","placeD":28.9,"x":536.5,"z":3425.2,"inGround":true,"cell":"F-8_Static","dog":{"x":529.9,"z":3479.9,"px":13059.8,"py":16959.9,"d":55.1,"actor":"Animal_Dog_A"}},
@@ -55,6 +55,10 @@ var BOTW_CHEST_TRIGGER = {
   "9531.4,14383":{"kind":"ichigeki","hash":"3724791764","flag":"MainField_TBox_Field_Wood_3724791764","place":"初始台地","placeEn":"Great Plateau","placeCat":"region","placeD":947.3,"x":-1234.3,"z":2191.5,"inGround":false,"cell":"D-7_Static"},
   "9860,4633.7":{"kind":"wild_set","hash":"993561984","flag":"MainField_TBox_Field_Stone_NoReaction_993561984","place":"遗忘神殿","placeEn":"Forgotten Temple","placeCat":"settlement","placeD":0,"x":-1070,"z":-2683.2,"inGround":false,"cell":"D-2_Static"},
   "9867.2,4634.5":{"kind":"wild_set","hash":"1761649191","flag":"MainField_TBox_Field_Stone_NoReaction_1761649191","place":"遗忘神殿","placeEn":"Forgotten Temple","placeCat":"settlement","placeD":0,"x":-1066.4,"z":-2682.8,"inGround":false,"cell":"D-2_Static"},
-  "9858,4626.8":{"kind":"wild_set","hash":"2896665769","flag":"MainField_TBox_Field_Stone_NoReaction_2896665769","place":"遗忘神殿","placeEn":"Forgotten Temple","placeCat":"settlement","placeD":0,"x":-1071,"z":-2686.6,"inGround":false,"cell":"D-2_Static"}
+  "9858,4626.8":{"kind":"wild_set","hash":"2896665769","flag":"MainField_TBox_Field_Stone_NoReaction_2896665769","place":"遗忘神殿","placeEn":"Forgotten Temple","placeCat":"settlement","placeD":0,"x":-1071,"z":-2686.6,"inGround":false,"cell":"D-2_Static"},
+  "15810.2,17338.9":{"kind":"bug_unreachable","hash":"2509664128","flag":"MainField_TBox_Field_Iron_2509664128","place":"拉斯湖东侧","placeEn":"Rassla Lake East","placeCat":"region","placeD":0,"x":1905.1,"y":135.9,"z":3669.4,"inGround":false,"cell":"G-8_Dynamic"},
+  "19013.1,14257.1":{"kind":"bug_unreachable","hash":"2136309676","flag":"MainField_TBox_Field_Iron_2136309676","place":"哈特诺村池塘底","placeEn":"Hateno Village Pond","placeCat":"village","placeD":0,"x":3506.6,"y":137.5,"z":2128.5,"inGround":false,"cell":"I-7_Dynamic"},
+  "16388.3,17431.9":{"kind":"bug_unreachable","hash":"1655335696","flag":"MainField_TBox_Field_Iron_1655335696","place":"阿拉布海滩地底","placeEn":"Aris Beach Underground","placeCat":"region","placeD":0,"x":2194.1,"y":22.2,"z":3716.0,"inGround":false,"cell":"H-8_Dynamic"},
+  "16322.5,17160.5":{"kind":"bug_unreachable","hash":"498854459","flag":"MainField_TBox_Field_Iron_498854459","place":"阿拉布海滩北侧地底","placeEn":"Aris Beach North Underground","placeCat":"region","placeD":0,"x":2161.2,"y":108.7,"z":3580.3,"inGround":true,"cell":"H-8_Dynamic"}
   }
 };

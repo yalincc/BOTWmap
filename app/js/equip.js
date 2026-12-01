@@ -123,33 +123,19 @@
   }
   var eqListeners = [];
   var EquipDone = {
-    /* V1.7.2：isDone = 手动 ∪ 存档图鉴 ∪ 推导（该装备所有宝箱点都完成）。
-       推导口径与宝箱一一对应：宝箱完成态是唯一权威源（存档/手动同源），不新增存储。 */
+    /* 装备自身完成态：手动标记 ∪ 存档图鉴 IsGet_Weapon */
     isDone: function (id) {
       if (!id) return false;
-      if (equipDone.has(id) || equipSaveDone.has(id)) return true;
-      return EquipDone.allChestsDone(id);
+      return equipDone.has(id) || equipSaveDone.has(id);
     },
-    /* V1.7.2：整件推导完成 = 至少有 1 个宝箱点 且 全部宝箱点（普通+大师）都完成 */
-    allChestsDone: function (id) {
-      var it = ITEM_BY_ID[id];
+    /* 点位级完成态（参考 TOTKmap 宝箱↔装备单点联动）：装备自身已完成 OR 该点位宝箱已开 */
+    isPointDone: function (it, pt) {
       if (!it) return false;
-      var CP = window.ChestPanel;
-      if (!CP || !CP.isDone) return false;
-      var n = 0;
-      for (var k = 0; k < it.obtain.length; k++) {
-        var ob = it.obtain[k];
-        if (!ob || ob.kind !== 'chest') continue;
-        var pts = (ob.pts || []).concat(ob.hardPts || []);
-        for (var j = 0; j < pts.length; j++) {
-          n++;
-          if (!CP.isDone(pts[j])) return false;
-        }
-      }
-      return n > 0;
+      if (EquipDone.isDone(it.id)) return true;
+      if (pt && window.ChestPanel && window.ChestPanel.isDone && window.ChestPanel.isDone(pt)) return true;
+      return false;
     },
-    /* P4b：存档注入（save_upload.js 反查 IsGet_Weapon 命中后调用；keys = dex key 数组）。
-       与宝箱 ChestSync.loadSave 同语义：存档集整体替换 + 持久化 + 通知重绘。 */
+    /* P4b：存档注入（save_upload.js 反查 IsGet_Weapon 命中后调用；keys = dex key 数组）。 */
     loadSave: function (keys) {
       equipSaveDone = new Set();
       (keys || []).forEach(function (k) { if (k) equipSaveDone.add(k); });
@@ -158,27 +144,21 @@
       return equipSaveDone.size;
     },
     saveCount: function () { return equipSaveDone.size; },
-    /* 标记/取消：标记完成时同步把该装备所有宝箱点（普通 + 大师）也存进「宝箱完成」。
-       V1.7.2：只在手动状态真正变化时才联动宝箱——推导完成态（宝箱已全开）下点
-       「取消完成」不误清宝箱标记（想撤请撤宝箱，与「以存档为准」口径一致）。 */
-    toggle: function (it) {
+    /* 标记/取消：仅同步当前选中的 activePt 这 1 个同坐标宝箱，绝不批量污染全图其他宝箱 */
+    toggle: function (it, activePt) {
       if (!it || !it.id) return null;
       var had = equipDone.has(it.id);
       var st;
       if (had) { equipDone.delete(it.id); st = { done: false }; }
       else { equipDone.add(it.id); st = { done: true }; }
       persistEqDone();
-      if (st.done || had) {
-        var CP = window.ChestPanel;
-        if (CP && CP.markPoints) {
-          var all = [];
-          (it.obtain || []).forEach(function (ob) {
-            if (!ob || ob.kind !== 'chest') return;
-            (ob.pts || []).forEach(function (p) { all.push(p); });
-            (ob.hardPts || []).forEach(function (p) { all.push(p); });
-          });
-          CP.markPoints(all, st.done);
-        }
+      if (activePt && window.ChestPanel && window.ChestPanel.markPoints) {
+        var isChestPt = (it.obtain || []).some(function (ob) {
+          if (!ob || ob.kind !== 'chest') return false;
+          var list = (ob.pts || []).concat(ob.hardPts || []);
+          return list.some(function (p) { return p === activePt || (p[0] === activePt[0] && p[1] === activePt[1]); });
+        });
+        if (isChestPt) window.ChestPanel.markPoints([activePt], st.done);
       }
       eqListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
       return st;
@@ -272,8 +252,8 @@
         for (var j = 0; j < pts.length; j++) {
           var px = pts[j];
           if (px[0] < x0 || px[0] > x1 || px[1] < y0 || px[1] > y1) continue;
-          /* V1.7.2：点位级完成态 = 该坐标宝箱已开（野外刷新点不受宝箱影响，血月重置，保持常驻可用态）。 */
-          var pDone = (ob.kind === 'chest' && window.ChestPanel && window.ChestPanel.isDone) ? window.ChestPanel.isDone(px) : false;
+          /* 点位级完成态：装备自身已完成 OR 同坐标宝箱已开 */
+          var pDone = (ob.kind === 'chest') ? EquipDone.isPointDone(it, px) : EquipDone.isDone(it.id);
           /* V1.6.6：设置里勾了「隐藏已完成的装备」→ 已完成的点直接跳过（与命中同步，见 hit()） */
           if (pDone && window.BOTW_SETTINGS.hideCat('equip')) continue;
           var sx = map.view.x + px[0] * scale, sy = map.view.y + px[1] * scale;
@@ -321,8 +301,7 @@
         for (var j = 0; j < ob.pts.length; j++) {
           var p = ob.pts[j];
           /* V1.7.2：点位级——隐藏的已完成点不参与命中（该点宝箱已开；V1.6.6 口径随点位级细化） */
-          if (ob.kind === 'chest' && window.BOTW_SETTINGS.hideCat('equip') && window.ChestPanel && window.ChestPanel.isDone &&
-              window.ChestPanel.isDone(p)) continue;
+          if (ob.kind === 'chest' && window.BOTW_SETTINGS.hideCat('equip') && EquipDone.isPointDone(it, p)) continue;
           var dx = p[0] - mx, dy = p[1] - my;
           if (Math.abs(dx) <= tol && Math.abs(dy) <= tol) {
             var d = dx * dx + dy * dy;
@@ -351,10 +330,10 @@
     if (!map || !p) return;
     map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
     map.view.x = map.w / 2 - p[0] * map.view.scale;
-    /* V1.6.1：手机端底部抽屉（55vh）会盖住下半屏，定位时把目标点推到上方 35% 处 */
-    var vy = (window.CardLayout && window.CardLayout.isMobile()) ? map.h * 0.35 : map.h / 2;
+    var vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
     map.view.y = vy - p[1] * map.view.scale;
     map.draw();
+    if (window.closeMobileSidebar) window.closeMobileSidebar();
     if (map.pulseAt) map.pulseAt(p[0], p[1]);   /* V1.6.1 调整g：定位脉冲光圈 */
     /* V1.6.1 调整i：跳转后按新目标点重算避让 */
     var card = document.getElementById('equipCard');
@@ -543,7 +522,30 @@
     var sub = (it.kind === 'weapon' || it.kind === 'shield') ? (it.type || '') : (it.part || '');
     var subDisplay = getSubName(sub);
     var chipCls = 'tk-chip-' + (it.kind === 'weapon' ? 'main' : it.kind === 'shield' ? 'sub' : 'mini');
-    var done = EquipDone.isDone(it.id);
+
+    var normalPts = [], hardPts = [], fieldPts = [];
+    it.obtain.forEach(function (ob) {
+      if (!ob) return;
+      if (ob.kind === 'chest') {
+        (ob.pts || []).forEach(function (p) { normalPts.push(p); });
+        (ob.hardPts || []).forEach(function (p) { hardPts.push(p); });
+      } else if (ob.kind === 'field') {
+        (ob.pts || []).forEach(function (p) { fieldPts.push(p); });
+      }
+    });
+    var allPts = normalPts.concat(hardPts).concat(fieldPts);
+    var initIdx = -1;
+    if (initPt && allPts.length) {
+      for (var pi = 0; pi < allPts.length; pi++) {
+        if (allPts[pi] === initPt || (allPts[pi][0] === initPt[0] && allPts[pi][1] === initPt[1])) {
+          initIdx = pi;
+          break;
+        }
+      }
+    }
+    var activePt = (initIdx >= 0) ? allPts[initIdx]
+      : (allPts.length ? allPts[0] : (it.camps && it.camps.length ? locateCampPt(it, 0) : null));
+    var done = EquipDone.isPointDone(it, activePt);
 
     var h = '';
     /* 头部：分类徽章 + 大师模式徽章 + 关闭（V1.6.2：大师模式徽章从英文名后移到分类行） */
@@ -562,8 +564,9 @@
     h += '<span class="tk-grip-acts">' +
       (eIdx > 0 ? '<button type="button" class="tk-icon-btn tk-nav" id="eqPrev" title="' + (window.I18N ? window.I18N.t('card.prev', '上一个') : '上一件装备') + '">‹</button>' : '') +
       (eIdx < ITEMS.length - 1 && eIdx >= 0 ? '<button type="button" class="tk-icon-btn tk-nav" id="eqNext" title="' + (window.I18N ? window.I18N.t('card.next', '下一个') : '下一件装备') + '">›</button>' : '') +
+      '<button type="button" class="tk-icon-btn mob-only mob-expand-btn" id="eqMobExpand" title="' + (isEn ? 'Expand / Collapse' : '展开 / 收起') + '">⤢</button>' +
       '<button type="button" class="tk-close" id="eqCardClose" title="' + (window.I18N ? window.I18N.t('side.close', '关闭') : '关闭') + '">×</button></span>';
-    h += '</div>';
+    h += '</div><div class="mob-scroll">';
 
     var mainTitle = isEn ? (it.en || it.name || 'Unknown') : (it.name || '名称待补充');
     var subTitle = isEn ? (it.en ? it.name : '') : (it.en || '');
@@ -599,48 +602,32 @@
       h += '<div class="tk-kv"><span class="tk-k">' + esc(tSet) + '</span><span class="tk-v">' + (setVal ? esc(setVal) : '<span class="tk-pending">' + esc(tPending) + '</span>') + '</span></div>';
     }
 
-    /* 获取来源：普通模式宝箱（黄）/ 大师模式宝箱（紫）/ 野外刷新（绿），逐点可定位 + 点击高亮 */
-    var normalPts = [], hardPts = [], fieldPts = [];
-    it.obtain.forEach(function (ob) {
-      if (!ob) return;
-      if (ob.kind === 'chest') {
-        (ob.pts || []).forEach(function (p) { normalPts.push(p); });
-        (ob.hardPts || []).forEach(function (p) { hardPts.push(p); });
-      } else if (ob.kind === 'field') {
-        (ob.pts || []).forEach(function (p) { fieldPts.push(p); });
-      }
-    });
-    var allPts = normalPts.concat(hardPts).concat(fieldPts);
-    function ptsHtml(list, cls, base) {
-      return '<div class="flow-pts">' + list.map(function (p, i) {
-        /* 触发型宝箱（狗狗/DLC埋藏等）：chip 直接显示触发说明，点位找不到宝箱的元凶 */
+    /* 当前点位坐标 / 一句话说明动态占位（随点位切换刷新） */
+    h += '<div id="eqPointMeta"></div>';
+
+    /* 极简多点位切换条：仅多点位时显示一行紧凑序号胶囊 */
+    function compactPtsHtml(list, cls, base) {
+      return '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px">' + list.map(function (p, i) {
         var trg = (window.ChestTrigger && window.ChestTrigger.short) ? window.ChestTrigger.short(p) : null;
         var tLabel = esc(trg || chestTypeCn(p));
-        /* V1.7.2：chip 显示该宝箱已开启态（与地图宝箱完成态同源，找宝箱更直观） */
-        var opened = (window.ChestPanel && window.ChestPanel.isDone) ? window.ChestPanel.isDone(p) : false;
-        var tip = isEn ? ('Click to locate this chest (' + tLabel + (opened ? ', opened' : '') + ')') : ('点击定位到该宝箱（' + tLabel + (opened ? '，已开启' : '') + '）');
-        return '<span class="fp ' + cls + (opened ? ' fp-done' : '') + '" data-eq-pt="' + (base + i) + '" title="' + tip + '">' +
-          '<span class="num">' + (i + 1) + '</span><span class="txt">' + tLabel + (opened ? ' ✓' : '') + '</span></span>';
-      }).join('') + '</div>';
-    }
-    function fieldPtsHtml(list, cls, base) {
-      return '<div class="flow-pts">' + list.map(function (p, i) {
-        var spotName = p[2] || (isEn ? 'Wild Spawn' : '野外刷新点');
-        var tip = isEn ? ('Click to locate spawn at ' + spotName + ' (resets on Blood Moon)') : ('点击定位到' + esc(spotName) + '的刷新点（血月重置）');
-        return '<span class="fp ' + cls + '" data-eq-pt="' + (base + i) + '" title="' + tip + '">' +
-          '<span class="num">' + (i + 1) + '</span><span class="txt">' + esc(spotName) + '</span></span>';
+        var tip = isEn ? ('Switch to #' + (i + 1) + ' (' + tLabel + ')') : ('切换到 #' + (i + 1) + '（' + tLabel + '）');
+        return '<span class="fp ' + cls + '" data-eq-pt="' + (base + i) + '" title="' + tip + '" style="flex:0 0 auto;padding:3px 9px">' +
+          '<span class="num">' + (i + 1) + '</span></span>';
       }).join('') + '</div>';
     }
     var obtainHtml = '';
     var spotsUnit = window.I18N ? window.I18N.t('equip.spotsCount', '处') : '处';
-    var normHeader = window.I18N ? window.I18N.t('equip.normalChests', '普通模式宝箱') : '普通模式宝箱';
-    var hardHeader = window.I18N ? window.I18N.t('equip.masterChests', '大师模式宝箱') : '大师模式宝箱';
-    var fieldHeader = window.I18N ? window.I18N.t('equip.fieldSpawns', '野外刷新（血月重置）') : '野外刷新（血月重置）';
-    if (fieldPts.length) obtainHtml += '<div class="eq-obtain-h fp-field-h">' + fieldHeader + '<span class="tk-src">' + fieldPts.length + ' ' + spotsUnit + '</span></div>' + fieldPtsHtml(fieldPts, 'fp-field', normalPts.length + hardPts.length);
-    if (normalPts.length) obtainHtml += '<div class="eq-obtain-h">' + normHeader + '<span class="tk-src">' + normalPts.length + ' ' + spotsUnit + '</span></div>' + ptsHtml(normalPts, 'fp-normal', 0);
-    if (hardPts.length) obtainHtml += '<div class="eq-obtain-h fp-hard-h">' + hardHeader + '<span class="tk-src">' + hardPts.length + ' ' + spotsUnit + '</span></div>' + ptsHtml(hardPts, 'fp-hard', normalPts.length);
-    /* P4a：怪物营地掉落段（dex camps 已按 actor 聚合；点击反查 CAMP_WEAPONS 定位到刷点）
-       V1.6.4：默认收起为一行（老大反馈占位太大），点表头展开/收起列表 */
+    if (allPts.length > 1) {
+      if (normalPts.length) {
+        obtainHtml += '<div class="eq-obtain-h">' + (isEn ? 'Normal Chests' : '普通点位') + '<span class="tk-src">' + normalPts.length + ' ' + spotsUnit + '</span></div>' + compactPtsHtml(normalPts, 'fp-normal', 0);
+      }
+      if (hardPts.length) {
+        obtainHtml += '<div class="eq-obtain-h fp-hard-h">' + (isEn ? 'Master Mode' : '大师模式') + '<span class="tk-src">' + hardPts.length + ' ' + spotsUnit + '</span></div>' + compactPtsHtml(hardPts, 'fp-hard', normalPts.length);
+      }
+      if (fieldPts.length) {
+        obtainHtml += '<div class="eq-obtain-h fp-field-h">' + (isEn ? 'Wild Spawns' : '野外点位') + '<span class="tk-src">' + fieldPts.length + ' ' + spotsUnit + '</span></div>' + compactPtsHtml(fieldPts, 'fp-field', normalPts.length + hardPts.length);
+      }
+    }
     var campHtml = '';
     if (it.camps && it.camps.length) {
       var campHeader = window.I18N ? window.I18N.t('equip.campDrops', '怪物营地掉落') : '怪物营地掉落';
@@ -654,9 +641,12 @@
             '<span class="num">' + (i + 1) + '</span><span class="txt">' + esc(mName) + ' · ' + c.n + (isEn ? ' spots' : '刷点') + '</span></span>';
         }).join('') + '</div>';
     }
-    if (!obtainHtml && !campHtml) obtainHtml = '<div class="tk-none">' + (window.I18N ? window.I18N.t('equip.noDrops', '暂无获取点（商店购买 / 纯野外掉落不收录）') : '暂无获取点（商店购买 / 纯野外掉落不收录）') + '</div>';
-    var tObtain = window.I18N ? window.I18N.t('equip.obtain', '获取来源') : '获取来源';
-    h += '<div class="tk-sec"><div class="tk-sec-t">' + esc(tObtain) + '</div><div class="tk-sec-b">' + obtainHtml + campHtml + '</div></div>';
+    if (obtainHtml || campHtml) {
+      h += '<div class="tk-sec"><div class="tk-sec-b">' + obtainHtml + campHtml + '</div></div>';
+    } else if (!allPts.length) {
+      var tNoDrop = window.I18N ? window.I18N.t('equip.noDrops', '暂无获取点（商店购买 / 纯野外掉落不收录）') : '暂无获取点（商店购买 / 纯野外掉落不收录）';
+      h += '<div class="tk-sec"><div class="tk-none">' + tNoDrop + '</div></div>';
+    }
 
     var tLocate = window.I18N ? window.I18N.t('equip.locate', '定位') : '定位';
     var tLocateSpawn = window.I18N ? window.I18N.t('equip.locateSpawn', '定位到刷点') : '定位到刷点';
@@ -665,7 +655,7 @@
     var tDone = window.I18N ? window.I18N.t('card.done', '标记完成') : '标记完成';
     var tUndone = window.I18N ? window.I18N.t('card.undone', '取消完成') : '取消完成';
     var hasNavTarget = !!(allPts.length || (it.camps && it.camps.length));
-    h += '<div class="tk-actions">';
+    h += '</div><div class="tk-actions">';
     if (allPts.length) h += '<button type="button" class="btn act" id="eqLocateFirst">' + esc(tLocate) + '</button>';
     else if (it.camps && it.camps.length) h += '<button type="button" class="btn act" id="eqLocateFirst" title="' + esc(tLocateSpawn) + '">' + esc(tLocateSpawn) + '</button>';
     if (hasNavTarget) h += '<button type="button" class="btn act" id="eqNav">' + esc(tNav) + '</button>';
@@ -673,6 +663,11 @@
     h += '</div>';
 
     body.innerHTML = h;
+    if (window.CardLayout) {
+      window.CardLayout.closeOthersMobile('equipCard');
+      window.CardLayout.resetMobileExpand(card);
+      window.CardLayout.bindMobileExpand(card, document.getElementById('eqMobExpand'));
+    }
     card.classList.remove('hidden');
 
     var ep = document.getElementById('eqPrev');
@@ -694,22 +689,59 @@
         if (typeof UI !== 'undefined' && UI.toast) UI.toast((window.I18N ? window.I18N.t('toast.copied', '已复制：') : '已复制：') + cText);
       }
     });
-    var initIdx = -1;
-    if (initPt && allPts.length) {
-      for (var pi = 0; pi < allPts.length; pi++) {
-        if (allPts[pi] === initPt || (allPts[pi][0] === initPt[0] && allPts[pi][1] === initPt[1])) {
-          initIdx = pi;
-          break;
-        }
-      }
-    }
-    var activePt = (initIdx >= 0) ? allPts[initIdx]
-      : (allPts.length ? allPts[0] : (it.camps && it.camps.length ? locateCampPt(it, 0) : null));
     pv.pt = activePt;
     if (initIdx >= 0) {
       var curChip = body.querySelector('.fp[data-eq-pt="' + initIdx + '"]');
       if (curChip) curChip.classList.add('is-cur');
+    } else if (allPts.length > 1) {
+      var firstChip = body.querySelector('.fp[data-eq-pt="0"]');
+      if (firstChip) firstChip.classList.add('is-cur');
     }
+
+    function renderActiveMeta(pt, idx) {
+      var metaEl = document.getElementById('eqPointMeta');
+      if (!metaEl) return;
+      if (!pt) { metaEl.innerHTML = ''; return; }
+      var gx = Math.round((pt[0] - 12000) / 2), gz = Math.round((pt[1] - 10000) / 2);
+      var gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(null, pt) : null;
+      var trgObj = (window.ChestTrigger && window.ChestTrigger.get) ? window.ChestTrigger.get(pt) : null;
+      if (gyH == null && trgObj && trgObj.y != null) gyH = Math.round(trgObj.y);
+      var hText = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
+      var tCoord = window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标';
+      var tDesc = isEn ? 'Notes' : '说明';
+      var isField = (idx >= normalPts.length + hardPts.length) || (!allPts.length);
+      var isHardPt = (idx >= normalPts.length && idx < normalPts.length + hardPts.length);
+      var baseDesc = '';
+      if (isField) {
+        baseDesc = allPts.length
+          ? (isEn ? ('Wild pickup (' + (pt[2] || 'Blood Moon') + ')') : ('野外直接拾取（' + (pt[2] || '血月刷新') + '）'))
+          : (isEn ? 'Monster camp drop' : '怪物营地掉落');
+      } else {
+        var boxName = chestTypeCn(pt);
+        baseDesc = (isHardPt ? (isEn ? 'Master Mode · ' : '大师模式 · ') : '') +
+          (isEn ? ('Open ' + boxName) : ('打开' + boxName + '获得'));
+      }
+      var extras = [];
+      var trgShort = (!isField && window.ChestTrigger && window.ChestTrigger.short) ? window.ChestTrigger.short(pt) : null;
+      var isBugPt = !!(trgObj && trgObj.kind === 'bug_unreachable');
+      if (trgShort) extras.push(trgShort);
+      var inG = !isField && window.ChestTrigger && window.ChestTrigger.isInGround && window.ChestTrigger.isInGround(pt);
+      if (inG) extras.push(isEn ? '🧲 Buried underground (Magnesis)' : '🧲 埋在土里（需磁力抓取）');
+      var descTxt = extras.length ? (baseDesc + ' · ' + extras.join(' · ')) : baseDesc;
+
+      var mHtml = '<div class="tk-kv tk-kv-div"><span class="tk-k">' + esc(tCoord) + '</span>' +
+        '<span class="tk-v fd-num"><a href="#" class="co-link" id="eqCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
+      mHtml += '<div class="tk-kv"><span class="tk-k">' + esc(tDesc) + '</span><span class="tk-v"' +
+        (isBugPt ? ' style="color:#fca5a5;font-weight:500"' : (extras.length ? ' style="color:#eac27e"' : '')) + '>' + esc(descTxt) + '</span></div>';
+      metaEl.innerHTML = mHtml;
+      var cl = document.getElementById('eqCoordLocate');
+      if (cl) cl.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        locateByPoint(pt);
+        if (window.SpotMark) window.SpotMark.set(pt);
+      });
+    }
+    renderActiveMeta(activePt, initIdx >= 0 ? initIdx : 0);
     var lf = document.getElementById('eqLocateFirst');
     if (lf) lf.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -759,6 +791,7 @@
         if (!cp) { if (typeof UI !== 'undefined' && UI.toast) UI.toast('未找到该营地刷点坐标'); return; }
         activePt = cp;
         pv.pt = cp;
+        renderActiveMeta(cp, -1);
         syncEqNavBtn();
         body.querySelectorAll('.fp.is-cur').forEach(function (x) { x.classList.remove('is-cur'); });
         btn.classList.add('is-cur');
@@ -771,10 +804,12 @@
     body.querySelectorAll('.fp[data-eq-pt]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var p = allPts[+btn.dataset.eqPt];
+        var ptIdx = +btn.dataset.eqPt;
+        var p = allPts[ptIdx];
         if (!p) { if (typeof UI !== 'undefined' && UI.toast) UI.toast('定位失败：点位数据缺失（请 Ctrl+F5 强刷缓存后重试）'); return; }
         activePt = p;
         pv.pt = p;
+        renderActiveMeta(p, ptIdx);
         syncEqNavBtn();
         body.querySelectorAll('.fp.is-cur').forEach(function (x) { x.classList.remove('is-cur'); });
         btn.classList.add('is-cur');
@@ -787,7 +822,7 @@
     var dn = document.getElementById('eqDone');
     if (dn) dn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var st = EquipDone.toggle(it);
+      var st = EquipDone.toggle(it, activePt);
       if (st.done && typeof LIVE !== 'undefined' && LIVE.currentTarget && LIVE.clearNav) {
         var cur = LIVE.currentTarget();
         if (cur && ((activePt && cur.x === activePt[0] && cur.y === activePt[1]) ||
@@ -799,7 +834,7 @@
       if (map) map.draw();
       var dName = isEn ? (it.en || it.name) : it.name;
       if (typeof UI !== 'undefined' && UI.toast) {
-        UI.toast(st.done ? ((window.I18N ? window.I18N.t('toast.marked', '已标记完成：') : '已标记完成：') + dName + (isEn ? ' (' + allPts.length + ' chests)' : '（含 ' + allPts.length + ' 处宝箱）')) : ((window.I18N ? window.I18N.t('toast.unmarked', '已取消完成：') : '已取消完成：') + dName));
+        UI.toast(st.done ? ((window.I18N ? window.I18N.t('toast.marked', '已标记完成：') : '已标记完成：') + dName) : ((window.I18N ? window.I18N.t('toast.unmarked', '已取消完成：') : '已取消完成：') + dName));
       }
     });
     positionCard();
@@ -881,6 +916,7 @@
   }
 
   /* ---------- 对外 ---------- */
+  window.EquipDone = EquipDone;
   window.EquipPanel = {
     isOn: function (cat) { return !!eLayers[cat]; },
     toggle: function (cat) { eLayers[cat] = !eLayers[cat]; drawExt(); },

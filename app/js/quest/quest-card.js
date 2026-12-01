@@ -412,8 +412,9 @@
     h += '<span class="tk-grip-acts">' +
       '<button type="button" class="tk-icon-btn tk-nav" id="qPrev" title="' + (global.I18N ? global.I18N.t('card.prev', '上一个') : '上一个任务') + '">‹</button>' +
       '<button type="button" class="tk-icon-btn tk-nav" id="qNext" title="' + (global.I18N ? global.I18N.t('card.next', '下一个') : '下一个任务') + '">›</button>' +
+      '<button type="button" class="tk-icon-btn mob-only mob-expand-btn" id="qMobExpand" title="' + (isEn ? 'Expand / Collapse' : '展开 / 收起') + '">⤢</button>' +
       '<button type="button" class="tk-close" id="qcardClose" title="' + (global.I18N ? global.I18N.t('side.close', '关闭') : '关闭') + '">×</button></span>';
-    h += '</div>';
+    h += '</div><div class="mob-scroll">';
 
     var mainTitle = isEn ? (q.en || q.name) : q.name;
     var subTitle = isEn ? (q.en ? q.name : '') : '';
@@ -531,7 +532,7 @@
     h += '<div class="qcard-src">' + srcText + '</div>';
 
     /* 底部操作 */
-    h += '<div class="tk-actions">';
+    h += '</div><div class="tk-actions">';
     var tLocate = global.I18N ? global.I18N.t('card.locate', '定位') : '定位';
     if (q.pts && q.pts.length) {
       h += '<button type="button" class="btn act" id="qcardLocate">' + tLocate + '</button>';
@@ -561,6 +562,11 @@
     h += '</div>';
 
     body.innerHTML = h;
+    if (global.CardLayout) {
+      global.CardLayout.closeOthersMobile('questCard');
+      global.CardLayout.resetMobileExpand(card);
+      global.CardLayout.bindMobileExpand(card, document.getElementById('qMobExpand'));
+    }
     card.classList.remove('hidden');
 
     /* 定位 */
@@ -579,7 +585,8 @@
         var p = place.px;
         map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
         map.view.x = map.w / 2 - p[0] * map.view.scale;
-        map.view.y = map.h / 2 - p[1] * map.view.scale;
+        var vy = (global.CardLayout && global.CardLayout.focusY) ? global.CardLayout.focusY(map, { withCard: true }) : (map.h / 2);
+        map.view.y = vy - p[1] * map.view.scale;
         map.draw();
         if (place.mk) {   /* V1.6.5 Q6：神庙挑战位置 → 关任务卡、定位并打开神庙卡（互跳闭环 + 脉冲特效） */
           if (global.QuestPanel && global.QuestPanel.closeCard) global.QuestPanel.closeCard();
@@ -613,7 +620,8 @@
         var p = f.px;
         map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
         map.view.x = map.w / 2 - p[0] * map.view.scale;
-        map.view.y = map.h / 2 - p[1] * map.view.scale;
+        var vy = (global.CardLayout && global.CardLayout.focusY) ? global.CardLayout.focusY(map, { withCard: true }) : (map.h / 2);
+        map.view.y = vy - p[1] * map.view.scale;
         map.draw();
         if (map.pulseAt) map.pulseAt(p[0], p[1]);
         if (global.SpotMark) global.SpotMark.set(p);

@@ -45,6 +45,9 @@
     sidebar.classList.toggle('open', open);
     sideMask.classList.toggle('hidden', !open);
   }
+  window.closeMobileSidebar = function () {
+    if (window.innerWidth <= 760 && sidebar.classList.contains('open')) setSidebar(false);
+  };
   document.getElementById('btnSidebar').addEventListener('click', () => setSidebar(!sidebar.classList.contains('open')));
   document.getElementById('sideClose').addEventListener('click', () => setSidebar(false));
   sideMask.addEventListener('click', () => setSidebar(false));

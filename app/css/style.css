@@ -789,7 +789,12 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
   .side-head { display: flex; }
   #sideMask:not(.hidden) { display: block; }
 
-  #infoCard { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none; max-height: 55vh; overflow-y: auto; border-color: var(--gold-dim); box-shadow: 0 0 0 1px rgba(242,201,76,.25), var(--shadow); }
+  #infoCard {
+    left: 50%; right: auto; top: 10px; bottom: auto; transform: translateX(-50%);
+    width: min(var(--mob-card-vw, 90vw), var(--mob-card-maxw, 340px)); max-width: none;
+    max-height: var(--mob-half-vh, 44vh);
+    border-color: var(--gold-dim); box-shadow: 0 0 0 1px rgba(242,201,76,.25), var(--shadow);
+  }
   #shareBox { width: calc(100vw - 40px); max-width: 320px; }
   #pinForm { width: 190px; }
   #zoomControls { right: 10px; bottom: 14px; }
@@ -1080,15 +1085,68 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
   padding-top: 8px; border-top: 1px dashed var(--fd-border-lt);
 }
 
-/* 手机端：全站卡片统一底部抽屉（≤760px 贴底） */
+/* 手机端：全站卡片统一上半屏居中浮卡（对齐 TOTKmap：半屏 44vh ↔ 展开 74vh，头尾固定中间滚动） */
+.mob-only { display: none !important; }
+.mob-scroll { display: contents; }
+
 @media (max-width: 760px) {
+  .mob-only { display: inline-flex !important; }
   #infoCard, #questCard, #equipCard, #chestCard, #campCard {
-    left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none;
-    max-height: 55vh; overflow-y: auto;
+    left: 50%; right: auto; top: 10px; bottom: auto; transform: translateX(-50%);
+    width: min(var(--mob-card-vw, 90vw), var(--mob-card-maxw, 340px)); max-width: none;
+    display: flex; flex-direction: column;
+    max-height: var(--mob-half-vh, 44vh); overflow: hidden;
+    transition: max-height .2s ease;
     border-color: var(--fd-gold-dim);
     box-shadow: 0 0 0 1px rgba(242,201,76,.25), var(--fd-shadow-card);
   }
+  #infoCard.mob-expanded, #questCard.mob-expanded, #equipCard.mob-expanded, #chestCard.mob-expanded, #campCard.mob-expanded {
+    max-height: var(--mob-full-vh, 74vh);
+  }
+  #infoCard.mob-dragged, #questCard.mob-dragged, #equipCard.mob-dragged, #chestCard.mob-dragged, #campCard.mob-dragged {
+    transform: none !important;
+  }
+  #questCardBody, #equipCardBody, #chestCardBody, #campCardBody { display: contents; }
+  .mob-scroll {
+    display: block; flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px;
+  }
+  #infoCard .card-head, #infoCard .card-actions,
+  #questCard .tk-grip, #questCard .tk-actions,
+  #equipCard .tk-grip, #equipCard .tk-actions,
+  #chestCard .tk-grip, #chestCard .tk-actions,
+  #campCard .tk-grip, #campCard .tk-actions {
+    flex: none;
+  }
 }
+
+/* 重叠标点选择浮层 */
+#overlapPicker {
+  position: absolute; z-index: 60; min-width: 200px; max-width: min(300px, calc(100vw - 24px));
+  background: var(--fd-bg-card); border: 1px solid var(--fd-gold-dim);
+  border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.6);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  padding: 6px; color: var(--fd-text-1); font-size: 12.5px;
+}
+#overlapPicker.hidden { display: none; }
+.op-head {
+  font-size: 11px; color: var(--fd-text-3); padding: 2px 6px 5px;
+  border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 4px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.op-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 8px; border: none; border-radius: 6px;
+  background: transparent; color: var(--fd-text-1); font-size: 12.5px;
+  text-align: left; cursor: pointer; font-family: inherit;
+}
+.op-item:hover, .op-item:active { background: rgba(242,201,76,.14); }
+.op-tag {
+  font-size: 10.5px; padding: 1px 5px; border-radius: 4px; flex: 0 0 auto;
+  background: rgba(255,255,255,.09); color: var(--fd-gold);
+}
+.op-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-done { color: #3f9c52; font-weight: 700; flex: 0 0 auto; }
 
 /* =====================================================================
  * BOTWmap 卡片联邦体系（V1.6.5 重构）

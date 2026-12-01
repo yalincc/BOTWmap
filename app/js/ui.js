@@ -173,10 +173,12 @@ const UI = (() => {
                 ax /= n; ay /= n;
                 map.view.scale = Math.min(Math.max(map.view.scale, 0.35), map.maxScale);
                 map.view.x = map.w / 2 - ax * map.view.scale;
-                map.view.y = map.h / 2 - ay * map.view.scale;
+                const vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
+                map.view.y = vy - ay * map.view.scale;
               }
               map.draw();
               map._selectMaterial(mm.id);
+              if (window.closeMobileSidebar) window.closeMobileSidebar();
             }
             box.classList.add('hidden'); box.innerHTML = '';
             input.blur();
@@ -256,9 +258,8 @@ const UI = (() => {
     if (!handle) return;
 
     handle.addEventListener('pointerdown', function (e) {
-      if (window.innerWidth <= 760) return;                  /* 手机：底部抽屉，不拖 */
-      if (e.target.closest('.tk-close, .card-close, .btn, button, .co-link, a, input, select, textarea, label, .st-opt, .st-chip, .st-fold')) return;
-      if (touchGuard && e.pointerType === 'touch' && !e.target.closest('.tk-grip')) return;
+      if (e.target.closest('.tk-close, .card-close, .mob-expand-btn, .btn, button, .co-link, a, input, select, textarea, label, .st-opt, .st-chip, .st-fold')) return;
+      if (touchGuard && e.pointerType === 'touch' && !e.target.closest('.tk-grip, .card-head')) return;
       /* ★ V1.6.4 修复（老大实测「装备卡所有位置点无法定位」根因）：
          原实现 pointerdown 立即 preventDefault + setPointerCapture，
          真实点击卡片内非按钮内容（获取点位行 / 营地武器链 / 流程点）时，
@@ -292,6 +293,7 @@ const UI = (() => {
         var top = Math.min(Math.max(8, p.y), maxTop);
         card.style.left = left + 'px'; card.style.top = top + 'px';
         card.style.right = 'auto'; card.style.bottom = 'auto';
+        card.classList.add('mob-dragged');
         card.dataset.manual = '1';
       };
       var up = function () {
@@ -1048,10 +1050,12 @@ const UI = (() => {
               ax /= n; ay /= n;
               map.view.scale = Math.min(Math.max(map.view.scale, 0.35), map.maxScale);
               map.view.x = map.w / 2 - ax * map.view.scale;
-              map.view.y = map.h / 2 - ay * map.view.scale;
+              const vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map) : (map.h / 2);
+              map.view.y = vy - ay * map.view.scale;
             }
             map.draw();
             map._selectMaterial(m.id);
+            if (window.closeMobileSidebar) window.closeMobileSidebar();
           }
           hideResults();
           $('searchInput').blur();
@@ -1064,9 +1068,11 @@ const UI = (() => {
             // 先确定缩放，再计算视口偏移
             map.view.scale = Math.min(Math.max(map.view.scale, 1.2), map.maxScale);
             map.view.x = map.w / 2 - mk.px[0] * map.view.scale;
-            map.view.y = map.h / 2 - mk.px[1] * map.view.scale;
+            const vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map, { withCard: true }) : (map.h / 2);
+            map.view.y = vy - mk.px[1] * map.view.scale;
             map.draw();
             map._selectMarker(mk);
+            if (window.closeMobileSidebar) window.closeMobileSidebar();
           }
           hideResults();
           $('searchInput').blur();
@@ -1322,7 +1328,7 @@ const UI = (() => {
       if (mkSib && mkSib.length > 1 && mkIdx >= 0) {
         const jumpTo = (target) => {
           if (!target) return;
-          const vy = (window.CardLayout && window.CardLayout.isMobile()) ? map.h * 0.35 : map.h / 2;
+          const vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map, { withCard: true }) : (map.h / 2);
           map.view.x = map.w / 2 - target.px[0] * map.view.scale;
           map.view.y = vy - target.px[1] * map.view.scale;
           map.draw();
@@ -1381,7 +1387,14 @@ const UI = (() => {
     const dispTower = isEn && window.I18N ? window.I18N.towerOf(mk.tower) : (mk.tower || '—');
     $('cardRegion').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.region', '区域') : '区域') + '</span><span class="fd-v">' + esc(dispRegion) + '</span>';
     $('cardTower').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.tower', '塔域') : '塔域') + '</span><span class="fd-v">' + esc(dispTower) + '</span>';
-    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + '</span>';
+    const gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(mk.id, mk.px) : null;
+    const hSuffix = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
+    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + hSuffix + '</span>';
+    if (window.CardLayout) {
+      window.CardLayout.closeOthersMobile('infoCard');
+      window.CardLayout.resetMobileExpand($('infoCard'));
+      window.CardLayout.bindMobileExpand($('infoCard'), $('cardMobExpand'));
+    }
     renderKorokBlock(mk);
     let extra = '';
     const ex = mk.extra || {};

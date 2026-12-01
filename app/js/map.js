@@ -1623,6 +1623,156 @@ class BotwMap {
     return best ? { marker: best } : null;
   }
 
+  /* 收集同一点击位置命中的所有标点（用于重叠标点选择列表，各图层互不隐藏） */
+  hitTestAll(sx, sy) {
+    const mx = (sx - this.view.x) / this.view.scale, my = (sy - this.view.y) / this.view.scale;
+    const out = [];
+    for (let i = this.customMarkers.length - 1; i >= 0; i--) {
+      const c = this.customMarkers[i];
+      if (Math.abs(c.px[0] - mx) < 12 / this.view.scale && Math.abs(c.px[1] - my) < 12 / this.view.scale) {
+        out.push({ custom: c });
+      }
+    }
+    const vis = this._visibleMarkers(50);
+    for (const mk of vis) {
+      if (!this.enabled.has(mk.cat)) continue;
+      const dx = mk.px[0] - mx, dy = mk.px[1] - my;
+      const scrD = Math.hypot(dx, dy) * this.view.scale;
+      const size = this._markerScreenSize(mk);
+      if (scrD <= 15 + size / 2) out.push({ marker: mk });
+    }
+    const mhit = this._matHitTest(mx, my);
+    if (mhit) out.push(mhit);
+    for (const fn of this.extHits) {
+      const h = fn(mx, my);
+      if (h) out.push({ ext: h });
+    }
+    if (!out.length) {
+      const pathMk = this._hitKorokPath(mx, my);
+      if (pathMk) out.push({ marker: pathMk });
+    }
+    return out;
+  }
+
+  _describeHit(hit) {
+    const isEn = (window.I18N && window.I18N.getLang() === 'en');
+    if (hit.custom) {
+      return { tag: isEn ? 'Pin' : '标记', name: hit.custom.name || (isEn ? 'Custom Pin' : '自定义标记'), done: false };
+    }
+    if (hit.marker) {
+      const mk = hit.marker;
+      const cat = (this.data.categories || []).find(c => c.key === mk.cat);
+      const tag = cat ? (isEn ? (cat.en || cat.cn || mk.cat) : (cat.cn || mk.cat)) : mk.cat;
+      const name = (window.I18N ? window.I18N.nameOf(mk) : mk.name) || mk.id;
+      return { tag, name, done: !!(this._mkDone && this._mkDone(mk)) };
+    }
+    if (hit.material != null) {
+      const mat = this.matById && this.matById.get(hit.material);
+      const name = mat ? (isEn ? (mat.en || mat.name) : mat.name) : String(hit.material);
+      return { tag: isEn ? 'Mat' : '材料', name, done: false };
+    }
+    if (hit.ext) {
+      const ex = hit.ext;
+      if (ex.type === 'quest' && ex.quest) {
+        const q = ex.quest;
+        const name = isEn ? (q.en || q.name) : q.name;
+        const done = !!(window.QuestDone && window.QuestDone.isDone && window.QuestDone.isDone(q.key));
+        return { tag: isEn ? 'Quest' : '任务', name, done };
+      }
+      if (ex.type === 'equip' && ex.equip) {
+        const it = ex.equip;
+        const name = (window.I18N ? window.I18N.nameOf(it) : it.name) || it.en || it.id;
+        const eqD = window.EquipDone || (window.EquipPanel && window.EquipPanel.EquipDone);
+        const done = !!(eqD && (eqD.isPointDone ? eqD.isPointDone(it, ex._p) : eqD.isDone(it.id)));
+        const tag = it.kind === 'shield' ? (isEn ? 'Shield' : '盾牌') : (it.kind === 'armor' ? (isEn ? 'Armor' : '防具') : (isEn ? 'Weapon' : '武器'));
+        return { tag, name, done };
+      }
+      if (ex.type === 'chest' && (ex.entry || ex.item)) {
+        const e = ex.entry || ex;
+        const it = e.item || {};
+        const rawName = isEn ? (it.en || it.contentCn || it.content) : (it.contentCn || it.en || it.content);
+        const name = (e.code ? '#' + e.code + ' ' : '') + (rawName || '');
+        const done = !!(window.ChestPanel && window.ChestPanel.isDone && window.ChestPanel.isDone(e.pt));
+        return { tag: isEn ? 'Chest' : '宝箱', name, done };
+      }
+      if (ex.type === 'camp') {
+        const name = isEn ? (ex._name_en || (ex.camp && ex.camp.name_en) || ex._name) : (ex._name || '怪物营地');
+        return { tag: isEn ? 'Camp' : '营地', name, done: false };
+      }
+    }
+    return { tag: '•', name: '未知项', done: false };
+  }
+
+  _activateHit(hit, sx, sy) {
+    if (hit.custom) this._selectCustom(hit.custom);
+    else if (hit.material != null) {
+      if (hit.cluster != null) this._expandCluster(hit.material, hit.cluster, hit.matPx[0], hit.matPx[1], sx, sy);
+      else this._selectMaterial(hit.material, hit.matPx);
+    }
+    else if (hit.ext && this._onSelect) this._onSelect({ ext: hit.ext });
+    else if (hit.marker) this._selectMarker(hit.marker);
+  }
+
+  _hideOverlapPicker() {
+    const el = document.getElementById('overlapPicker');
+    if (el) el.classList.add('hidden');
+  }
+
+  _showOverlapPicker(hits, sx, sy) {
+    const host = this.canvas && this.canvas.parentElement;
+    if (!host) return;
+    let el = document.getElementById('overlapPicker');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'overlapPicker';
+      el.className = 'hidden';
+      host.appendChild(el);
+    }
+    const isEn = (window.I18N && window.I18N.getLang() === 'en');
+    const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let html = '<div class="op-head"><span>' + (isEn ? 'Overlapping items (' + hits.length + ')' : '此处有 ' + hits.length + ' 个重叠标点') + '</span></div>';
+    hits.forEach((h, i) => {
+      const d = this._describeHit(h);
+      html += '<button type="button" class="op-item" data-op-idx="' + i + '">' +
+        '<span class="op-tag">' + escH(d.tag) + '</span>' +
+        '<span class="op-name">' + escH(d.name) + '</span>' +
+        (d.done ? '<span class="op-done">✓</span>' : '') +
+        '</button>';
+    });
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    const pw = el.offsetWidth || 220, ph = el.offsetHeight || 120;
+    const x = Math.max(10, Math.min(sx + 12, this.w - pw - 10));
+    const y = Math.max(10, Math.min(sy - 12, this.h - ph - 10));
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.querySelectorAll('.op-item').forEach(btn => {
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const idx = +btn.dataset.opIdx;
+        this._hideOverlapPicker();
+        if (hits[idx]) this._activateHit(hits[idx], sx, sy);
+      });
+    });
+  }
+
+  _handleSelectClick(sx, sy) {
+    const hits = this.hitTestAll(sx, sy);
+    if (!hits.length) {
+      this._hideOverlapPicker();
+      this._selectMarker(null);
+      if (this.matSel != null) this._selectMaterial(null);
+      this._fireBlankClose();
+      return;
+    }
+    if (hits.length === 1) {
+      this._hideOverlapPicker();
+      this._activateHit(hits[0], sx, sy);
+      return;
+    }
+    this._showOverlapPicker(hits, sx, sy);
+  }
+
   /* ---------- 事件 ---------- */
   _bindEvents() {
     const cv = this.canvas;
@@ -1637,20 +1787,7 @@ class BotwMap {
     function tapSelect(sx, sy) {
       // 轻点 = 与 click 相同的选中逻辑（pin/measure 模式另行处理）
       if (self.mode === 'pin' || self.mode === 'measure') return;
-      const hit = self.hitTest(sx, sy);
-      if (hit) {
-        if (hit.custom) self._selectCustom(hit.custom);
-        else if (hit.material != null) {
-          if (hit.cluster != null) self._expandCluster(hit.material, hit.cluster, hit.matPx[0], hit.matPx[1], sx, sy);
-          else self._selectMaterial(hit.material, hit.matPx);
-        }
-        else if (hit.ext && self._onSelect) self._onSelect({ ext: hit.ext });   // V1.6.0 外部图层（任务/装备）
-        else self._selectMarker(hit.marker);
-      } else {
-        self._selectMarker(null);
-        if (self.matSel != null) self._selectMaterial(null);
-        self._fireBlankClose();   /* V1.6.1 调整g：手机空白轻点 → 关闭三卡片 */
-      }
+      self._handleSelectClick(sx, sy);
     }
 
     cv.addEventListener('touchstart', e => {
@@ -1832,20 +1969,7 @@ class BotwMap {
       if (this.mode !== 'browse') return;
       if (moved > 6) return; // 拖拽后不触发点击
       const r = cv.getBoundingClientRect();
-      const hit = this.hitTest(e.clientX - r.left, e.clientY - r.top);
-      if (hit) {
-        if (hit.custom) this._selectCustom(hit.custom);
-        else if (hit.material != null) {
-          if (hit.cluster != null) this._expandCluster(hit.material, hit.cluster, hit.matPx[0], hit.matPx[1], e.clientX - r.left, e.clientY - r.top);
-          else this._selectMaterial(hit.material, hit.matPx);
-        }
-        else if (hit.ext && this._onSelect) this._onSelect({ ext: hit.ext });   // V1.6.0 外部图层（任务/装备）
-        else this._selectMarker(hit.marker);
-      } else {
-        this._selectMarker(null);
-        if (this.matSel != null) this._selectMaterial(null);
-        this._fireBlankClose();   /* V1.6.1 调整g：空白点击 → 关闭三卡片 */
-      }
+      this._handleSelectClick(e.clientX - r.left, e.clientY - r.top);
     });
 
     cv.addEventListener('wheel', e => {
