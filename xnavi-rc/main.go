@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -13,10 +14,32 @@ import (
 var assets embed.FS
 
 func main() {
+	// 无界面自检：--update-check / --update-apply=nav|map（跑完即退，不进界面）
+	if code, done := runUpdateCLI(); done {
+		os.Exit(code)
+	}
+
+	// 助手模式：等旧进程退出 → 替换文件 → 重启界面（跑完即退）
+	if code, done := runUpdateHelper(); done {
+		os.Exit(code)
+	}
+
 	// 任务栏身份：新版本线独立成组，不与老的 xnavi 混在一起。
 	setAppUserModelID("Yalincc.Xnavi.RC")
 
 	app := NewApp()
+	cleanupHelper(app)
+
+	// 有待应用的更新：交给助手去换文件并重启，本进程不进界面（避免"换了但还在跑旧代码"）
+	if hasPending(app) {
+		if n := bumpAttempts(app); n > 3 {
+			abandonPending(app, "连续 3 次未能应用，请手动下载覆盖")
+		} else if err := spawnHelper(app, true); err == nil {
+			return
+		} else {
+			logToFile(app, "[update] spawn helper failed: "+err.Error())
+		}
+	}
 
 	err := wails.Run(&options.App{
 		Title:     "Xnavi",

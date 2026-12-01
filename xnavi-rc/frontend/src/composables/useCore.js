@@ -238,3 +238,51 @@ export async function setSaveOverride(path) {
     return true
   } catch (e) { return false }
 }
+
+// ---- 增量更新（S5）：状态由 GUI 侧轮询，界面只读 ----
+export const upd = reactive({
+  busy: false, kind: '', phase: 'idle', msg: '', error: '', checkError: '',
+  bytesDone: 0, bytesTotal: 0, filesDone: 0, filesTotal: 0,
+  navLocal: '', mapLocal: '', navVersion: '', mapVersion: '',
+  navReady: false, mapReady: false, pendingRestart: false,
+  navNotes: [], mapNotes: [], checkedAt: '', base: ''
+})
+
+function hasBindings() { return !!window.go?.main?.App?.UpdateState }
+
+export async function refreshUpdateState() {
+  if (!hasBindings()) { upd.checkError = '浏览器调试模式不支持更新'; return upd }
+  try {
+    const j = await window.go.main.App.UpdateState()
+    if (j) Object.assign(upd, j)
+  } catch (e) { /* 忽略抖动 */ }
+  return upd
+}
+
+export async function checkUpdates() {
+  if (!hasBindings()) { upd.checkError = '浏览器调试模式不支持更新'; return false }
+  await window.go.main.App.UpdateCheck()
+  await refreshUpdateState()
+  return true
+}
+
+export async function startUpdate(kind) {
+  if (!hasBindings()) return false
+  await window.go.main.App.UpdateStart(kind)
+  await refreshUpdateState()
+  return true
+}
+
+// 更新后重启自己（程序本体被替换，旧进程还在跑旧代码）
+export async function restartApp() {
+  const w = window
+  if (w.go?.main?.App?.RestartApp) {
+    try { await w.go.main.App.RestartApp() } catch (e) { /* 进程即将退出，忽略 */ }
+  }
+}
+
+// 更新中轮询（别的页面不用管，只在这一页轮播）
+export function watchUpdate(tick = 600) {
+  const t = setInterval(refreshUpdateState, tick)
+  return () => clearInterval(t)
+}

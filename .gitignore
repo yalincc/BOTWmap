@@ -98,3 +98,7 @@ xnavi-rc/frontend/dist/
 xnavi-rc/build/bin/
 xnavi-rc/*.log
 xnavi-rc/xnavi-core-out.log
+
+# 发布工具要入库（全局 tools/ 被忽略，这里开一个窄口子，只放脚本）
+!xnavi-rc/tools/
+!xnavi-rc/tools/*.py

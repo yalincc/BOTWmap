@@ -1,0 +1,1033 @@
+// updater.go — 程序本体与离线地图的增量更新（S5）。
+//
+// 设计约束（老大定的三条）：
+//  1. 更新源固定 https://botw.yalin.site/update/（可用 update-source.txt 或
+//     XNAVI_UPDATE_BASE 覆盖，仅方便本地调试）。
+//  2. 地图包装到 exe 同目录的 app/，不给自定义路径。
+//  3. 版本号发布那刻才定；本文件不写死任何"未来版本号"。
+//
+// 增量 = 文件级：清单里每个文件带 sha256，本地哈希一致就跳过，只下不一样的那几个。
+// 内容寻址（files/<sha256>）让"没变的文件"永远不用重新上传。
+//
+// 失败处理：下载/校验任何一步失败都不动现有文件；替换阶段中途失败按备份回滚。
+// 程序自身（xnavi.exe）在运行时被占用，先改名成 xnavi.exe.old 再落新文件，
+// 界面提示"重启生效"——不做自重启，避免把用户正在看的窗口杀掉。
+
+package main
+
+import (
+	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"sort"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+const updateDefaultBase = "https://botw.yalin.site/update/"
+
+// 运行期产物：这些不进清单，也不参与比对（和 tools/gen_manifest.py 保持一致）。
+var updateSkipFiles = map[string]bool{
+	"status.json": true, "map_config.json": true, "xnavi-core-out.log": true,
+	"xnavi.exe.new": true, "xnavi.exe.old": true, "update-source.txt": true,
+}
+var updateSkipDirs = map[string]bool{"app": true, ".update": true, "diagnostics": true, "backup": true}
+var updateSkipPrefix = []string{"known_", "chain_cache", "xnavi-diag-"}
+var updateSkipSuffix = []string{".log", ".err", ".tmp"}
+
+type updEntry struct {
+	Path string `json:"p"`
+	Hash string `json:"h"`
+	Size int64  `json:"s"`
+}
+
+type updSection struct {
+	Version string     `json:"version"`
+	Notes   []string   `json:"notes"`
+	Files   []updEntry `json:"files"`
+	Count   int        `json:"count"`
+	Bytes   int64      `json:"bytes"`
+}
+
+// updTiles 瓦片整包：本地是 1 万张散装 webp，传不进 EdgeOne，只能整包 zip。
+type updTiles struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256"`
+	Size    int64  `json:"size"`
+}
+
+type updManifest struct {
+	Schema    int         `json:"schema"`
+	Generated string      `json:"generated"`
+	FilesURL  string      `json:"filesUrl"`
+	Nav       *updSection `json:"nav"`
+	Map       *updSection `json:"map"`
+	Tiles     *updTiles   `json:"tiles"`
+}
+
+// updState 一次更新的过程状态（界面轮询它画进度条）。
+type updState struct {
+	mu sync.Mutex
+
+	man       *updManifest
+	checkedAt time.Time
+	checkErr  string
+
+	busy   bool
+	kind   string // nav | map
+	phase  string // idle|checking|downloading|verifying|applying|done|error
+	msg    string
+	errMsg string
+
+	bytesDone  int64
+	bytesTotal int64
+	filesDone  int
+	filesTotal int
+
+	baseUsed           string   // 本次实际使用的更新源（便于排查"读的是哪台服务器"）
+	navLocal, mapLocal string   // 本地已装版本（读 state.json / 全等推断）
+	tilesLocal         string   // 本地瓦片版本（装过才有）
+	navReady, mapReady bool     // 是否"可更新"
+	tilesReady         bool     // 瓦片整包可更新
+	pendingRestart     bool     // 程序本体已换，需要重启
+	changed            []string // 本次要动的文件（给界面看数量）
+}
+
+const updStateFile = ".update/state.json"
+
+type updApplied struct {
+	NavVersion   string `json:"navVersion"`
+	MapVersion   string `json:"mapVersion"`
+	TilesVersion string `json:"tilesVersion"`
+	AppliedAt    string `json:"appliedAt"`
+	Pending      bool   `json:"pendingRestart"`
+}
+
+var upd = &updState{phase: "idle"}
+
+// updateBase 更新源根地址（以 / 结尾）。
+func updateBase(a *App) string {
+	if v := strings.TrimSpace(os.Getenv("XNAVI_UPDATE_BASE")); v != "" {
+		if !strings.HasSuffix(v, "/") {
+			v += "/"
+		}
+		return v
+	}
+	if a != nil {
+		p := filepath.Join(a.workDir, "update-source.txt")
+		if b, err := os.ReadFile(p); err == nil {
+			if v := strings.TrimSpace(string(b)); v != "" {
+				if !strings.HasSuffix(v, "/") {
+					v += "/"
+				}
+				return v
+			}
+		}
+	}
+	return updateDefaultBase
+}
+
+func sha256File(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func skipUpdatePath(rel string, forNav bool) bool {
+	base := filepath.Base(rel)
+	if forNav {
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) > 1 && updateSkipDirs[parts[0]] {
+			return true
+		}
+		if updateSkipFiles[base] {
+			return true
+		}
+		for _, p := range updateSkipPrefix {
+			if strings.HasPrefix(base, p) {
+				return true
+			}
+		}
+	}
+	for _, s := range updateSkipSuffix {
+		if strings.HasSuffix(base, s) {
+			return true
+		}
+	}
+	return updateSkipFiles[base]
+}
+
+// localPlan 比对清单与本地文件，返回需要下载的条目与总字节。
+func localPlan(root string, sec *updSection, forNav bool) (need []updEntry, total int64) {
+	if sec == nil {
+		return nil, 0
+	}
+	for _, e := range sec.Files {
+		if skipUpdatePath(e.Path, forNav) {
+			continue
+		}
+		full := filepath.Join(root, filepath.FromSlash(e.Path))
+		st, err := os.Stat(full)
+		if err != nil || st.Size() != e.Size {
+			need = append(need, e)
+			total += e.Size
+			continue
+		}
+		h, err := sha256File(full)
+		if err != nil || h != e.Hash {
+			need = append(need, e)
+			total += e.Size
+		}
+	}
+	return need, total
+}
+
+func readApplied(a *App) updApplied {
+	var ap updApplied
+	b, err := os.ReadFile(filepath.Join(a.workDir, filepath.FromSlash(updStateFile)))
+	if err == nil {
+		_ = json.Unmarshal(b, &ap)
+	}
+	return ap
+}
+
+func writeApplied(a *App, ap updApplied) {
+	p := filepath.Join(a.workDir, filepath.FromSlash(updStateFile))
+	_ = os.MkdirAll(filepath.Dir(p), 0755)
+	b, _ := json.MarshalIndent(ap, "", "  ")
+	_ = os.WriteFile(p, b, 0644)
+}
+
+// fetchManifest 拉清单（每次都带时间戳，绕开 CDN 长缓存）。
+func fetchManifest(a *App) (*updManifest, error) {
+	base := updateBase(a)
+	url := base + "manifest.json?t=" + fmt.Sprint(time.Now().Unix())
+	cli := &http.Client{Timeout: 15 * time.Second}
+	resp, err := cli.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("清单返回 %d", resp.StatusCode)
+	}
+	var m updManifest
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		return nil, err
+	}
+	if m.Schema != 1 {
+		return nil, fmt.Errorf("清单版本不支持：schema=%d", m.Schema)
+	}
+	if m.FilesURL == "" {
+		m.FilesURL = base + "files/"
+	}
+	if !strings.HasSuffix(m.FilesURL, "/") {
+		m.FilesURL += "/"
+	}
+	return &m, nil
+}
+
+func (a *App) navRoot() string { return a.workDir }
+func (a *App) mapRoot() string { return filepath.Join(a.workDir, "app") }
+
+// UpdateCheck 检查更新：拉清单 + 与本地比对。慢活（要哈希几千个文件）放后台，
+// 界面用 UpdateState() 轮询进度。
+func (a *App) UpdateCheck() map[string]any {
+	upd.mu.Lock()
+	if upd.busy {
+		upd.mu.Unlock()
+		return upd.snapshotLocked()
+	}
+	upd.busy, upd.kind, upd.phase, upd.msg, upd.errMsg = true, "", "checking", "正在检查…", ""
+	upd.mu.Unlock()
+
+	go func() {
+		base := updateBase(a)
+		m, err := fetchManifest(a)
+		upd.mu.Lock()
+		if err != nil {
+			upd.busy, upd.phase, upd.checkErr = false, "idle", err.Error()
+			upd.msg = "检查失败"
+			upd.mu.Unlock()
+			logToFile(a, "[update] check failed: "+err.Error())
+			return
+		}
+		upd.man, upd.checkedAt, upd.checkErr, upd.baseUsed = m, time.Now(), "", base
+
+		ap := readApplied(a)
+		var navNeed, mapNeed int
+		var navBytes, mapBytes int64
+		if m.Nav != nil {
+			need, b := localPlan(a.navRoot(), m.Nav, true)
+			navNeed, navBytes = len(need), b
+		}
+		if m.Map != nil {
+			need, b := localPlan(a.mapRoot(), m.Map, false)
+			mapNeed, mapBytes = len(need), b
+		}
+		upd.navReady = navNeed > 0
+		upd.mapReady = mapNeed > 0
+		if m.Tiles != nil {
+			upd.tilesLocal = ap.TilesVersion
+			// 没装过瓦片、或版本号变了，才算可更新（整包 100MB 量级，不轻易下）
+			upd.tilesReady = ap.TilesVersion != m.Tiles.Version
+			upd.filesTotal += 1
+			upd.bytesTotal += m.Tiles.Size
+		}
+		upd.navLocal = ap.NavVersion
+		upd.mapLocal = ap.MapVersion
+		if upd.navLocal == "" {
+			upd.navLocal = appVersion // 干净安装（没有 state.json）时按程序自身版本显示
+		}
+		if m.Nav != nil && navNeed == 0 {
+			upd.navLocal = m.Nav.Version
+		}
+		if m.Map != nil && mapNeed == 0 {
+			upd.mapLocal = m.Map.Version
+		}
+		upd.busy, upd.phase = false, "idle"
+		upd.pendingRestart = ap.Pending
+		upd.filesTotal, upd.bytesTotal = navNeed+mapNeed, navBytes+mapBytes
+		upd.msg = fmt.Sprintf("检查完成：程序 %d 个文件、地图 %d 个文件需要更新", navNeed, mapNeed)
+		upd.mu.Unlock()
+		logToFile(a, fmt.Sprintf("[update] checked: nav %d files / map %d files", navNeed, mapNeed))
+	}()
+	return map[string]any{"ok": true, "started": true}
+}
+
+// UpdateStart 开始更新。kind = nav | map。
+func (a *App) UpdateStart(kind string) map[string]any {
+	upd.mu.Lock()
+	if upd.busy {
+		upd.mu.Unlock()
+		return upd.snapshotLocked()
+	}
+	if upd.man == nil {
+		upd.mu.Unlock()
+		return map[string]any{"ok": false, "error": "请先检查更新"}
+	}
+	if kind == "tiles" {
+		t := upd.man.Tiles
+		if t == nil || t.URL == "" {
+			upd.mu.Unlock()
+			return map[string]any{"ok": false, "error": "清单里没有瓦片包"}
+		}
+		upd.busy, upd.kind, upd.phase = true, "tiles", "downloading"
+		upd.bytesDone, upd.bytesTotal = 0, t.Size
+		upd.filesDone, upd.filesTotal = 0, 1
+		upd.msg, upd.errMsg = "正在下载瓦片包…", ""
+		upd.mu.Unlock()
+		go a.runTilesUpdate(t)
+		return map[string]any{"ok": true, "started": true}
+	}
+
+	sec := upd.man.Nav
+	root := a.navRoot()
+	if kind == "map" {
+		sec, root = upd.man.Map, a.mapRoot()
+	}
+	if sec == nil {
+		upd.mu.Unlock()
+		return map[string]any{"ok": false, "error": "清单里没有这一项"}
+	}
+	need, total := localPlan(root, sec, kind == "nav")
+	if len(need) == 0 {
+		upd.mu.Unlock()
+		return map[string]any{"ok": true, "uptodate": true}
+	}
+	upd.busy, upd.kind, upd.phase = true, kind, "downloading"
+	upd.bytesDone, upd.bytesTotal = 0, total
+	upd.filesDone, upd.filesTotal = 0, len(need)
+	upd.msg, upd.errMsg = "正在下载…", ""
+	upd.mu.Unlock()
+
+	go func() {
+		err := a.runUpdate(kind, sec, root, need, total)
+		upd.mu.Lock()
+		upd.busy = false
+		if err != nil {
+			upd.phase, upd.errMsg, upd.msg = "error", err.Error(), "更新失败"
+		} else {
+			// 注意：这里只是"下载完成"，版本号要等 applyPending 落地后才记，
+			// 否则界面会以为已经是新版，而磁盘上还是旧的。
+			upd.phase, upd.msg = "done", "已下载完成，重启后生效"
+			ap := readApplied(a)
+			ap.Pending = true
+			writeApplied(a, ap)
+			upd.pendingRestart = true
+			if kind == "nav" {
+				upd.navReady = false
+			} else {
+				upd.mapReady = false
+			}
+		}
+		upd.mu.Unlock()
+		if err != nil {
+			logToFile(a, "[update] apply failed: "+err.Error())
+		} else {
+			logToFile(a, fmt.Sprintf("[update] %s updated to %s", kind, sec.Version))
+		}
+	}()
+	return map[string]any{"ok": true, "started": true}
+}
+
+// runUpdate 下载 → 校验 → 备份 → 替换；替换阶段出错按备份回滚。
+// runTilesUpdate 下载瓦片整包到待应用区（不在运行中解压/替换）。
+func (a *App) runTilesUpdate(t *updTiles) {
+	dir := filepath.Join(a.workDir, ".update", "pending", "tiles")
+	_ = os.RemoveAll(dir)
+	err := os.MkdirAll(dir, 0755)
+	zipPath := filepath.Join(dir, "tiles.zip")
+	if err == nil {
+		cli := &http.Client{Timeout: 0}
+		err = downloadTo(cli, t.URL, zipPath, t.Size, func(n int64) {
+			upd.mu.Lock()
+			upd.bytesDone += n
+			upd.mu.Unlock()
+		})
+	}
+	if err == nil {
+		h, herr := sha256File(zipPath)
+		if herr != nil || h != t.SHA256 {
+			err = fmt.Errorf("瓦片包校验不通过（可能没下完整，重试即可）")
+			_ = os.Remove(zipPath)
+		}
+	}
+	if err == nil {
+		err = writePlan(a, updPlan{Kind: "tiles", Version: t.Version,
+			Files: []string{"tiles.zip"}, Created: time.Now().Format(time.RFC3339)})
+	}
+
+	upd.mu.Lock()
+	upd.busy = false
+	if err != nil {
+		upd.phase, upd.errMsg, upd.msg = "error", err.Error(), "瓦片更新失败"
+	} else {
+		upd.phase, upd.msg = "done", "瓦片包已下载，重启后生效"
+		upd.pendingRestart = true
+		upd.tilesReady = false
+		upd.filesDone = 1
+		ap := readApplied(a)
+		ap.Pending = true
+		writeApplied(a, ap)
+	}
+	upd.mu.Unlock()
+	if err != nil {
+		logToFile(a, "[update] tiles download failed: "+err.Error())
+	}
+}
+
+// runUpdate 只做"下载 + 校验 + 落成待应用计划"，**一个正在用的文件都不动**。
+// 真正的替换交给退出后的助手进程（见 runUpdateHelper），这样不会出现
+// "文件正被占用时替换"的失败态——和常见软件的更新方式一致。
+func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEntry, total int64) error {
+	pendingDir := filepath.Join(a.workDir, ".update", "pending", kind)
+	_ = os.RemoveAll(pendingDir)
+	if err := os.MkdirAll(pendingDir, 0755); err != nil {
+		return err
+	}
+	sort.Slice(need, func(i, j int) bool { return need[i].Path < need[j].Path })
+	filesURL := upd.man.FilesURL
+	cli := &http.Client{Timeout: 0} // 大文件不设硬超时，靠整体进度判断
+
+	rels := make([]string, 0, len(need))
+	for i, e := range need {
+		dst := filepath.Join(pendingDir, filepath.FromSlash(e.Path))
+		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+			return err
+		}
+		if err := downloadTo(cli, filesURL+e.Hash, dst, e.Size, func(n int64) {
+			upd.mu.Lock()
+			upd.bytesDone += n
+			upd.mu.Unlock()
+		}); err != nil {
+			return fmt.Errorf("下载 %s 失败：%w", e.Path, err)
+		}
+		h, err := sha256File(dst)
+		if err != nil || h != e.Hash {
+			_ = os.Remove(dst)
+			return fmt.Errorf("%s 校验不通过（文件可能损坏，重试即可）", e.Path)
+		}
+		rels = append(rels, e.Path)
+		upd.mu.Lock()
+		upd.filesDone = i + 1
+		upd.mu.Unlock()
+	}
+
+	plan := updPlan{
+		Kind: kind, Version: sec.Version, Files: rels,
+		Created: time.Now().Format(time.RFC3339),
+	}
+	if err := writePlan(a, plan); err != nil {
+		return err
+	}
+	upd.mu.Lock()
+	upd.phase = "ready"
+	upd.pendingRestart = true
+	upd.msg = "已下载完成，重启后生效"
+	upd.mu.Unlock()
+	return nil
+}
+
+// ---- 待应用计划（下载完 → 重启 → 退出后替换）----
+
+type updPlan struct {
+	Kind     string   `json:"kind"` // nav | map
+	Version  string   `json:"version"`
+	Files    []string `json:"files"`
+	Created  string   `json:"created"`
+	Attempts int      `json:"attempts"`
+}
+
+func pendingRoot(a *App) string { return filepath.Join(a.workDir, ".update", "pending") }
+
+func planPath(a *App, kind string) string {
+	return filepath.Join(pendingRoot(a), kind, "plan.json")
+}
+
+func writePlan(a *App, p updPlan) error {
+	b, _ := json.MarshalIndent(p, "", "  ")
+	return os.WriteFile(planPath(a, p.Kind), b, 0644)
+}
+
+func readPlan(a *App, kind string) (updPlan, bool) {
+	var p updPlan
+	b, err := os.ReadFile(planPath(a, kind))
+	if err != nil {
+		return p, false
+	}
+	if json.Unmarshal(b, &p) != nil || len(p.Files) == 0 {
+		return p, false
+	}
+	return p, true
+}
+
+func listPlans(a *App) []updPlan {
+	var out []updPlan
+	for _, k := range []string{"nav", "map", "tiles"} {
+		if p, ok := readPlan(a, k); ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func hasPending(a *App) bool { return len(listPlans(a)) > 0 }
+
+// applyPending 把 plan 里的文件从 pending 搬到目标目录；有备份，失败回滚。
+func applyPending(a *App, p updPlan) error {
+	if p.Kind == "tiles" {
+		return applyTiles(a, p)
+	}
+	root := a.workDir
+	if p.Kind == "map" {
+		root = a.mapRoot()
+	}
+	srcDir := filepath.Join(pendingRoot(a), p.Kind)
+	backupRoot := filepath.Join(a.workDir, ".update", "backup-"+time.Now().Format("20060102-150405"))
+
+	done := make([]string, 0, len(p.Files))
+	rollback := func() {
+		for _, rel := range done {
+			bk := filepath.Join(backupRoot, filepath.FromSlash(rel))
+			dst := filepath.Join(root, filepath.FromSlash(rel))
+			if _, err := os.Stat(bk); err == nil {
+				_ = os.MkdirAll(filepath.Dir(dst), 0755)
+				_ = copyFile(bk, dst)
+			} else {
+				_ = os.Remove(dst)
+			}
+		}
+	}
+
+	for _, rel := range p.Files {
+		src := filepath.Join(srcDir, filepath.FromSlash(rel))
+		dst := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+			rollback()
+			return err
+		}
+		if _, err := os.Stat(dst); err == nil {
+			bk := filepath.Join(backupRoot, filepath.FromSlash(rel))
+			_ = os.MkdirAll(filepath.Dir(bk), 0755)
+			_ = copyFile(dst, bk)
+		}
+		if err := replaceFile(src, dst); err != nil {
+			rollback()
+			return fmt.Errorf("写入 %s 失败：%w", rel, err)
+		}
+		done = append(done, rel)
+	}
+
+	ap := readApplied(a)
+	if p.Kind == "nav" {
+		ap.NavVersion = p.Version
+		upd.mu.Lock()
+		upd.navLocal, upd.navReady = p.Version, false
+		upd.mu.Unlock()
+	} else {
+		ap.MapVersion = p.Version
+		upd.mu.Lock()
+		upd.mapLocal, upd.mapReady = p.Version, false
+		upd.mu.Unlock()
+	}
+	ap.AppliedAt = time.Now().Format(time.RFC3339)
+	ap.Pending = false
+	writeApplied(a, ap)
+
+	_ = os.RemoveAll(srcDir)
+	_ = os.Remove(pendingRoot(a))
+	logToFile(a, fmt.Sprintf("[update] applied %s -> %s (%d files)", p.Kind, p.Version, len(p.Files)))
+	return nil
+}
+
+// applyTiles 解压瓦片整包并整目录替换（目录改名，不逐文件覆盖——1 万个文件太慢）。
+func applyTiles(a *App, p updPlan) error {
+	pendingZip := filepath.Join(pendingRoot(a), "tiles", "tiles.zip")
+	target := filepath.Join(a.mapRoot(), "assets", "tiles")
+	tmp := filepath.Join(a.workDir, ".update", "tiles-new")
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0755); err != nil {
+		return err
+	}
+	n, err := unzipTo(pendingZip, tmp)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("解压瓦片包失败：%w", err)
+	}
+	if n == 0 {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("瓦片包是空的")
+	}
+
+	backup := filepath.Join(a.workDir, ".update",
+		"backup-"+time.Now().Format("20060102-150405"), "tiles")
+	if _, err := os.Stat(target); err == nil {
+		_ = os.MkdirAll(filepath.Dir(backup), 0755)
+		if err := os.Rename(target, backup); err != nil {
+			_ = os.RemoveAll(tmp)
+			return fmt.Errorf("备份旧瓦片失败：%w", err)
+		}
+	} else {
+		_ = os.MkdirAll(filepath.Dir(target), 0755)
+	}
+	if err := os.Rename(tmp, target); err != nil {
+		_ = os.Rename(backup, target) // 回滚
+		return fmt.Errorf("替换瓦片目录失败：%w", err)
+	}
+
+	ap := readApplied(a)
+	ap.TilesVersion = p.Version
+	ap.AppliedAt = time.Now().Format(time.RFC3339)
+	ap.Pending = false
+	writeApplied(a, ap)
+	_ = os.RemoveAll(filepath.Join(pendingRoot(a), "tiles"))
+	_ = os.Remove(pendingRoot(a)) // 空了就顺手删掉
+	upd.mu.Lock()
+	upd.tilesLocal, upd.tilesReady = p.Version, false
+	upd.mu.Unlock()
+	logToFile(a, fmt.Sprintf("[update] applied tiles -> %s (%d files)", p.Version, n))
+	return nil
+}
+
+// unzipTo 解压到目标目录（拒绝越界路径，防 zip-slip）。
+func unzipTo(zipPath, dst string) (int, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return 0, err
+	}
+	defer zr.Close()
+	n := 0
+	for _, f := range zr.File {
+		name := filepath.Clean(filepath.FromSlash(f.Name))
+		if strings.HasPrefix(name, "..") || filepath.IsAbs(name) {
+			return n, fmt.Errorf("压缩包里有非法路径：%s", f.Name)
+		}
+		full := filepath.Join(dst, name)
+		if f.FileInfo().IsDir() {
+			_ = os.MkdirAll(full, 0755)
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+			return n, err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return n, err
+		}
+		out, err := os.Create(full)
+		if err != nil {
+			rc.Close()
+			return n, err
+		}
+		_, err = io.Copy(out, rc)
+		out.Close()
+		rc.Close()
+		if err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+func applyPendingAll(a *App) error {
+	for _, p := range listPlans(a) {
+		if err := applyPending(a, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// waitProcessGone 等旧进程退出（退出后文件才不会被占用）。
+func waitProcessGone(pid int, d time.Duration) bool {
+	if pid <= 0 {
+		return true
+	}
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		h, err := syscall.OpenProcess(syscall.PROCESS_QUERY_INFORMATION, false, uint32(pid))
+		if err != nil {
+			return true // 打不开 ＝ 已经没了
+		}
+		var code uint32
+		err = syscall.GetExitCodeProcess(h, &code)
+		syscall.CloseHandle(h)
+		if err != nil || code != 259 { // 259 = STILL_ACTIVE
+			return true
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return false
+}
+
+// spawnHelper 复制自身到 .update/upd.exe 并以助手模式启动：等旧进程退出 → 替换文件
+// → 重新拉起界面。助手跑的是副本，所以 xnavi.exe 本身没有被占用，可以直接覆盖。
+func spawnHelper(a *App, relaunch bool) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(a.workDir, ".update")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	helper := filepath.Join(dir, "upd.exe")
+	_ = os.Remove(helper)
+	if err := copyFile(exe, helper); err != nil {
+		return err
+	}
+	args := []string{"--apply-update", fmt.Sprintf("--pid=%d", os.Getpid()), "--workdir=" + a.workDir}
+	if relaunch {
+		args = append(args, "--relaunch")
+	}
+	cmd := exec.Command(helper, args...)
+	cmd.Dir = a.workDir
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008}
+	return cmd.Start()
+}
+
+// runUpdateHelper 助手模式：--apply-update [--pid=N] [--relaunch]
+func runUpdateHelper() (int, bool) {
+	apply, relaunch, pid := false, false, 0
+	for _, s := range os.Args[1:] {
+		switch {
+		case s == "--apply-update":
+			apply = true
+		case s == "--relaunch":
+			relaunch = true
+		case strings.HasPrefix(s, "--pid="):
+			fmt.Sscanf(strings.TrimPrefix(s, "--pid="), "%d", &pid)
+		}
+	}
+	if !apply {
+		return 0, false
+	}
+	a := NewApp()
+	if !waitProcessGone(pid, 60*time.Second) {
+		logToFile(a, "[update] helper: 旧进程 60 秒未退出，继续尝试替换")
+	}
+	if err := applyPendingAll(a); err != nil {
+		logToFile(a, "[update] helper: apply failed: "+err.Error())
+	}
+	if relaunch {
+		exe, err := os.Executable()
+		if err == nil {
+			// 助手自己不是 xnavi.exe，目标路径固定
+			target := filepath.Join(a.workDir, "xnavi.exe")
+			if _, err := os.Stat(target); err != nil {
+				target = exe
+			}
+			cmd := exec.Command(target)
+			cmd.Dir = a.workDir
+			cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008}
+			_ = cmd.Start()
+		}
+	}
+	return 0, true
+}
+
+func downloadTo(cli *http.Client, url, dst string, want int64, onBytes func(int64)) error {
+	resp, err := cli.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	f, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var got int64
+	buf := make([]byte, 64*1024)
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := f.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			got += int64(n)
+			if onBytes != nil {
+				onBytes(int64(n))
+			}
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if want > 0 && got != want {
+		return fmt.Errorf("大小不符：期望 %d，实际 %d", want, got)
+	}
+	return nil
+}
+
+// replaceFile 先写临时文件再原子改名，避免"写一半断电"留下半个文件。
+func replaceFile(src, dst string) error {
+	tmp := dst + ".tmp"
+	if err := copyFile(src, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		// Windows 上目标存在时 Rename 会失败：先删再改
+		if rmErr := os.Remove(dst); rmErr == nil {
+			if err2 := os.Rename(tmp, dst); err2 == nil {
+				return nil
+			}
+		}
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// UpdateState 界面轮询用。
+func (a *App) UpdateState() map[string]any {
+	upd.mu.Lock()
+	defer upd.mu.Unlock()
+	return upd.snapshotLocked()
+}
+
+func (s *updState) snapshotLocked() map[string]any {
+	out := map[string]any{
+		"busy": s.busy, "kind": s.kind, "phase": s.phase, "msg": s.msg,
+		"error": s.errMsg, "checkError": s.checkErr,
+		"bytesDone": s.bytesDone, "bytesTotal": s.bytesTotal,
+		"filesDone": s.filesDone, "filesTotal": s.filesTotal,
+		"navLocal": s.navLocal, "mapLocal": s.mapLocal,
+		"tilesLocal": s.tilesLocal, "tilesReady": s.tilesReady,
+		"navReady": s.navReady, "mapReady": s.mapReady,
+		"pendingRestart": s.pendingRestart,
+		"base":           s.baseUsed,
+		"version":        appVersion,
+	}
+	if out["base"] == "" {
+		out["base"] = updateBase(nil)
+	}
+	if s.man != nil {
+		out["checkedAt"] = s.checkedAt.Format("2006-01-02 15:04")
+		if s.man.Nav != nil {
+			out["navVersion"] = s.man.Nav.Version
+			out["navNotes"] = s.man.Nav.Notes
+			out["navBytes"] = s.man.Nav.Bytes
+		}
+		if s.man.Map != nil {
+			out["mapVersion"] = s.man.Map.Version
+			out["mapNotes"] = s.man.Map.Notes
+			out["mapBytes"] = s.man.Map.Bytes
+		}
+		if s.man.Tiles != nil {
+			out["tilesVersion"] = s.man.Tiles.Version
+			out["tilesBytes"] = s.man.Tiles.Size
+			out["tilesURL"] = s.man.Tiles.URL
+		}
+	}
+	return out
+}
+
+// applyPendingExe 启动时收尾：上次把 xnavi.exe 换成了 .new/.old 的话，这里不再
+// 需要做事（换名已完成），只清理残留的 .old，避免目录里堆垃圾。
+func applyPendingExe(a *App) {
+	old := filepath.Join(a.workDir, "xnavi.exe.old")
+	if _, err := os.Stat(old); err == nil {
+		if err := os.Remove(old); err == nil {
+			logToFile(a, "[update] cleaned previous xnavi.exe.old")
+		}
+	}
+}
+
+// logToFile 更新日志追加到 GUI 日志，便于"反馈问题"带出去。
+func logToFile(a *App, line string) {
+	if a == nil {
+		return
+	}
+	f, err := os.OpenFile(a.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s   %s\n", time.Now().Format("2006-01-02 15:04:05.000"), line)
+}
+
+
+// ---- 无界面自检（脚本与排查用）----
+//
+//	xnavi.exe --update-check            只检查，打印状态 JSON
+//	xnavi.exe --update-apply=nav|map    检查并执行更新，打印结果 JSON
+//
+// 不改变正常启动路径；有任何 unknown 参数时照旧进界面。
+
+func runUpdateCLI() (int, bool) {
+	var check bool
+	var applyKind, downloadKind string
+	for _, a := range os.Args[1:] {
+		switch {
+		case a == "--update-check":
+			check = true
+		case strings.HasPrefix(a, "--update-apply="):
+			applyKind = strings.TrimPrefix(a, "--update-apply=")
+			check = true
+		case strings.HasPrefix(a, "--update-download="):
+			downloadKind = strings.TrimPrefix(a, "--update-download=")
+			applyKind = downloadKind
+			check = true
+		}
+	}
+	stageOnly := downloadKind != ""
+	if !check {
+		return 0, false
+	}
+
+	a := NewApp()
+	a.startup(nil)
+	a.UpdateCheck()
+	waitIdle := func(limit time.Duration) {
+		deadline := time.Now().Add(limit)
+		for time.Now().Before(deadline) {
+			st := a.UpdateState()
+			if st["busy"] == false && st["phase"] != "checking" {
+				return
+			}
+			time.Sleep(120 * time.Millisecond)
+		}
+	}
+	waitIdle(60 * time.Second)
+
+	if applyKind != "" {
+		a.UpdateStart(applyKind)
+		time.Sleep(300 * time.Millisecond) // 等后台协程把 busy 置上，避免立刻就"看起来空闲"
+		deadline := time.Now().Add(30 * time.Minute)
+		for time.Now().Before(deadline) {
+			st := a.UpdateState()
+			if st["busy"] == false {
+				ph := st["phase"]
+				if ph == "done" || ph == "error" || ph == "idle" {
+					break // idle = 已是最新，没有可下的
+				}
+			}
+			time.Sleep(150 * time.Millisecond)
+		}
+	}
+	// 下载完成后：--update-apply 立即落地；--update-download 只留待应用计划。
+	// 判定看"有没有待应用计划"，不看本次检查是否成功——断网也能把已下好的应用掉。
+	if applyKind != "" && !stageOnly && hasPending(a) {
+		if err := applyPendingAll(a); err != nil {
+			fmt.Println("apply error:", err.Error())
+		}
+	}
+	b, _ := json.MarshalIndent(a.UpdateState(), "", "  ")
+	fmt.Println(string(b))
+	if st := a.UpdateState(); st["phase"] == "error" || st["checkError"] != "" {
+		return 1, true
+	}
+	return 0, true
+}
+
+// bumpAttempts 计划尝试次数 +1；超过 3 次说明环境有问题（权限/被杀软拦），
+// 不能再无限重启下去，交给调用方放弃。
+func bumpAttempts(a *App) int {
+	maxN := 0
+	for _, p := range listPlans(a) {
+		p.Attempts++
+		if p.Attempts > maxN {
+			maxN = p.Attempts
+		}
+		_ = writePlan(a, p)
+	}
+	return maxN
+}
+
+// abandonPending 放弃待应用更新（清掉计划与暂存文件），程序照常运行。
+func abandonPending(a *App, why string) {
+	_ = os.RemoveAll(pendingRoot(a))
+	ap := readApplied(a)
+	ap.Pending = false
+	writeApplied(a, ap)
+	logToFile(a, "[update] abandoned pending update: "+why)
+}
+
+// cleanupHelper 删掉上次留下的助手副本（正被占用就下次再说）。
+func cleanupHelper(a *App) {
+	_ = os.Remove(filepath.Join(a.workDir, ".update", "upd.exe"))
+}

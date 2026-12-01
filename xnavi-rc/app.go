@@ -30,8 +30,13 @@ type App struct {
 
 func NewApp() *App {
 	dir := "."
-	if exe, err := os.Executable(); err == nil {
+	if wd := argValue("--workdir="); wd != "" {
+		dir = wd // 助手进程（.update/upd.exe）从父目录运行，必须显式指定
+	} else if exe, err := os.Executable(); err == nil {
 		dir = filepath.Dir(exe)
+		if filepath.Base(dir) == ".update" { // 没传参数也不能把 .update 当工作目录
+			dir = filepath.Dir(dir)
+		}
 	}
 	return &App{
 		workDir: dir,
@@ -39,7 +44,10 @@ func NewApp() *App {
 	}
 }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	applyPendingExe(a) // 上次更新把 xnavi.exe 换掉了，这里清残留
+}
 
 func (a *App) onShutdown(ctx context.Context) { a.StopCore() }
 
@@ -144,6 +152,47 @@ func (a *App) PollLogs() []string {
 	}
 	a.logOff -= int64(n - start) // 不完整的尾行留到下次
 	return out
+}
+
+// argValue 取 --key=value 形式的参数值。
+func argValue(prefix string) string {
+	for _, a := range os.Args[1:] {
+		if strings.HasPrefix(a, prefix) {
+			return strings.TrimPrefix(a, prefix)
+		}
+	}
+	return ""
+}
+
+// RestartApp 用当前 exe 重新拉起自己并退出（更新程序本体后生效用）。
+// 先停 core：core 的 exe 可能刚被换过，让新进程重新拉起新的 core。
+func (a *App) RestartApp() string {
+	a.StopCore()
+	if hasPending(a) {
+		// 有更新待应用：交给助手（退出→替换→再启动），xnavi.exe 本身不被占用
+		bumpAttempts(a)
+		if err := spawnHelper(a, true); err != nil {
+			return "重启失败：" + err.Error()
+		}
+	} else {
+		exe, err := os.Executable()
+		if err != nil {
+			return "无法定位程序路径：" + err.Error()
+		}
+		cmd := exec.Command(exe)
+		cmd.Dir = a.workDir
+		// DETACHED_PROCESS：脱离当前控制台，关掉旧窗口不会带走新进程
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008}
+		if err := cmd.Start(); err != nil {
+			return "重启失败：" + err.Error()
+		}
+	}
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
+	}
+	time.Sleep(500 * time.Millisecond)
+	os.Exit(0)
+	return "restarting"
 }
 
 // WorkDir 程序所在目录（连接页显示离线地图路径用）。

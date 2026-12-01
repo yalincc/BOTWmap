@@ -102,13 +102,16 @@ function restartFoot() {
 watch(tab, t => {
   restartFoot()
   if (t === 'conn') { core.loadSaveDirs(); loadLocal() }
+  if (t === 'updates') core.refreshUpdateState()
 })
 onMounted(async () => {
   restartFoot()
   await refreshProcs()
   loadLocal()
+  await core.refreshUpdateState()
+  stopUpdWatch = core.watchUpdate(600)
 })
-onUnmounted(() => { clearInterval(footTimer); clearTimeout(toastTimer) })
+onUnmounted(() => { clearInterval(footTimer); clearTimeout(toastTimer); stopUpdWatch && stopUpdWatch() })
 
 function loadLocal() {
   try { workDir.value = window.go?.main?.App?.WorkDir?.() || '' } catch (e) { workDir.value = '' }
@@ -154,7 +157,77 @@ function usePreset(p) {
 const endpoint = computed(() => core.api.value ? core.api.value.replace('http://127.0.0.1', '') : '未连接')
 const lanUrl = computed(() => core.api.value ? core.api.value.replace('127.0.0.1', '本机IP') + '/botw/?follow=1&game=botw' : '—')
 const localMap = computed(() => workDir.value ? workDir.value + '\\app' : '.\\app')
-const hasUpdate = ref(false)   // 更新源接入后由引擎置 true（现在恒无）
+// ---- 增量更新（S5）----
+const showNotes = ref(false)
+const notesKind = ref('nav')
+let stopUpdWatch = null
+
+const hasUpdate = computed(() => !!(core.upd.navReady || core.upd.mapReady))
+const updBusy = computed(() => core.upd.busy)
+const updPct = computed(() => {
+  const t = core.upd.bytesTotal || 0
+  if (!t) return core.upd.phase === 'applying' ? 100 : 0
+  return Math.min(100, Math.round((core.upd.bytesDone / t) * 100))
+})
+const updText = computed(() => {
+  const u = core.upd
+  if (u.phase === 'checking') return '正在检查…'
+  if (u.phase === 'downloading') return `${u.filesDone}/${u.filesTotal} 个文件 · ${fmtMB(u.bytesDone)} / ${fmtMB(u.bytesTotal)}`
+  if (u.phase === 'applying') return '正在写入…（已下载完成）'
+  if (u.phase === 'done') return u.msg || '更新完成'
+  if (u.phase === 'error') return u.error || '更新失败'
+  return u.msg || ''
+})
+const navPill = computed(() => {
+  const u = core.upd
+  if (u.pendingRestart && u.navVersion) return `${u.navVersion}（重启生效）`
+  if (u.navReady && u.navVersion) return `${u.navLocal || core.version.value} → ${u.navVersion}`
+  return u.navVersion || u.navLocal || core.version.value
+})
+const mapPill = computed(() => {
+  const u = core.upd
+  if (u.mapReady && u.mapVersion) return `${u.mapLocal || '未下载'} → ${u.mapVersion}`
+  return u.mapVersion || u.mapLocal || '未下载'
+})
+// 地图按钮：没检查过给「检查更新」，检查过且已最新才显示「已是最新」
+const mapChecked = computed(() => !!core.upd.checkedAt && !!core.upd.mapVersion)
+// 瓦片：整包 zip（十多张 webp → 一百多 MB），只有版本变了才提示
+const tilesPill = computed(() => {
+  const u = core.upd
+  if (!u.tilesVersion && !u.tilesLocal) return '未安装'
+  if (u.tilesReady) return `${u.tilesLocal || '未安装'} → ${u.tilesVersion}`
+  return `${u.tilesVersion || u.tilesLocal}（已最新）`
+})
+const tilesSize = computed(() => core.upd.tilesBytes ? (core.upd.tilesBytes / 1048576).toFixed(0) + ' MB' : '')
+const navNotes = computed(() => core.upd.navNotes || [])
+const mapNotes = computed(() => core.upd.mapNotes || [])
+const modalNotes = computed(() => (notesKind.value === 'map' ? mapNotes.value : navNotes.value))
+
+function fmtMB(n) {
+  if (!n) return '0 MB'
+  return (n / 1048576).toFixed(1) + ' MB'
+}
+async function checkUpd() {
+  if (updBusy.value) return
+  showToast('正在检查更新…')
+  await core.checkUpdates()
+  const u = core.upd
+  if (u.checkError) showToast('检查失败：' + u.checkError)
+  else if (!u.navReady && !u.mapReady) showToast('已是最新版本')
+  else showToast('发现新版本')
+}
+async function doUpdate(kind) {
+  if (updBusy.value) return
+  await core.startUpdate(kind)
+}
+async function restartNow() {
+  showToast('正在重启…')
+  await core.restartApp()
+}
+function openNotes(kind) {
+  notesKind.value = kind
+  showNotes.value = true
+}
 
 const KEY_NAMES = { savagewind: 'Savage Wind', cemu: 'Cemu', ryujinx: 'Ryujinx', eden: 'Eden' }
 // 当前平台：手动指定但还没启动时，要说清楚在等谁（否则会显示上一个平台的旧名字）
@@ -401,14 +474,22 @@ function copyText(t) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></svg>
               </span>
               <div class="card-headtext">
-                <div class="card-title">定位导航程序 <span class="ver-pill mono">{{ core.version.value }}</span></div>
+                <div class="card-title">定位导航程序 <span class="ver-pill mono" :class="{ new: core.upd.navReady }">{{ navPill }}</span></div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
-                <button class="sm-btn primary act-btn" disabled title="更新引擎在下一阶段接入">检查更新</button>
+                <button v-if="navNotes.length" class="text-link" @click="openNotes('nav')">更新内容</button>
+                <button v-if="core.upd.pendingRestart && !updBusy" class="sm-btn primary act-btn" @click="restartNow">立即重启</button>
+                <button v-else-if="core.upd.navReady" class="sm-btn primary act-btn" :disabled="updBusy" @click="doUpdate('nav')">立即更新</button>
+                <button v-else class="sm-btn act-btn" :disabled="updBusy" @click="checkUpd">检查更新</button>
               </div>
             </div>
-            <div class="pad"><span class="hint">更新引擎在下一阶段接入。过渡期有新版本时手动下载覆盖即可，程序目录不动、配置不丢。</span></div>
+            <div class="pad">
+              <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'nav' }">
+                <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'nav' ? updPct : 0) + '%' }"></div>
+              </div>
+              <div class="hint" style="margin-top:6px;">{{ core.upd.kind === 'nav' ? updText : (core.upd.pendingRestart ? '已更新，重启程序生效' : '只下载有变化的文件，失败自动回滚') }}</div>
+            </div>
           </div>
 
           <div class="card">
@@ -417,14 +498,32 @@ function copyText(t) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" /><path d="M9 3v15M15 6v15" /></svg>
               </span>
               <div class="card-headtext">
-                <div class="card-title">离线地图包 <span class="ver-pill mono">随程序自带</span></div>
+                <div class="card-title">离线地图包 <span class="ver-pill mono" :class="{ new: core.upd.mapReady }">{{ mapPill }}</span></div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
-                <button class="sm-btn primary act-btn" disabled title="离线地图包下载在下一阶段接入">下载</button>
+                <button v-if="mapNotes.length" class="text-link" @click="openNotes('map')">更新内容</button>
+                <button v-if="core.upd.mapReady" class="sm-btn primary act-btn" :disabled="updBusy" @click="doUpdate('map')">下载</button>
+                <button v-else-if="mapChecked" class="sm-btn act-btn" disabled>已是最新</button>
+                <button v-else class="sm-btn act-btn" :disabled="updBusy" @click="checkUpd">检查更新</button>
               </div>
             </div>
-            <div class="pad"><span class="hint">当前版本的地图随程序一起发布，断网也能用；独立地图包与增量更新在下一阶段接入。</span></div>
+            <div class="pad">
+              <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'map' }">
+                <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'map' ? updPct : 0) + '%' }"></div>
+              </div>
+              <div class="hint" style="margin-top:6px;">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
+              <div class="row" style="margin-top:4px;">
+                <span class="row-lbl">瓦片</span>
+                <div class="row-ctl">
+                  <span class="hint" :class="{ ok: core.upd.tilesReady }">{{ tilesPill }}</span>
+                  <span class="spacer"></span>
+                  <button v-if="core.upd.tilesReady" class="sm-btn primary" :disabled="updBusy" @click="doUpdate('tiles')">
+                    更新瓦片{{ tilesSize ? '（' + tilesSize + '）' : '' }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -451,6 +550,24 @@ function copyText(t) {
     <footer v-if="tab !== 'logs'" class="footer">
       <span class="pf-tip">{{ footTip }}</span>
     </footer>
+
+    <div v-if="showNotes" class="modal-overlay open" @click.self="showNotes = false">
+      <div class="modal-card">
+        <button class="modal-close" @click="showNotes = false">✕</button>
+        <div class="modal-title">更新内容</div>
+        <div class="ver-head">
+          <span class="mono" style="color: var(--accent);">{{ notesKind === 'map' ? core.upd.mapVersion : core.upd.navVersion }}</span>
+          <span class="ver-date">{{ core.upd.checkedAt }}</span>
+        </div>
+        <ul class="ver-ul">
+          <li v-for="(n, i) in modalNotes" :key="i">{{ n }}</li>
+          <li v-if="!modalNotes.length">本次更新没有附带说明</li>
+        </ul>
+        <div style="display:flex; justify-content:flex-end; gap:6px; padding-top:8px;">
+          <button class="sm-btn" @click="showNotes = false">关闭</button>
+        </div>
+      </div>
+    </div>
 
     <div class="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </section>
