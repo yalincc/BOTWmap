@@ -26,8 +26,17 @@ export const savePath = ref('')
 
 export const pos = reactive({ ok: false, gx: 0, gy: 0, gz: 0 })
 export const counts = reactive({ shrine: [0, 0], korok: [0, 0] })
+// 18 项探索度完整数据（counts 5 + stats 12 → 网页 18 项口径）
+export const progressAll = reactive({ counts: {}, stats: {}, ok: false })
 export const saveSource = ref('')
 export const saveKey = ref('')     // 当前真实存档所属平台钥匙
+// 全局反馈弹窗状态：普通模式/高级设置都能直接弹出，不必先跳到运行日志页
+export const feedbackOpen = ref(false)
+export const feedbackTag = ref('wrong')
+export function openFeedbackGlobal(tag) {
+  if (tag) feedbackTag.value = tag
+  feedbackOpen.value = true
+}
 
 export const logs = ref([])
 export const version = ref('')
@@ -46,7 +55,15 @@ export async function refreshSaveInfo() {
   if (!w.go?.main?.App?.SaveInfo) return saveInfo
   try {
     const j = await w.go.main.App.SaveInfo()
-    if (j) Object.assign(saveInfo, j)
+    if (j) {
+      Object.assign(saveInfo, j)
+      // 18 项探索度跟存档信息一起读（status.json 比 /progress 可靠）
+      if (j.counts && Object.keys(j.counts).length) {
+        progressAll.counts = j.counts
+        progressAll.stats = j.stats || {}
+        progressAll.ok = true
+      }
+    }
   } catch (e) { /* 忽略抖动 */ }
   return saveInfo
 }
@@ -171,6 +188,8 @@ export async function refreshProgress() {
     if (j && j.counts) {
       if (j.counts.shrine) counts.shrine = j.counts.shrine
       if (j.counts.korok) counts.korok = j.counts.korok
+      // progressAll 只由 SaveInfo（status.json）写：/progress 偶发缺 stats，
+      // 两边都写会互相覆盖导致数字闪烁后变 "-"
     }
   } catch (e) { /* 忽略：进度不是关键路径 */ }
 }

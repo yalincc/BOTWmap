@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import NormalView from './views/NormalView.vue'
 import AdvancedView from './views/AdvancedView.vue'
+import FeedbackModal from './components/FeedbackModal.vue'
 import * as core from './composables/useCore'
 
 const mode = ref(location.hash.startsWith('#advanced') ? 'advanced' : 'normal')
@@ -193,6 +194,9 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
       <NormalView v-if="mode === 'normal'" @open-logs="goLogs" />
       <AdvancedView v-else :model-tab="tab" />
     </div>
+
+    <!-- 反馈弹窗全局化：普通模式与高级设置共用，任意入口都能直接弹出 -->
+    <FeedbackModal />
 
     <div class="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>

@@ -232,7 +232,11 @@ func (a *App) SetZoom(v float64) {
 		return
 	}
 	baseW, baseH := 520, 375
-	runtime.WindowSetSize(a.ctx, int(float64(baseW)*v), int(float64(baseH)*v))
+	w, h := int(float64(baseW)*v), int(float64(baseH)*v)
+	// 每档的最小尺寸 = 该档默认尺寸：可放大，但不能缩回小档（否则排版被压坏）。
+	// 切回标准档时 min 也跟着降回 520×375。
+	runtime.WindowSetMinSize(a.ctx, w, h)
+	runtime.WindowSetSize(a.ctx, w, h)
 }
 
 // OpenMap 用系统默认浏览器打开在线地图（ShellExecute，不是 WebView2 内置窗口）。
@@ -335,6 +339,13 @@ func (a *App) SaveInfo() map[string]any {
 			if v, exists := p[k]; exists {
 				out[k] = v
 			}
+		}
+		// 18 项探索度：进度 tab 也走 status.json，避免 /progress 接口偶发 503
+		if v, exists := p["counts"]; exists {
+			out["counts"] = v
+		}
+		if v, exists := p["stats"]; exists {
+			out["stats"] = v
 		}
 	}
 	return out

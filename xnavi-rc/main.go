@@ -46,8 +46,9 @@ func main() {
 		Title:     "Xnavi",
 		Width:     520,
 		Height:    375,
-		MinWidth:  480,
-		MinHeight: 350,
+		// 默认尺寸即最小尺寸：可拖动放大，但不能再缩小（缩小会破坏排版）。
+		MinWidth:  520,
+		MinHeight: 375,
 		Frameless: true, // 无边框：界面自绘标题栏
 		AssetServer: &assetserver.Options{
 			Assets: assets,

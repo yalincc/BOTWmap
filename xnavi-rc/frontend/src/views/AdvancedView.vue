@@ -1,17 +1,17 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
-import qqGroupQr from '../assets/qq-group.jpg'
 import bilibiliAvatar from '../assets/bilibili-avatar.png'
 import * as core from '../composables/useCore'
 
-const QQ_GROUP_URL = 'https://qm.qq.com/q/jUvEBQ1iXS'
-const QQ_GROUP_NO = '1129187280'
+const AUTHOR_QQ_URL = 'https://qm.qq.com/q/gvBMNc44LK'
+const AUTHOR_BILI_URL = 'https://space.bilibili.com/437993101?spm_id_from=333.1007.0.0'
 
 const TABS = [
   { id: 'logs', label: '运行日志' },
   { id: 'relocate', label: '重新定位' },
   { id: 'save', label: '存档' },
+  { id: 'progress', label: '进度' },
   { id: 'conn', label: '连接' },
   { id: 'updates', label: '更新' }
 ]
@@ -57,6 +57,28 @@ const DIRS = [
   { key: 'cemu', label: 'Cemu' },
   { key: 'ryujinx', label: 'Ryujinx' },
   { key: 'eden', label: 'Eden' }
+]
+
+// 18 项探索度（与网页面板同口径）：探索 6 → 任务 4 → 收集 5 → 讨伐 3
+const STAT_ITEMS = [
+  { k: 'shrine', t: '神庙' }, { k: 'tower', t: '高塔' }, { k: 'beast', t: '神兽' },
+  { k: 'korok', t: '呀哈哈' }, { k: 'memory_photo', t: '照片记忆' }, { k: 'memory_final', t: '最终回忆' },
+  { k: 'quest_main', t: '主线挑战' }, { k: 'quest_side', t: '支线任务' },
+  { k: 'quest_shrine', t: '神庙挑战' }, { k: 'quest_dlc', t: 'DLC 任务' },
+  { k: 'chest', t: '宝箱' }, { k: 'weapon', t: '武器获得' }, { k: 'pb_equip', t: '图鉴·装备' },
+  { k: 'pb_mat', t: '图鉴·材料' }, { k: 'pb_enemy', t: '图鉴·怪物' },
+  { k: 'boss_hinox', t: '西诺克斯' }, { k: 'boss_talus', t: '岩石巨人' }, { k: 'boss_molduga', t: '莫尔德拉吉克' }
+]
+function statText(k) {
+  const c = core.progressAll.stats[k] || core.progressAll.counts[k]
+  if (!c) return '—'
+  return `${c[0]}/${c[1]}`
+}
+const STAT_GROUPS = [
+  { name: '探索', keys: ['shrine', 'tower', 'beast', 'korok', 'memory_photo', 'memory_final'] },
+  { name: '任务', keys: ['quest_main', 'quest_side', 'quest_shrine', 'quest_dlc'] },
+  { name: '收集', keys: ['chest', 'weapon', 'pb_equip', 'pb_mat', 'pb_enemy'] },
+  { name: '讨伐', keys: ['boss_hinox', 'boss_talus', 'boss_molduga'] }
 ]
 
 const EMU_OPTS = [
@@ -226,23 +248,11 @@ const localMap = computed(() => workDir.value ? workDir.value + '\\app' : '.\\ap
 // ---- 增量更新（S5）----
 const showNotes = ref(false)
 const notesKind = ref('nav')
-const showFeedback = ref(false)
 const netDetail = computed(() => {
   const d = netDiag.value
   if (!d) return '尚未检测'
   return `本机服务 ${d.loopbackOk ? '正常' : '无响应'}；系统代理 ${d.proxyEnabled ? (d.proxyBypassLocal ? '已绕过本机' : '未绕过本机') : '未启用'}；局域网 ${d.lanIP || '未获取'}`
 })
-const fbTag = ref('wrong')
-const fbNote = ref('')
-const fbSending = ref(false)
-const showThanks = ref(false)
-const FB_TAGS = [
-  { id: 'nofind', label: '一直找不到' },
-  { id: 'wrong', label: '红点位置不对' },
-  { id: 'lag', label: '红点卡住 / 乱跳' },
-  { id: 'save', label: '存档读不出' },
-  { id: 'update', label: '更新 / 下载失败' }
-]
 let stopUpdWatch = null
 
 const hasUpdate = computed(() => !!(core.upd.navReady || core.upd.mapReady))
@@ -355,22 +365,7 @@ function openFeedback(tag) {
   const k = core.phase.value === 'hunt' || core.phase.value === 'scan' || core.phase.value === 'confirm' || core.phase.value === 'lost'
     ? 'nofind'
     : (core.phase.value === 'relock' ? 'lag' : 'wrong')
-  fbTag.value = tag || k
-  fbNote.value = ''
-  showFeedback.value = true
-}
-async function submitFeedback() {
-  if (fbSending.value) return  // 发送中禁用按钮，防重复点击导致发多次
-  fbSending.value = true
-  try {
-    const label = FB_TAGS.find(t => t.id === fbTag.value)?.label || ''
-    const r = await core.uploadDiag(label, fbNote.value)
-    showFeedback.value = false
-    if (r && r.includes('失败')) showToast(r)
-    else showThanks.value = true
-  } finally {
-    fbSending.value = false
-  }
+  core.openFeedbackGlobal(tag || k)
 }
 
 function openAppDir() {
@@ -505,15 +500,33 @@ function copyText(t) {
             </div>
           </div>
 
-          <div class="card">
+          <div class="card save-dirs">
             <div class="row" v-for="d in DIRS" :key="d.key" :class="{ 'row-active': activeDirKey === d.key }">
-              <span class="row-lbl">
-                {{ d.label }}<span v-if="activeDirKey === d.key" class="active-tag">使用中</span>
-              </span>
+              <span class="row-lbl">{{ d.label }}</span>
               <div class="row-ctl">
                 <input v-model="core.saveDirs[d.key]" class="field mono" placeholder="留空 = 自动查找" />
                 <button class="sm-btn" @click="browse(d)">浏览</button>
                 <button class="sm-btn primary" @click="saveOneDir(d)">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 进度：旧 xnavi 的同步存档 18 项 -->
+      <div v-else-if="tab === 'progress'" class="adv-pane">
+        <div class="adv-scroll">
+          <div class="card">
+            <div v-if="!core.progressAll.ok" class="pad"><span class="hint">等待读取存档…（先开始定位）</span></div>
+            <div v-else class="pad stat-wrap">
+              <div v-for="g in STAT_GROUPS" :key="g.name" class="stat-group">
+                <div class="stat-group-name">{{ g.name }}</div>
+                <div class="stat-grid">
+                  <div v-for="k in g.keys" :key="k" class="stat-cell">
+                    <span class="stat-name">{{ STAT_ITEMS.find(i => i.k === k)?.t }}</span>
+                    <span class="stat-num mono">{{ statText(k) }}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -565,7 +578,7 @@ function copyText(t) {
       </div>
 
       <!-- 更新 -->
-      <div v-else class="adv-pane">
+      <div v-else class="adv-pane upd-pane">
         <div class="adv-scroll">
           <div class="card">
             <div class="card-head">
@@ -574,7 +587,6 @@ function copyText(t) {
               </span>
               <div class="card-headtext">
                 <div class="card-title">定位导航程序 <span class="ver-pill mono" :class="{ new: core.upd.navReady }">{{ navPill }}</span></div>
-                <div class="card-sub">{{ core.upd.kind === 'nav' ? updText : (core.upd.pendingRestart ? '已更新，重启程序生效' : '只下载有变化的文件，失败自动回滚') }}</div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
@@ -584,6 +596,7 @@ function copyText(t) {
                 <button v-else class="sm-btn act-btn" :disabled="updBusy" @click="checkUpd">检查更新</button>
               </div>
             </div>
+            <div class="upd-desc">{{ core.upd.kind === 'nav' ? updText : (core.upd.pendingRestart ? '已更新，重启程序生效' : '只下载有变化的文件，失败自动回滚') }}</div>
             <div class="pad">
               <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'nav' }">
                 <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'nav' ? updPct : 0) + '%' }"></div>
@@ -598,7 +611,6 @@ function copyText(t) {
               </span>
               <div class="card-headtext">
                 <div class="card-title">离线地图包 <span class="ver-pill mono" :class="{ new: core.upd.mapReady }">{{ mapPill }}</span></div>
-                <div class="card-sub">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
               </div>
               <span class="act-leader"></span>
               <div class="card-actions">
@@ -608,6 +620,7 @@ function copyText(t) {
                 <button v-else class="sm-btn act-btn" :disabled="updBusy" @click="checkUpd">检查更新</button>
               </div>
             </div>
+            <div class="upd-desc">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
             <div class="pad">
               <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'map' }">
                 <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'map' ? updPct : 0) + '%' }"></div>
@@ -620,10 +633,14 @@ function copyText(t) {
               <span class="card-ico">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
               </span>
-              <div class="card-headtext"><div class="card-title">作者 GitHub 仓库</div></div>
+              <div class="card-headtext">
+                <div class="card-title">
+                  作者 GitHub 仓库
+                  <span class="author-sign clickable" title="打开 B站主页" @click="core.openUrl(AUTHOR_BILI_URL)"><img :src="bilibiliAvatar" alt="疋林" class="author-avatar" />疋林@Bilibili</span>
+                </div>
+              </div>
               <span class="act-leader"></span>
               <div class="card-actions">
-                <span class="author-sign"><img :src="bilibiliAvatar" alt="疋林" class="author-avatar" />疋林</span>
                 <button class="sm-btn soft act-btn" @click="openFeedback()">反馈问题</button>
               </div>
             </div>
@@ -632,6 +649,9 @@ function copyText(t) {
               <button class="sm-btn" @click="core.openUrl('https://pan.baidu.com/s/1KMQ2Bmebb_Q_Kybodb7Zcg?pwd=7pzi')">百度网盘 ↗</button>
               <button class="sm-btn" @click="core.openUrl('https://pan.quark.cn/s/acc2ad02a43e')">夸克网盘 ↗</button>
               <button class="sm-btn" @click="core.openUrl('https://botw.yalin.site')">在线地图 ↗</button>
+            </div>
+            <div class="btnrow second-row">
+              <button class="sm-btn" @click="core.openUrl(AUTHOR_QQ_URL)">反馈和交流群 ↗</button>
             </div>
           </div>
         </div>
@@ -657,41 +677,6 @@ function copyText(t) {
         <div style="display:flex; justify-content:flex-end; gap:6px; padding-top:8px;">
           <button class="sm-btn" @click="showNotes = false">关闭</button>
         </div>
-      </div>
-    </div>
-
-    <div v-if="showFeedback" class="modal-overlay open" @click.self="showFeedback = false">
-      <div class="modal-card">
-        <button class="modal-close" @click="showFeedback = false">✕</button>
-        <div class="modal-title">反馈问题</div>
-        <div class="modal-sub">遇到什么问题？选一个就行</div>
-        <div class="fb-tags">
-          <button v-for="t in FB_TAGS" :key="t.id" class="fb-tag" :class="{ selected: fbTag === t.id }" @click="fbTag = t.id">{{ t.label }}</button>
-        </div>
-        <textarea v-model="fbNote" class="fb-textarea" placeholder="补充一句（选填），比如刚做了什么操作"></textarea>
-        <div class="fb-snap">会一起发送：当前状态 <b>{{ platformText }}</b> · 日志摘要与环境信息（已脱敏，不含存档内容）</div>
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:9px;">
-          <button class="text-link" @click="doExport">先导出诊断包</button>
-          <button class="sm-btn primary" :disabled="fbSending" @click="submitFeedback">{{ fbSending ? '发送中…' : '发送' }}</button>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="showThanks" class="modal-overlay open" @click.self="showThanks = false">
-      <div class="modal-card thanks-card">
-        <button class="modal-close" @click="showThanks = false">✕</button>
-        <div class="modal-title">感谢反馈！</div>
-        <div class="modal-sub">你的日志已收到，我会尽快查看</div>
-        <div class="thanks-body">
-          <img :src="qqGroupQr" alt="xnavi 技术交流群二维码" class="thanks-qr" />
-          <div class="thanks-side">
-            <div class="thanks-lead">有问题欢迎加入</div>
-            <div class="thanks-group">xnavi游戏工具技术交流</div>
-            <div class="thanks-no mono">QQ 群 {{ QQ_GROUP_NO }}</div>
-            <button class="sm-btn primary" @click="core.openUrl(QQ_GROUP_URL)">加入群聊 ↗</button>
-          </div>
-        </div>
-        <div class="thanks-foot">扫码或点按钮加入，反馈进度也会在群里同步</div>
       </div>
     </div>
 
