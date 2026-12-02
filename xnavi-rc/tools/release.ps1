@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     xnavi-rc 一键构建 → 白名单打包 → 生成更新清单 → 哈希自检脚本。
 
@@ -83,6 +83,9 @@ Copy-Item $guiExe  (Join-Path $stageDir "xnavi.exe")
 Copy-Item $coreExe (Join-Path $stageDir "xnavi-core.exe")
 Copy-Item (Join-Path $coreDir "data\progress_points.json") (Join-Path $stageDir "data\progress_points.json")
 Copy-Item (Join-Path $coreDir "data\save_stats.json")      (Join-Path $stageDir "data\save_stats.json")
+Get-ChildItem -Path $coreDir -Filter "xnavi-mirror*.apk" -File -ErrorAction SilentlyContinue | ForEach-Object {
+    Copy-Item $_.FullName (Join-Path $stageDir $_.Name)
+}
 
 # 文档模板目录：优先 -DocsFrom，否则从同版本或最近已有发布目录取白名单 3 文件
 if (-not $DocsFrom) {
