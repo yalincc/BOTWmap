@@ -303,8 +303,20 @@ const navPill = computed(() => {
 })
 const mapPill = computed(() => {
   const u = core.upd
-  if (u.mapReady && u.mapVersion) return `${u.mapLocal || '未下载'} → ${u.mapVersion}`
-  return u.mapVersion || u.mapLocal || '未下载'
+  if (u.mapReady && u.mapVersion) {
+    return `${u.mapLocal || '未下载'} → ${u.mapVersion}`
+  }
+  const base = u.mapLocal || (u.mapVersion && !u.mapReady ? u.mapVersion : '')
+  if (!base) return '未下载'
+  return u.tilesInstalled ? base : `${base}（缺底图瓦片）`
+})
+const mapDesc = computed(() => {
+  const u = core.upd
+  if (u.kind === 'map') return updText.value
+  const hasMap = !!(u.mapLocal || (u.mapVersion && !u.mapReady))
+  if (hasMap && !u.tilesInstalled) return '已装地图数据，缺 41MB 底图瓦片（断网无底图，请下载整合包）'
+  if (hasMap && u.tilesInstalled) return '地图与底图瓦片齐全，断网也能用'
+  return '只含地图数据与图标（不含 41MB 瓦片），完全断网建议下整合包'
 })
 // 地图按钮：没检查过给「检查更新」，检查过且已最新才显示「已是最新」
 const mapChecked = computed(() => !!core.upd.checkedAt && !!core.upd.mapVersion)
@@ -647,7 +659,7 @@ function copyText(t) {
                 <button v-else class="sm-btn act-btn" :disabled="updBusy" @click="checkUpd">检查更新</button>
               </div>
             </div>
-            <div class="upd-desc">{{ core.upd.kind === 'map' ? updText : '地图存在程序目录的 app/ 下，断网也能用' }}</div>
+            <div class="upd-desc">{{ mapDesc }}</div>
             <div class="pad">
               <div class="prog-track" :class="{ on: updBusy && core.upd.kind === 'map' }">
                 <div class="prog-fill" :style="{ width: (updBusy && core.upd.kind === 'map' ? updPct : 0) + '%' }"></div>

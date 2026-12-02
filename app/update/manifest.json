@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "generated": "2026-12-02T12:35:11+0800",
+  "generated": "2026-12-02T12:57:18+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc2",
-    "build": "db06cccb",
+    "build": "e0c058c7",
     "notes": [
       "修复多项核心隐患：SW 共享读档防丢档、西半区负坐标兜底、150–300m 短距传送不再卡 hold",
       "优化资源占用：按 PID 缓存模拟器版本、消除非 SW 场景每 2 秒后台拉起 tasklist",
@@ -40,17 +40,17 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "0a00fd9e2a7cff651583a13df8aeabd42e1372771bf3c6f063407e400646afaa",
+        "h": "9537d6d661e5bdc5695fba06738a92c48fac940d4601941b66883391117811fa",
         "s": 8147968
       },
       {
         "p": "xnavi.exe",
-        "h": "3ff18418788146d5c8438c9264cc817885bd7a23b8b22d8765571f5e6a07e447",
-        "s": 12916736
+        "h": "5f9a8f81584ddb70e61316d46946b9b6f0b352aabec07c4968a56ea098e07ae8",
+        "s": 12922880
       }
     ],
     "count": 7,
-    "bytes": 21237357
+    "bytes": 21243501
   },
   "map": {
     "version": "v1.8.1",

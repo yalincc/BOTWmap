@@ -414,7 +414,7 @@ export const upd = reactive({
   bytesDone: 0, bytesTotal: 0, filesDone: 0, filesTotal: 0,
   navLocal: '', mapLocal: '', navVersion: '', mapVersion: '',
   navLocalBuild: '', navRemoteBuild: '', navBuild: '',
-  navReady: false, mapReady: false, pendingRestart: false,
+  navReady: false, mapReady: false, tilesInstalled: false, pendingRestart: false,
   navNotes: [], mapNotes: [], checkedAt: '', base: ''
 })
 

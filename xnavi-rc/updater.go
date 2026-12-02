@@ -17,6 +17,7 @@ package main
 
 import (
 	"archive/zip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -329,6 +330,21 @@ func (a *App) SetMapDir(dir string) string {
 	return a.mapRoot()
 }
 
+// hasLocalTiles 检测离线地图目录里是否真的存在底图瓦片（检查基础低倍瓦片，避免空目录误判）。
+func hasLocalTiles(mapRoot string) bool {
+	if mapRoot == "" {
+		return false
+	}
+	tilesDir := filepath.Join(mapRoot, "assets", "tiles")
+	if _, err := os.Stat(filepath.Join(tilesDir, "1_0_0.webp")); err != nil {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(tilesDir, "2_0_0.webp")); err != nil {
+		return false
+	}
+	return true
+}
+
 // OpenMapDir 打开当前生效的离线地图目录（不存在时回退打开程序目录）。
 func (a *App) OpenMapDir() string {
 	target := a.mapRoot()
@@ -587,34 +603,93 @@ func (a *App) runUpdate(kind string, sec *updSection, root string, need []updEnt
 			urlMode = sec.URLMode
 		}
 	}
-	cli := &http.Client{Timeout: 0} // 大文件不设硬超时，靠整体进度判断
+	// 8 并发下载 + 连接池复用：1000+ 小文件从几十秒缩到几秒，任意文件失败立刻取消其余 worker。
+	const workers = 8
+	cli := &http.Client{
+		Timeout: 0, // 大文件不设硬超时，靠整体进度判断
+		Transport: &http.Transport{
+			MaxIdleConns:        workers * 2,
+			MaxIdleConnsPerHost: workers,
+			MaxConnsPerHost:     workers,
+			IdleConnTimeout:     30 * time.Second,
+		},
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	jobs := make(chan updEntry, len(need))
+	for _, e := range need {
+		jobs <- e
+	}
+	close(jobs)
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+	setErr := func(err error) {
+		errMu.Lock()
+		if firstErr == nil {
+			firstErr = err
+			cancel()
+		}
+		errMu.Unlock()
+	}
+
+	nw := workers
+	if len(need) < nw {
+		nw = len(need)
+	}
+	for w := 0; w < nw; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for e := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				dst := filepath.Join(pendingDir, filepath.FromSlash(e.Path))
+				if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+					setErr(err)
+					return
+				}
+				remote := filesURL + e.Hash
+				if urlMode == "path" {
+					remote = filesURL + strings.TrimPrefix(filepath.ToSlash(e.Path), "/")
+				}
+				if err := downloadToCtx(ctx, cli, remote, dst, e.Size, func(n int64) {
+					upd.mu.Lock()
+					upd.bytesDone += n
+					upd.mu.Unlock()
+				}); err != nil {
+					_ = os.Remove(dst)
+					if ctx.Err() == nil {
+						setErr(fmt.Errorf("下载 %s 失败：%w", e.Path, err))
+					}
+					return
+				}
+				h, err := sha256File(dst)
+				if err != nil || h != e.Hash {
+					_ = os.Remove(dst)
+					setErr(fmt.Errorf("%s 校验不通过（文件可能损坏，重试即可）", e.Path))
+					return
+				}
+				upd.mu.Lock()
+				upd.filesDone++
+				upd.mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
 
 	rels := make([]string, 0, len(need))
-	for i, e := range need {
-		dst := filepath.Join(pendingDir, filepath.FromSlash(e.Path))
-		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
-			return err
-		}
-		remote := filesURL + e.Hash
-		if urlMode == "path" {
-			remote = filesURL + strings.TrimPrefix(filepath.ToSlash(e.Path), "/")
-		}
-		if err := downloadTo(cli, remote, dst, e.Size, func(n int64) {
-			upd.mu.Lock()
-			upd.bytesDone += n
-			upd.mu.Unlock()
-		}); err != nil {
-			return fmt.Errorf("下载 %s 失败：%w", e.Path, err)
-		}
-		h, err := sha256File(dst)
-		if err != nil || h != e.Hash {
-			_ = os.Remove(dst)
-			return fmt.Errorf("%s 校验不通过（文件可能损坏，重试即可）", e.Path)
-		}
+	for _, e := range need {
 		rels = append(rels, e.Path)
-		upd.mu.Lock()
-		upd.filesDone = i + 1
-		upd.mu.Unlock()
 	}
 
 	plan := updPlan{
@@ -941,7 +1016,15 @@ func runUpdateHelper() (int, bool) {
 }
 
 func downloadTo(cli *http.Client, url, dst string, want int64, onBytes func(int64)) error {
-	resp, err := cli.Get(url)
+	return downloadToCtx(context.Background(), cli, url, dst, want, onBytes)
+}
+
+func downloadToCtx(ctx context.Context, cli *http.Client, url, dst string, want int64, onBytes func(int64)) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := cli.Do(req)
 	if err != nil {
 		return err
 	}
@@ -1022,11 +1105,13 @@ func (a *App) UpdateState() map[string]any {
 	upd.mu.Lock()
 	snap := upd.snapshotLocked()
 	upd.mu.Unlock()
+	mr := a.mapRoot()
 	if snap["mapLocal"] == "" {
-		if _, err := os.Stat(filepath.Join(a.mapRoot(), "index.html")); err == nil {
+		if _, err := os.Stat(filepath.Join(mr, "index.html")); err == nil {
 			snap["mapLocal"] = "已安装"
 		}
 	}
+	snap["tilesInstalled"] = hasLocalTiles(mr)
 	return snap
 }
 
