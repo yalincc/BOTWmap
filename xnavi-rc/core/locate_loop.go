@@ -117,6 +117,9 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 		shrineMode bool
 		shrineEntr [3]float32
 		holdLogged bool
+		readFail   int
+		midJumpPos [3]float32
+		midJumpN   int
 		lastScanAt time.Time
 		lastAcqAt  time.Time
 		motion     motionWindow
@@ -127,6 +130,8 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 		hasPrev = false
 		shrineMode = false
 		holdLogged = false
+		readFail = 0
+		midJumpN = 0
 		motion.reset()
 		verified = p.VerifyMode() == verifySkip
 		pingPong, hasPrev2 = 0, false
@@ -195,9 +200,16 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 			// 3. 已锁定：读坐标
 			d, ok := p.Read(lockedAddr)
 			if !ok {
-				// 神庙内黑屏 / 过图过渡：钉在入口；否则保持上一位置
+				// 神庙内黑屏 / 过图过渡：钉在入口；否则保持上一位置（连续失败 10s 自动失锁重扫）
 				if shrineMode {
+					readFail = 0
 					publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
+					continue
+				}
+				readFail++
+				if readFail >= 100 {
+					logWarn("%s 坐标连续读取失败 10s，释放旧锁重新扫描 / read failed 10s, rescanning", name)
+					reset(name + " read failed 10s")
 					continue
 				}
 				if !holdLogged {
@@ -210,6 +222,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 				continue
 			}
 
+			readFail = 0
 			holdLogged = false
 			cur := d
 			isShrineLocal := isShrineScale(cur)
@@ -241,6 +254,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 			delta := dist3(cur, prev)
 			if hasPrev && delta > 300.0 {
 				shrineMode = false
+				midJumpN = 0
 				logInfo("%s 角色大传送 (距离=%.1fm) -> %s (%.1f, %.1f, %.1f) [零重扫接管] / fast travel",
 					name, delta, formatDestName(cur), cur[0], cur[1], cur[2])
 				publishState(true, cur[0], cur[1], cur[2], verified, 1, p.Source())
@@ -249,9 +263,27 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 				continue
 			}
 			if hasPrev && delta > 150.0 {
+				// 150~300m 可能是单帧噪声，也可能是短距传送（如邻近神庙）：
+				// 连续 4 帧（400ms）彼此稳定在 5m 内 → 确认为真实短距传送并接管，避免永久卡 hold。
+				if midJumpN == 0 || dist3(cur, midJumpPos) > 5.0 {
+					midJumpPos = cur
+					midJumpN = 1
+				} else {
+					midJumpN++
+				}
+				if midJumpN >= 4 {
+					midJumpN = 0
+					logInfo("%s 角色短距传送 (距离=%.1fm) -> %s (%.1f, %.1f, %.1f) [零重扫接管] / short travel",
+						name, delta, formatDestName(cur), cur[0], cur[1], cur[2])
+					publishState(true, cur[0], cur[1], cur[2], verified, 1, p.Source())
+					prev = cur
+					motion.reset()
+					continue
+				}
 				publishState(true, prev[0], prev[1], prev[2], verified, 1, "hold")
 				continue
 			}
+			midJumpN = 0
 
 			// 5.5 结构自证（可选）：锁还是不是玩家
 			if hc, ok := p.(healthChecker); ok && time.Since(lastHealth) >= 2*time.Second {

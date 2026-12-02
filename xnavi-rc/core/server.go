@@ -135,10 +135,11 @@ var botwRoots = []string{
 }
 
 // botwFS BOTWmap 静态文件处理器（StripPrefix "/botw"：/botw → 首页，相对路径资源照常）
-// 惰性解析：见 resolveBotwFS（用户解压完 app/ 后刷新即生效，无需重启 xnavi）
+// 惰性解析：见 resolveBotwFS（用户解压完 app/ 或修改 map_dir.txt 后刷新即生效，无需重启 xnavi）
 var (
-	botwFS   http.Handler
-	botwFSMu sync.Mutex
+	botwFS       http.Handler
+	botwFSRoot   string
+	botwFSMu     sync.Mutex
 )
 
 //go:embed mirror_fallback.html
@@ -164,18 +165,34 @@ func exeDirApp() string {
 	return ""
 }
 
+// customMapDir 读取 exe 同目录的 map_dir.txt（GUI「连接」tab 设置的自定义离线地图目录）。
+func customMapDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err2 := filepath.EvalSymlinks(exe); err2 == nil {
+		exe = real
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "map_dir.txt"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 // resolveBotwFS 返回本地地图静态处理器；没有就返回 nil（调用方回落到引导页）。
-// 惰性解析 + mutex：用户按引导页提示解压 app/ 后，刷新页面即可生效，不必重启 xnavi。
-// 已挂载成功后不再重复 stat（botwFS != nil 直接返回）。
+// 惰性解析 + mutex：用户解压 app/ 或在 GUI 改完 map_dir.txt 后，刷新页面即可生效，不必重启 xnavi。
 func resolveBotwFS() http.Handler {
 	botwFSMu.Lock()
 	defer botwFSMu.Unlock()
-	if botwFS != nil {
-		return botwFS
+
+	cands := make([]string, 0, len(botwRoots)+2)
+	if custom := customMapDir(); custom != "" {
+		cands = append(cands, custom) // 最高优先：用户自定义离线地图目录
 	}
-	cands := make([]string, 0, len(botwRoots)+1)
 	if p := exeDirApp(); p != "" {
-		cands = append(cands, p) // 最高优先：exe 同目录
+		cands = append(cands, p) // 其次：exe 同目录 app/
 	}
 	cands = append(cands, botwRoots...)
 	for _, c := range cands {
@@ -183,11 +200,17 @@ func resolveBotwFS() http.Handler {
 			c = abs
 		}
 		if fi, err := os.Stat(c); err == nil && fi.IsDir() {
+			if botwFS != nil && strings.EqualFold(botwFSRoot, c) {
+				return botwFS
+			}
 			botwFS = http.StripPrefix("/botw", http.FileServer(http.Dir(c)))
+			botwFSRoot = c
 			logInfo("BOTWmap assets mounted: %s", c)
 			return botwFS
 		}
 	}
+	botwFS = nil
+	botwFSRoot = ""
 	return nil
 }
 
@@ -306,7 +329,7 @@ func (s *server) handleSaveDownload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no active save found", http.StatusNotFound)
 		return
 	}
-	data, err := os.ReadFile(savePath)
+	data, err := readFileShared(savePath)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -458,7 +481,15 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 // 参考表缺失或尚无存档时返回 503，前端据此降级到本地/静态路径。
 // 存档隔离：watcher 只读自家存档文件名（game_data.sav）。
 func (s *server) handleProgress(w http.ResponseWriter, r *http.Request) {
-	ok, body, _ := progressFor().snapshot()
+	pw := progressFor()
+	if pw == nil {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		corsHeaders(w)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		w.Write([]byte(`{"ok":false}`))
+		return
+	}
+	ok, body, _ := pw.snapshot()
 	if !ok || len(body) == 0 {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		corsHeaders(w)

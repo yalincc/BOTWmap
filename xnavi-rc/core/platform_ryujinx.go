@@ -11,9 +11,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"sync"
 )
 
 type ryujinxPlatform struct {
+	mu  sync.Mutex
 	h   uintptr
 	pid uint32
 }
@@ -31,6 +33,8 @@ func (p *ryujinxPlatform) Attach() bool {
 	} else {
 		pid = findPid("ryujinx") // 受限环境兜底（前缀匹配）
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if pid == 0 {
 		if p.h != 0 {
 			closeHandle(p.h)
@@ -57,13 +61,21 @@ func (p *ryujinxPlatform) Attach() bool {
 	return true
 }
 
-func (p *ryujinxPlatform) Handle() uintptr    { return p.h }
-func (p *ryujinxPlatform) PID() uint32        { return p.pid }
+func (p *ryujinxPlatform) Handle() uintptr {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.h
+}
+func (p *ryujinxPlatform) PID() uint32 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pid
+}
 func (p *ryujinxPlatform) LittleEndian() bool { return true }
 
 // Blocks guest DRAM：MEM_MAPPED 提交区（剔除 32GB 高的镜像块）。
 func (p *ryujinxPlatform) Blocks(minMB float64) []MemBlock {
-	return ryuGuestBlocks(p.h, minMB)
+	return ryuGuestBlocks(p.Handle(), minMB)
 }
 
 // LargestBlock 最大 guest DRAM（known 偏移重定位锚点）。
@@ -194,6 +206,7 @@ func ryuLargestGuestBlock(h uintptr, minMB float64) (uintptr, uintptr) {
 			addr += 0x1000
 		}
 	}
+	bestBase, bestSize := uintptr(0), uintptr(0)
 	for _, c := range candidates {
 		isMirror := false
 		for _, c2 := range candidates {
@@ -202,9 +215,12 @@ func ryuLargestGuestBlock(h uintptr, minMB float64) (uintptr, uintptr) {
 				break
 			}
 		}
-		if !isMirror {
-			return c.base, c.size
+		if !isMirror && c.size > bestSize {
+			bestBase, bestSize = c.base, c.size
 		}
+	}
+	if bestSize > 0 {
+		return bestBase, bestSize
 	}
 	if len(candidates) > 0 {
 		return candidates[0].base, candidates[0].size

@@ -5,5 +5,5 @@
 // live-go BotwNavi）已废弃归档，不再维护独立版本。
 package main
 
-// CoreVersion 核心程序版本（GUI 侧 guiVersion 必须与此一致，见 xnavi-gui/app.go）。
-const CoreVersion = "v3.3.4"
+// CoreVersion 核心程序版本（与 GUI 侧 appVersion 保持一致，见 xnavi-rc/app.go）。
+const CoreVersion = "v4.0.0-rc2"

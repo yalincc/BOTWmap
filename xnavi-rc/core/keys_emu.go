@@ -16,12 +16,30 @@ func (k *emuKey) ID() string     { return k.id }
 func (k *emuKey) Family() string { return "emu" }
 
 // Probe 进程在不在 + 是否已加载游戏内存。
+// 使用独立临时平台实例做无副作用只读探测，绝不触碰活跃 Platform 的进程句柄，
+// 防止 GET /processes 与定位循环并发 Attach() 造成句柄 Use-After-Close。
 func (k *emuKey) Probe() []Candidate {
-	if k.p == nil || !k.p.Attach() {
+	var tmp Platform
+	switch k.id {
+	case "cemu":
+		tmp = &cemuPlatform{}
+	case "ryujinx":
+		tmp = &ryujinxPlatform{}
+	case "eden":
+		tmp = &edenPlatform{}
+	default:
 		return nil
 	}
-	loaded := len(k.p.Blocks(256.0)) > 0
-	return []Candidate{{PID: k.p.PID(), Exe: k.p.Name(), GameLoaded: loaded}}
+	if !tmp.Attach() {
+		return nil
+	}
+	defer func() {
+		if h := tmp.Handle(); h != 0 {
+			closeHandle(h)
+		}
+	}()
+	loaded := len(tmp.Blocks(256.0)) > 0
+	return []Candidate{{PID: tmp.PID(), Exe: tmp.Name(), GameLoaded: loaded}}
 }
 
 func (k *emuKey) NewTracker(c Candidate) Tracker { return createTrackerForPlatform(k.p) }

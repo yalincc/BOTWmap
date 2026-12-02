@@ -17,7 +17,7 @@ import (
 )
 
 // appVersion 只在发布那一刻改（项目铁律：没 push 前不另起版本号）。
-const appVersion = "v4.0.0-rc1"
+const appVersion = "v4.0.0-rc2"
 
 // App Wails 外壳：只做三件事——拉起/停止 core、把 core 日志转给界面、报版本。
 // 定位与存档的开关全部走 core 的 /control，外壳不掺和业务。
@@ -196,23 +196,12 @@ func argValue(prefix string) string {
 func (a *App) RestartApp() string {
 	a.StopCore()
 	if hasPending(a) {
-		// 有更新待应用：交给助手（退出→替换→再启动），xnavi.exe 本身不被占用
 		bumpAttempts(a)
-		if err := spawnHelper(a, true); err != nil {
-			return "重启失败：" + err.Error()
-		}
-	} else {
-		exe, err := os.Executable()
-		if err != nil {
-			return "无法定位程序路径：" + err.Error()
-		}
-		cmd := exec.Command(exe)
-		cmd.Dir = a.workDir
-		// DETACHED_PROCESS：脱离当前控制台，关掉旧窗口不会带走新进程
-		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008}
-		if err := cmd.Start(); err != nil {
-			return "重启失败：" + err.Error()
-		}
+	}
+	// 统一交给助手（等旧进程完全退出释放单实例锁 → 如有 pending 则替换 → 再启动 xnavi.exe），
+	// 避免无 pending 时直接拉起新进程撞到旧进程的 SingleInstanceLock 后双双退出。
+	if err := spawnHelper(a, true); err != nil {
+		return "重启失败：" + err.Error()
 	}
 	if a.ctx != nil {
 		runtime.Quit(a.ctx)
@@ -247,13 +236,15 @@ func (a *App) OpenMap() string {
 	return url
 }
 
-// OpenUrl 用系统默认浏览器打开任意链接（网盘 / GitHub / 官网）。
+// OpenUrl 用系统默认浏览器打开任意链接（网盘 / GitHub / 官网），仅允许 http/https 协议。
 func (a *App) OpenUrl(url string) string {
-	if url == "" {
+	u := strings.TrimSpace(url)
+	low := strings.ToLower(u)
+	if !strings.HasPrefix(low, "https://") && !strings.HasPrefix(low, "http://") {
 		return ""
 	}
-	runtime.BrowserOpenURL(a.ctx, url)
-	return url
+	runtime.BrowserOpenURL(a.ctx, u)
+	return u
 }
 
 // OpenLogDir 打开程序目录（日志与状态都在这里）。
@@ -298,6 +289,9 @@ func (a *App) CleanupStaleCore() string {
 	a.mu.Unlock()
 	if self {
 		return "" // 本进程启动的，不动
+	}
+	if !isStaleCoreProcess(pid, a.workDir) {
+		return "" // PID 已被其他程序复用或已退出，绝不误杀
 	}
 	p, err := os.FindProcess(pid)
 	if err != nil {

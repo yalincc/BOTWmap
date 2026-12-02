@@ -39,6 +39,7 @@ const updateDefaultBase = "https://botw.yalin.site/update/"
 var updateSkipFiles = map[string]bool{
 	"status.json": true, "map_config.json": true, "xnavi-core-out.log": true,
 	"xnavi.exe.new": true, "xnavi.exe.old": true, "update-source.txt": true,
+	"map_dir.txt": true,
 }
 var updateSkipDirs = map[string]bool{"app": true, ".update": true, "diagnostics": true, "backup": true}
 var updateSkipPrefix = []string{"known_", "chain_cache", "xnavi-diag-"}
@@ -177,22 +178,22 @@ func skipUpdatePath(rel string, forNav bool) bool {
 			return true
 		}
 	}
-	return updateSkipFiles[base]
+	return false
 }
 
-// localNavBuild 算本地导航内容指纹，和 gen_manifest.py 同算法：
+// localNavBuildSection 算指定 nav 清单段在本地的内容指纹，和 gen_manifest.py 同算法：
 // 清单 nav 段每个文件取本地实际 sha256 → 排序拼接 → sha256 前 8 位。
 // 用于干净安装（没 state.json 记录）时判断本地 build，避免空值误判"有更新"。
-func localNavBuild(a *App) string {
-	if upd.man == nil || upd.man.Nav == nil {
+func localNavBuildSection(workDir string, nav *updSection) string {
+	if nav == nil {
 		return ""
 	}
-	hashes := make([]string, 0, len(upd.man.Nav.Files))
-	for _, e := range upd.man.Nav.Files {
+	hashes := make([]string, 0, len(nav.Files))
+	for _, e := range nav.Files {
 		if skipUpdatePath(e.Path, true) {
 			continue
 		}
-		full := filepath.Join(a.workDir, filepath.FromSlash(e.Path))
+		full := filepath.Join(workDir, filepath.FromSlash(e.Path))
 		h, err := sha256File(full)
 		if err != nil {
 			return "" // 有文件缺失/读不到 → 不猜 build
@@ -205,6 +206,16 @@ func localNavBuild(a *App) string {
 	sort.Strings(hashes)
 	sum := sha256.Sum256([]byte(strings.Join(hashes, "")))
 	return hex.EncodeToString(sum[:])[:8]
+}
+
+func localNavBuild(a *App) string {
+	upd.mu.Lock()
+	var nav *updSection
+	if upd.man != nil {
+		nav = upd.man.Nav
+	}
+	upd.mu.Unlock()
+	return localNavBuildSection(a.workDir, nav)
 }
 
 // localPlan 比对清单与本地文件，返回需要下载的条目与总字节。
@@ -277,16 +288,65 @@ func fetchManifest(a *App) (*updManifest, error) {
 	return &m, nil
 }
 
-func (a *App) navRoot() string { return a.workDir }
-func (a *App) mapRoot() string { return filepath.Join(a.workDir, "app") }
+const mapDirConfigFile = "map_dir.txt"
 
-// UpdateCheck 检查更新：拉清单 + 与本地比对。慢活（要哈希几千个文件）放后台，
-// 界面用 UpdateState() 轮询进度。
+func (a *App) navRoot() string { return a.workDir }
+
+// mapRoot 离线地图目录：优先读 workDir/map_dir.txt（用户在「连接」tab 自定义的目录），
+// 未设置时默认程序同目录 app/。
+func (a *App) mapRoot() string {
+	if custom := a.GetMapDir(); custom != "" {
+		return custom
+	}
+	return filepath.Join(a.workDir, "app")
+}
+
+// GetMapDir 返回用户自定义的离线地图目录（空字符串 = 使用默认 .\app）。
+func (a *App) GetMapDir() string {
+	b, err := os.ReadFile(filepath.Join(a.workDir, mapDirConfigFile))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// SetMapDir 保存自定义离线地图目录（传空则删除配置文件、恢复默认 .\app）。
+// 返回实际生效的目录路径。
+func (a *App) SetMapDir(dir string) string {
+	d := strings.TrimSpace(dir)
+	cfg := filepath.Join(a.workDir, mapDirConfigFile)
+	if d == "" {
+		_ = os.Remove(cfg)
+	} else {
+		d = filepath.Clean(d)
+		_ = os.WriteFile(cfg, []byte(d+"\n"), 0644)
+	}
+	// 清空本地已记录的地图版本缓存，让下一次检查更新按新目录重新比对
+	upd.mu.Lock()
+	upd.mapLocal = ""
+	upd.mapReady = false
+	upd.mu.Unlock()
+	return a.mapRoot()
+}
+
+// OpenMapDir 打开当前生效的离线地图目录（不存在时回退打开程序目录）。
+func (a *App) OpenMapDir() string {
+	target := a.mapRoot()
+	if st, err := os.Stat(target); err != nil || !st.IsDir() {
+		target = a.workDir
+	}
+	_ = exec.Command("explorer", target).Start()
+	return target
+}
+
+// UpdateCheck 检查更新：拉清单 + 与本地比对。慢活（要哈希几千个文件）放后台且在锁外执行，
+// 界面用 UpdateState() 轮询进度不会被磁盘 I/O 阻塞。
 func (a *App) UpdateCheck() map[string]any {
 	upd.mu.Lock()
 	if upd.busy {
+		snap := upd.snapshotLocked()
 		upd.mu.Unlock()
-		return upd.snapshotLocked()
+		return snap
 	}
 	upd.busy, upd.kind, upd.phase, upd.msg, upd.errMsg = true, "", "checking", "正在检查…", ""
 	upd.mu.Unlock()
@@ -294,16 +354,16 @@ func (a *App) UpdateCheck() map[string]any {
 	go func() {
 		base := updateBase(a)
 		m, err := fetchManifest(a)
-		upd.mu.Lock()
 		if err != nil {
+			upd.mu.Lock()
 			upd.busy, upd.phase, upd.checkErr = false, "idle", err.Error()
 			upd.msg = "检查失败"
 			upd.mu.Unlock()
 			logToFile(a, "[update] check failed: "+err.Error())
 			return
 		}
-		upd.man, upd.checkedAt, upd.checkErr, upd.baseUsed = m, time.Now(), "", base
 
+		// 磁盘哈希比对全部在锁外完成，避免阻塞前端 UpdateState() 轮询
 		ap := readApplied(a)
 		var navNeed, mapNeed int
 		var navBytes, mapBytes int64
@@ -315,44 +375,60 @@ func (a *App) UpdateCheck() map[string]any {
 			need, b := localPlan(a.mapRoot(), m.Map, false)
 			mapNeed, mapBytes = len(need), b
 		}
-		upd.navReady = navNeed > 0
-		upd.mapReady = mapNeed > 0
+		tilesLocal := ""
+		tilesReady := false
 		if m.Tiles != nil {
-			upd.tilesLocal = ap.TilesVersion
+			tilesLocal = ap.TilesVersion
 			// 没装过整包、但程序自带 app/assets/tiles 时按清单瓦片版本当作已装，避免误导成"未安装/需下载 100MB"
-			if upd.tilesLocal == "" {
+			if tilesLocal == "" {
 				if _, e := os.Stat(filepath.Join(a.mapRoot(), "assets", "tiles")); e == nil {
-					upd.tilesLocal = m.Tiles.Version
+					tilesLocal = m.Tiles.Version
 				}
 			}
 			// 本地没有瓦片目录、或版本变了，才算可更新（整包 100MB 量级，不轻易下）
-			upd.tilesReady = upd.tilesLocal == "" || upd.tilesLocal != m.Tiles.Version
-			upd.filesTotal += 1
-			upd.bytesTotal += m.Tiles.Size
+			tilesReady = tilesLocal == "" || tilesLocal != m.Tiles.Version
 		}
-		upd.navLocal = ap.NavVersion
-		upd.navLocalBuild = ap.NavBuild
-		upd.mapLocal = ap.MapVersion
-		if upd.navLocal == "" {
-			upd.navLocal = appVersion // 干净安装（没有 state.json）时按程序自身版本显示
+		navLocal := ap.NavVersion
+		navLocalBuild := ap.NavBuild
+		mapLocal := ap.MapVersion
+		navRemoteBuild := ""
+		if navLocal == "" {
+			navLocal = appVersion // 干净安装（没有 state.json）时按程序自身版本显示
 		}
 		// 地图包不随程序分发（发布包只有 exe + data + 文档，没有 app/）。
 		// 没通过更新器下载过就显示"未下载"——这是诚实的，点下载会从站点取地图文件。
 		if m.Nav != nil {
-			upd.navRemoteBuild = m.Nav.Build
+			navRemoteBuild = m.Nav.Build
 			// 干净安装时用程序自带的 build 标识（老程序没写 state.json 时，
 			// 靠 exe 内容指纹算出，和线上清单同算法）——否则旧的 build 空值会误判成有更新。
-			if upd.navLocalBuild == "" {
-				upd.navLocalBuild = localNavBuild(a)
+			if navLocalBuild == "" {
+				navLocalBuild = localNavBuildSection(a.workDir, m.Nav)
 			}
 			if navNeed == 0 {
-				upd.navLocal = m.Nav.Version
-				upd.navLocalBuild = m.Nav.Build
+				navLocal = m.Nav.Version
+				navLocalBuild = m.Nav.Build
 			}
 		}
 		if m.Map != nil && mapNeed == 0 {
-			upd.mapLocal = m.Map.Version
+			mapLocal = m.Map.Version
+		} else if mapLocal == "" {
+			if _, e := os.Stat(filepath.Join(a.mapRoot(), "index.html")); e == nil {
+				mapLocal = "已安装"
+			}
 		}
+
+		upd.mu.Lock()
+		upd.man, upd.checkedAt, upd.checkErr, upd.baseUsed = m, time.Now(), "", base
+		upd.navReady = navNeed > 0
+		upd.mapReady = mapNeed > 0
+		if m.Tiles != nil {
+			upd.tilesLocal = tilesLocal
+			upd.tilesReady = tilesReady
+		}
+		upd.navLocal = navLocal
+		upd.navLocalBuild = navLocalBuild
+		upd.navRemoteBuild = navRemoteBuild
+		upd.mapLocal = mapLocal
 		upd.busy, upd.phase = false, "idle"
 		upd.pendingRestart = ap.Pending
 		upd.filesTotal, upd.bytesTotal = navNeed+mapNeed, navBytes+mapBytes
@@ -367,8 +443,9 @@ func (a *App) UpdateCheck() map[string]any {
 func (a *App) UpdateStart(kind string) map[string]any {
 	upd.mu.Lock()
 	if upd.busy {
+		snap := upd.snapshotLocked()
 		upd.mu.Unlock()
-		return upd.snapshotLocked()
+		return snap
 	}
 	if upd.man == nil {
 		upd.mu.Unlock()
@@ -611,7 +688,7 @@ func applyPending(a *App, p updPlan) error {
 		root = a.mapRoot()
 	}
 	srcDir := filepath.Join(pendingRoot(a), p.Kind)
-	backupRoot := filepath.Join(a.workDir, ".update", "backup-"+time.Now().Format("20060102-150405"))
+	backupRoot := filepath.Join(a.workDir, ".update", "backup-"+time.Now().Format("20060102-150405")+"-"+p.Kind)
 
 	done := make([]string, 0, len(p.Files))
 	rollback := func() {
@@ -636,8 +713,14 @@ func applyPending(a *App, p updPlan) error {
 		}
 		if _, err := os.Stat(dst); err == nil {
 			bk := filepath.Join(backupRoot, filepath.FromSlash(rel))
-			_ = os.MkdirAll(filepath.Dir(bk), 0755)
-			_ = copyFile(dst, bk)
+			if err := os.MkdirAll(filepath.Dir(bk), 0755); err != nil {
+				rollback()
+				return fmt.Errorf("创建备份目录失败：%w", err)
+			}
+			if err := copyFile(dst, bk); err != nil {
+				rollback()
+				return fmt.Errorf("备份 %s 失败：%w", rel, err)
+			}
 		}
 		if err := replaceFile(src, dst); err != nil {
 			rollback()
@@ -645,6 +728,9 @@ func applyPending(a *App, p updPlan) error {
 		}
 		done = append(done, rel)
 	}
+
+	_ = os.RemoveAll(srcDir)
+	_ = os.Remove(pendingRoot(a))
 
 	ap := readApplied(a)
 	if p.Kind == "nav" {
@@ -661,11 +747,8 @@ func applyPending(a *App, p updPlan) error {
 		upd.mu.Unlock()
 	}
 	ap.AppliedAt = time.Now().Format(time.RFC3339)
-	ap.Pending = false
+	ap.Pending = hasPending(a)
 	writeApplied(a, ap)
-
-	_ = os.RemoveAll(srcDir)
-	_ = os.Remove(pendingRoot(a))
 	logToFile(a, fmt.Sprintf("[update] applied %s -> %s (%d files)", p.Kind, p.Version, len(p.Files)))
 	return nil
 }
@@ -937,8 +1020,14 @@ func copyFile(src, dst string) error {
 // UpdateState 界面轮询用。
 func (a *App) UpdateState() map[string]any {
 	upd.mu.Lock()
-	defer upd.mu.Unlock()
-	return upd.snapshotLocked()
+	snap := upd.snapshotLocked()
+	upd.mu.Unlock()
+	if snap["mapLocal"] == "" {
+		if _, err := os.Stat(filepath.Join(a.mapRoot(), "index.html")); err == nil {
+			snap["mapLocal"] = "已安装"
+		}
+	}
+	return snap
 }
 
 func (s *updState) snapshotLocked() map[string]any {

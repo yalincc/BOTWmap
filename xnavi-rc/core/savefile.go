@@ -59,7 +59,7 @@ func detectEndian(data []byte) bool {
 
 // parseGameData 解析单个存档 → hash 表 + 玩家坐标 + 元信息（字节序自适应）。
 func parseGameData(path string) (map[uint32]uint32, *SaveAnchor) {
-	data, err := os.ReadFile(path)
+	data, err := readFileShared(path)
 	if err != nil {
 		return nil, nil
 	}

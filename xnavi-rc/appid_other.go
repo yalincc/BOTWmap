@@ -7,3 +7,5 @@ package main
 func setAppUserModelID(id string) {}
 
 func setWindowIcon() {}
+
+func isStaleCoreProcess(pid int, workDir string) bool { return false }

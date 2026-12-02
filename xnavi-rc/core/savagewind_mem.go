@@ -170,9 +170,11 @@ func findProcessPIDs(want string) []uint32 {
 
 	var pids []uint32
 	seen := make(map[uint32]bool, 4)
+	total := 0
 	e.Size = uint32(unsafe.Sizeof(procEnumBuf))
 	r, _, _ := pProcess32FirstW.Call(snap, uintptr(unsafe.Pointer(e)))
 	for r != 0 {
+		total++
 		if strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), want) && !seen[e.ProcessID] {
 			seen[e.ProcessID] = true
 			pids = append(pids, e.ProcessID)
@@ -180,13 +182,17 @@ func findProcessPIDs(want string) []uint32 {
 		r, _, _ = pProcess32NextW.Call(snap, uintptr(unsafe.Pointer(e)))
 	}
 	if dbg {
-		fmt.Printf("  [probe] 名字命中 %d 个: %v\n", len(pids), pids)
+		fmt.Printf("  [probe] 名字命中 %d 个 (可见进程总数=%d): %v\n", len(pids), total, pids)
 	}
 	if len(pids) > 0 {
 		return pids
 	}
-	// 兜底：受限运行环境（沙箱/作业对象）下 Toolhelp 只能看到少量进程，
-	// 改用系统自带查询；正常双击不会走到这里。兜底要起子进程，限频 2 秒。
+	// 正常环境 Toolhelp 已完整枚举系统进程（>=10）且未命中，说明目标游戏确实没开，
+	// 直接返回空，避免每 2 秒后台拉起 tasklist.exe 子进程。
+	// 仅在受限运行环境（沙箱/作业对象）下可见进程异常少（<10）时走 tasklist 兜底。
+	if total >= 10 {
+		return nil
+	}
 	now := time.Now().Unix()
 	if now-lastBypassQuery.Load() < 2 {
 		return nil
@@ -316,7 +322,7 @@ func readFileShared(path string) ([]byte, error) {
 	for {
 		var n uint32
 		if err := syscall.ReadFile(h, buf, &n, nil); err != nil {
-			break
+			return nil, err
 		}
 		if n == 0 {
 			break

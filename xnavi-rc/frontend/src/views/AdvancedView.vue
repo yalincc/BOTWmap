@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import bilibiliAvatar from '../assets/bilibili-avatar.png'
 import * as core from '../composables/useCore'
 
-const AUTHOR_QQ_URL = 'https://qm.qq.com/q/gvBMNc44LK'
+const AUTHOR_QQ_URL = 'https://qm.qq.com/q/CInBOJfpew'
 const AUTHOR_BILI_URL = 'https://space.bilibili.com/437993101?spm_id_from=333.1007.0.0'
 
 const TABS = [
@@ -112,6 +112,7 @@ async function showLanQr() {
   showQr.value = true
 }
 const workDir = ref('')
+const customMapDir = ref('')
 const footIdx = ref(0)
 const toast = ref('')
 let footTimer = null
@@ -162,6 +163,21 @@ onUnmounted(() => { clearInterval(footTimer); clearTimeout(toastTimer); stopUpdW
 
 async function loadLocal() {
   try { workDir.value = (await window.go?.main?.App?.WorkDir?.()) || '' } catch (e) { workDir.value = '' }
+  try { customMapDir.value = (await window.go?.main?.App?.GetMapDir?.()) || '' } catch (e) { customMapDir.value = '' }
+}
+async function browseMapDir() {
+  const dir = await core.pickDir('选择离线地图目录（含 index.html）')
+  if (dir) { customMapDir.value = dir; showToast('已选择，点「保存」生效') }
+}
+async function saveMapDir() {
+  try {
+    const eff = await window.go?.main?.App?.SetMapDir?.(customMapDir.value)
+    showToast(customMapDir.value.trim() ? '离线地图目录已保存' : '已恢复默认目录 .\\app')
+    if (eff) await core.checkUpdates()
+  } catch (e) { showToast('保存失败') }
+}
+function openMapDir() {
+  try { window.go?.main?.App?.OpenMapDir?.() } catch (e) { openAppDir() }
 }
 // 当前存档落在哪个目录（用于高亮"在干活"的那一行）
 const activeDirKey = computed(() => {
@@ -365,7 +381,8 @@ async function browse(d) {
 
 async function doExport() {
   const r = await core.exportDiag()
-  showToast(r && r.includes('失败') ? r : '诊断包已导出')
+  if (!r || r === '已取消') return
+  showToast(r.includes('失败') ? r : '诊断包已导出')
 }
 
 function openFeedback(tag) {
@@ -562,8 +579,10 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">离线地图</span>
               <div class="row-ctl">
-                <input class="field mono" :value="localMap" readonly title="随程序自带，由核心直接服务" />
-                <button class="sm-btn" @click="openAppDir">目录</button>
+                <input v-model="customMapDir" class="field mono" :placeholder="'留空 = 默认 ' + localMap" title="留空使用程序目录 app/；可指定已有离线地图目录，更新器与局域网镜像共用" />
+                <button class="sm-btn" @click="browseMapDir">浏览</button>
+                <button class="sm-btn primary" @click="saveMapDir">保存</button>
+                <button class="sm-btn" @click="openMapDir">打开</button>
               </div>
             </div>
             <div class="row">

@@ -111,8 +111,18 @@ func (a *App) collectEnvDiag() map[string]any {
 	return res
 }
 
-// lanIPv4 取第一块非回环的 IPv4（手机导航地址用）。
+// lanIPv4 优先取默认路由出口 IPv4（跳过 Clash TUN / WSL / Docker 等虚拟网卡），
+// 失败再回退遍历网卡。
 func lanIPv4() string {
+	if conn, err := net.DialTimeout("udp4", "8.8.8.8:80", 300*time.Millisecond); err == nil {
+		localAddr, ok := conn.LocalAddr().(*net.UDPAddr)
+		conn.Close()
+		if ok && localAddr.IP != nil && !localAddr.IP.IsLoopback() {
+			if v4 := localAddr.IP.To4(); v4 != nil {
+				return v4.String()
+			}
+		}
+	}
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return ""
@@ -218,7 +228,6 @@ func (a *App) ExportDiagnostics() string {
 	}
 	defer zf.Close()
 	w := zip.NewWriter(zf)
-	defer w.Close()
 
 	info := a.buildDiagInfoText()
 	if env := a.collectEnvDiag(); env["summary"] != nil {
@@ -235,6 +244,9 @@ func (a *App) ExportDiagnostics() string {
 		if bw, e := w.Create(name); e == nil {
 			_, _ = bw.Write(buf)
 		}
+	}
+	if err := w.Close(); err != nil {
+		return "写入失败: " + err.Error()
 	}
 	return "已导出: " + path
 }

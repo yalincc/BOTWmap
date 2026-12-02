@@ -21,9 +21,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 type cemuPlatform struct {
+	mu  sync.Mutex
 	h   uintptr
 	pid uint32
 }
@@ -78,6 +80,8 @@ func findLiveCemu() (uint32, uintptr) {
 
 func (p *cemuPlatform) Attach() bool {
 	pid, h := findLiveCemu()
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if pid == 0 || h == 0 {
 		if p.h != 0 {
 			closeHandle(p.h)
@@ -96,18 +100,26 @@ func (p *cemuPlatform) Attach() bool {
 	return true
 }
 
-func (p *cemuPlatform) Handle() uintptr    { return p.h }
-func (p *cemuPlatform) PID() uint32        { return p.pid }
+func (p *cemuPlatform) Handle() uintptr {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.h
+}
+func (p *cemuPlatform) PID() uint32 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pid
+}
 func (p *cemuPlatform) LittleEndian() bool { return false }
 
 // Blocks 已提交可读写连续区域（不限 Type，靠大小/位置交叉校验）。
 func (p *cemuPlatform) Blocks(minMB float64) []MemBlock {
-	return cemuRWBlocks(p.h, minMB)
+	return cemuRWBlocks(p.Handle(), minMB)
 }
 
 // LargestBlock 最大已提交 RW 块（known 偏移锚点，每次必可找到）。
 func (p *cemuPlatform) LargestBlock(minMB float64) (uintptr, uintptr) {
-	return cemuLargestRWBlock(p.h)
+	return cemuLargestRWBlock(p.Handle())
 }
 
 // parseCemuMlcPath 从 Cemu 的 settings.xml 中提取 <mlc_path> 路径。
@@ -224,7 +236,7 @@ func cemuRWBlocks(h uintptr, minMB float64) []MemBlock {
 		size := mbi.RegionSize
 		p := mbi.Protect & 0xFF
 		if mbi.State == memCommit && (p == 0x02 || p == 0x04) && (mbi.Protect&pageGuard) == 0 {
-			out = append(out, MemBlock{mbi.AllocationBase, size})
+			out = append(out, MemBlock{mbi.BaseAddress, size})
 		}
 		nxt := mbi.BaseAddress + size
 		if nxt > addr {
@@ -263,7 +275,7 @@ func cemuLargestRWBlock(h uintptr) (uintptr, uintptr) {
 		if mbi.State == memCommit &&
 			((mbi.Protect&0xFF) == 0x02 || (mbi.Protect&0xFF) == 0x04) &&
 			(mbi.Protect&pageGuard) == 0 && size > bestSize {
-			best, bestSize = mbi.AllocationBase, size
+			best, bestSize = mbi.BaseAddress, size
 		}
 		nxt := mbi.BaseAddress + size
 		if nxt > addr {

@@ -63,10 +63,14 @@ export async function refreshSaveInfo() {
         progressAll.counts = j.counts
         progressAll.stats = j.stats || {}
         progressAll.ok = true
+        if (j.counts.shrine) counts.shrine = j.counts.shrine
+        if (j.counts.korok) counts.korok = j.counts.korok
       } else {
         progressAll.counts = {}
         progressAll.stats = {}
         progressAll.ok = false
+        counts.shrine = [0, 0]
+        counts.korok = [0, 0]
       }
     }
   } catch (e) { /* 忽略抖动 */ }
@@ -222,6 +226,18 @@ async function startCore() {
   return false
 }
 
+// syncSaveOnly 只同步存档不开启定位：按需拉起 core（不带 --autostart），
+// 仅运行 HTTP 服务与存档解析，不启动内存定位扫描。
+export async function syncSaveOnly() {
+  if (!(await startCore())) {
+    await refreshSaveInfo()
+    return false
+  }
+  await refreshProgress()
+  await refreshSaveInfo()
+  return true
+}
+
 // startLocate 开始定位：先按需拉起 core，再开启定位。
 // pid = 指定进程；platform = 指定平台（"auto" 恢复自动）。
 export async function startLocate(targetPid, platform) {
@@ -325,11 +341,13 @@ export function pushLogs(lines) {
   if (items.length) logs.value = logs.value.concat(items).slice(-1500)
 }
 
+let logTimer = null
 export async function initLogs() {
   const w = window
   if (w.go?.main?.App?.PollLogs) {
+    if (logTimer) clearInterval(logTimer)
     try { pushLogs(await w.go.main.App.PollLogs()) } catch (e) { /* 老版本无此绑定 */ }
-    setInterval(async () => {
+    logTimer = setInterval(async () => {
       try { pushLogs(await w.go.main.App.PollLogs()) } catch (e) { /* 忽略 */ }
     }, 800)
   }

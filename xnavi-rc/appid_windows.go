@@ -12,20 +12,24 @@
 package main
 
 import (
+	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 )
 
 var (
-	shell32             = syscall.NewLazyDLL("shell32.dll")
-	user32              = syscall.NewLazyDLL("user32.dll")
-	kernel32            = syscall.NewLazyDLL("kernel32.dll")
-	procSetAppID        = shell32.NewProc("SetCurrentProcessExplicitAppUserModelID")
-	procEnumWindows     = user32.NewProc("EnumWindows")
-	procGetWindowThread = user32.NewProc("GetWindowThreadProcessId")
-	procPostMessage     = user32.NewProc("PostMessageW")
-	procLoadImage       = user32.NewProc("LoadImageW")
-	procGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
+	shell32                    = syscall.NewLazyDLL("shell32.dll")
+	user32                     = syscall.NewLazyDLL("user32.dll")
+	kernel32                   = syscall.NewLazyDLL("kernel32.dll")
+	procSetAppID               = shell32.NewProc("SetCurrentProcessExplicitAppUserModelID")
+	procEnumWindows            = user32.NewProc("EnumWindows")
+	procGetWindowThread        = user32.NewProc("GetWindowThreadProcessId")
+	procPostMessage            = user32.NewProc("PostMessageW")
+	procLoadImage              = user32.NewProc("LoadImageW")
+	procGetModuleHandle        = kernel32.NewProc("GetModuleHandleW")
+	procOpenProcess            = kernel32.NewProc("OpenProcess")
+	procQueryFullProcImageName = kernel32.NewProc("QueryFullProcessImageNameW")
 )
 
 const (
@@ -84,4 +88,33 @@ func setWindowIcon() {
 		return
 	}
 	procEnumWindows.Call(enumWindowsProc, 0)
+}
+
+// isStaleCoreProcess 校验指定 PID 是否确实是本目录下的 xnavi-core.exe，
+// 防止 Windows PID 复用导致 CleanupStaleCore 误杀其他无关进程。
+func isStaleCoreProcess(pid int, workDir string) bool {
+	if pid <= 0 || procOpenProcess.Find() != nil || procQueryFullProcImageName.Find() != nil {
+		return false
+	}
+	const processQueryLimitedInfo = 0x1000
+	h, _, _ := procOpenProcess.Call(processQueryLimitedInfo, 0, uintptr(pid))
+	if h == 0 {
+		return false
+	}
+	defer syscall.CloseHandle(syscall.Handle(h))
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf))
+	r, _, _ := procQueryFullProcImageName.Call(h, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n)))
+	if r == 0 || n == 0 {
+		return false
+	}
+	exePath := filepath.Clean(syscall.UTF16ToString(buf[:n]))
+	if !strings.EqualFold(filepath.Base(exePath), "xnavi-core.exe") {
+		return false
+	}
+	if workDir != "" {
+		want := filepath.Clean(filepath.Join(workDir, "xnavi-core.exe"))
+		return strings.EqualFold(exePath, want)
+	}
+	return true
 }

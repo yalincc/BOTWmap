@@ -341,6 +341,12 @@ func newSavageWindTracker(pid uint32) *swTracker {
 func (t *swTracker) Name() string { return "savagewind" }
 
 func (t *swTracker) Start(ctx context.Context) {
+	defer func() {
+		if t.plug != nil && t.plug.l != nil && t.plug.l.h != 0 {
+			syscall.CloseHandle(t.plug.l.h)
+			t.plug.l.h = 0
+		}
+	}()
 	logInfo("Savage Wind 追踪管道已启动 (静态指针链 / 结构自证) / SW pipeline started (static chain, structural verify)")
 	runLocateLoop(ctx, t.done, t.rescanCh, t.plug)
 }

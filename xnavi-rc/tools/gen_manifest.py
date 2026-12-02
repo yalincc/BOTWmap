@@ -32,15 +32,16 @@ import time
 NAV_SKIP_FILES = {
     "status.json", "map_config.json", "xnavi-core-out.log",
     "xnavi.exe.new", "xnavi.exe.old", "update-source.txt",
+    "map_dir.txt",
 }
 NAV_SKIP_DIRS = {"app", ".update", "diagnostics", "backup"}
 NAV_SKIP_PREFIX = ("known_", "chain_cache", "xnavi-diag-")
 NAV_SKIP_SUFFIX = (".log", ".err", ".tmp")
 
-MAP_SKIP_FILES = {".DS_Store", "Thumbs.db"}
+MAP_SKIP_FILES = {".DS_Store", "Thumbs.db", ".gitattributes"}
 MAP_SKIP_SUFFIX = (".tmp",)
-# 瓦片单独走 zip（本地 10096 个 webp，放不进 EdgeOne），不进文件级清单
-MAP_SKIP_DIRS = {"tiles"}
+# 瓦片单独走 zip（本地 10096 个 webp，放不进 EdgeOne），update/ 是站点更新目录，均不进地图文件级清单
+MAP_SKIP_DIRS = {"tiles", "update"}
 
 
 def notes_from_changelog(path, program, version):
@@ -119,14 +120,15 @@ def collect(root, skip):
     return out
 
 
-def build_section(root, version, skip, files_dir, notes):
+def build_section(root, version, skip, files_dir, notes, copy_blobs=True):
     entries, copied = [], 0
     for rel, full, size in collect(root, skip):
         h = sha256_of(full)
-        dst = os.path.join(files_dir, h)
-        if not os.path.exists(dst):
-            shutil.copy2(full, dst)
-            copied += 1
+        if copy_blobs:
+            dst = os.path.join(files_dir, h)
+            if not os.path.exists(dst):
+                shutil.copy2(full, dst)
+                copied += 1
         entries.append({"p": rel, "h": h, "s": size})
     total = sum(e["s"] for e in entries)
     # build = 内容指纹：所有文件哈希排序后拼起来再 sha256，取前 8 位。
@@ -201,9 +203,10 @@ def main():
             print(f"nav  {man['nav']['version']}: {man['nav']['count']} 个文件 / "
                   f"{man['nav']['bytes']/1048576:.2f} MB，新增 {n} 个 blob")
     if a.map_dir:
+        # 地图走在线站点原始路径（urlMode=path）时不往 /update/files/ 复制 blob，避免污染仓库与站点
         man["map"], n = build_section(a.map_dir, a.map_version or "unknown",
-                                      skip_map, files_dir, map_notes)
-        # 地图走在线站点原始路径：不往 /update/files/ 传 blob，直接从 botw.yalin.site/<相对路径> 取
+                                      skip_map, files_dir, map_notes,
+                                      copy_blobs=(a.map_url_mode == "hash"))
         man["map"]["filesUrl"] = a.map_files_url if a.map_files_url.endswith("/") else a.map_files_url + "/"
         man["map"]["urlMode"] = a.map_url_mode
         if not a.quiet:

@@ -74,6 +74,7 @@ func setEdenSaveDirOverride(d string) {
 }
 
 type edenPlatform struct {
+	mu  sync.Mutex
 	h   uintptr
 	pid uint32
 }
@@ -86,6 +87,8 @@ func (p *edenPlatform) Name() string { return "Eden" }
 
 func (p *edenPlatform) Attach() bool {
 	pid := edenFindPid()
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if pid == 0 {
 		if p.h != 0 {
 			closeHandle(p.h)
@@ -112,13 +115,21 @@ func (p *edenPlatform) Attach() bool {
 	return true
 }
 
-func (p *edenPlatform) Handle() uintptr    { return p.h }
-func (p *edenPlatform) PID() uint32        { return p.pid }
+func (p *edenPlatform) Handle() uintptr {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.h
+}
+func (p *edenPlatform) PID() uint32 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pid
+}
 func (p *edenPlatform) LittleEndian() bool { return true }
 
 // Blocks 返回 User Heap 内的 RW 块（2.65GB 范围）。
 func (p *edenPlatform) Blocks(minMB float64) []MemBlock {
-	return edenHeapBlocks(p.h, minMB)
+	return edenHeapBlocks(p.Handle(), minMB)
 }
 
 // LargestBlock 返回最大的 DRAM 块基址与大小。

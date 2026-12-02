@@ -266,9 +266,9 @@ func (l *swLocator) fullScanWithAnchor(anchor [3]float32) (chainLock, uintptr, b
 	if l.lock.Field != 0 {
 		field = l.lock.Field
 	}
-	// float 位模式按有符号整数比较 = 浮点比较顺序（NaN 除外），整数比较比浮点快得多
-	lo := int32(math.Float32bits(anchor[0] - 0.05))
-	hi := int32(math.Float32bits(anchor[0] + 0.05))
+	// 直接用 float32 比较：IEEE 754 负数转补码 int32 后大小顺序会反转，导致西半区 (X<0) 恒不命中。
+	minX := anchor[0] - 0.05
+	maxX := anchor[0] + 0.05
 
 	regs := enumRegions(l.h, chainGuestBase, chainGuestLimit)
 	for _, r := range regs {
@@ -288,11 +288,10 @@ func (l *swLocator) fullScanWithAnchor(anchor [3]float32) (chainLock, uintptr, b
 				continue
 			}
 			for i := 0; i+12 <= len(buf); i += 4 {
-				if int32(binary.LittleEndian.Uint32(buf[i:])) < lo ||
-					int32(binary.LittleEndian.Uint32(buf[i:])) > hi {
+				x := math.Float32frombits(binary.LittleEndian.Uint32(buf[i:]))
+				if !(x >= minX && x <= maxX) {
 					continue
 				}
-				x := math.Float32frombits(binary.LittleEndian.Uint32(buf[i:]))
 				y := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+4:]))
 				z := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+8:]))
 				xMatch := math.Abs(float64(x-anchor[0])) <= 0.05

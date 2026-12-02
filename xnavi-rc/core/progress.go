@@ -291,6 +291,8 @@ func (w *progressWatcher) refresh() {
 // loop 每 2s 检查最新存档 mtime 变化 → 变化则重算（游戏内保存后 ~1-2s 内 /progress 更新）。
 func (w *progressWatcher) loop() {
 	var lastPlatform string
+	var lastScanPath string
+	var lastScanModT time.Time
 	for {
 		time.Sleep(2 * time.Second)
 		plat := activeSavePlatform()
@@ -304,12 +306,14 @@ func (w *progressWatcher) loop() {
 			}
 		}
 		w.mu.Lock()
-		// 平台切换也算变化；找不到当前平台的存档时清空旧路径（否则会显示上一个平台的存档，见 status.json "emulator=Savage Wind 但 save=Ryujinx"）
+		// 平台切换也算变化；用独立的 lastScanPath/lastScanModT 判变化，避免与解析后的主档 w.save 冲突导致每 2s 无限重解析。
 		platformChanged := plat.Name() != lastPlatform
-		changed := !w.init || platformChanged || latest != w.save || !mtime.Equal(w.modT)
-		w.save, w.modT = latest, mtime
-		w.saveKey = ""
-		if latest != "" {
+		changed := !w.init || platformChanged || latest != lastScanPath || !mtime.Equal(lastScanModT)
+		if latest == "" {
+			w.save, w.modT = "", time.Time{}
+			w.saveKey = ""
+			w.ok = false
+		} else if changed {
 			if k := currentKey(); k != nil {
 				w.saveKey = k.ID()
 			} else if kp := keyForPlatform(plat); kp != nil {
@@ -318,11 +322,9 @@ func (w *progressWatcher) loop() {
 				w.saveKey = strings.ToLower(plat.Name())
 			}
 		}
-		if latest == "" {
-			w.ok = false
-		}
 		w.mu.Unlock()
 		lastPlatform = plat.Name()
+		lastScanPath, lastScanModT = latest, mtime
 		if changed {
 			w.refresh()
 		}

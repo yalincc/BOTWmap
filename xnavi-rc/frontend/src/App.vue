@@ -13,6 +13,10 @@ const toast = ref('')
 let toastTimer = null
 let pollTimer = null
 let progTimer = null
+let updCheckTimer = null
+
+const hasNewUpdate = computed(() => !!(core.upd.navReady || core.upd.mapReady))
+function goUpdates() { mode.value = 'advanced'; tab.value = 'updates'; settingsOpen.value = false }
 
 // ---------- 主题 ----------
 const THEMES = [
@@ -98,12 +102,35 @@ onMounted(async () => {
   try { await window.go?.main?.App?.SetZoom?.(zoom.value) } catch (e) { /* 浏览器调试无绑定 */ }
   await core.initLogs()
   await core.refreshSaveInfo()
+  // 启动时静默检查更新（受设置项 autoUpdate 控制；不自动拉起 core）
+  if (opts.value.autoUpdate !== false) {
+    core.checkUpdates().then(() => {
+      let tries = 0
+      updCheckTimer = setInterval(async () => {
+        tries++
+        await core.refreshUpdateState()
+        if (!core.upd.busy || tries >= 25) {
+          clearInterval(updCheckTimer)
+          updCheckTimer = null
+          if (core.upd.navReady || core.upd.mapReady) {
+            showToast('发现新版本，点击版本号前往更新')
+          }
+        }
+      }, 600)
+    }).catch(() => { /* 忽略离线或调试模式 */ })
+  }
   pollTimer = setInterval(core.refresh, 600)
-  progTimer = setInterval(() => { core.refreshProgress(); core.refreshSaveInfo() }, 2000)
+  progTimer = setInterval(() => {
+    if (opts.value.autoSave === false) return
+    core.refreshProgress()
+    core.refreshSaveInfo()
+  }, 2000)
 })
 onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
   if (pollTimer) clearInterval(pollTimer)
   if (progTimer) clearInterval(progTimer)
+  if (updCheckTimer) clearInterval(updCheckTimer)
 })
 
 function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.value = false }
@@ -119,8 +146,8 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
           </svg>
         </div>
         <span class="brand-name">Xnavi</span>
-        <span class="ed-tag" v-if="core.family.value === 'pc'">PC</span>
-        <button class="ver-chip" title="版本">
+        <button class="ver-chip" :title="hasNewUpdate ? '发现新版本，点击前往更新' : '查看版本与更新'" @click="goUpdates">
+          <i v-if="hasNewUpdate" class="dot ok" style="margin-right:4px;"></i>
           <span class="mono">{{ core.version.value }}</span>
         </button>
       </div>

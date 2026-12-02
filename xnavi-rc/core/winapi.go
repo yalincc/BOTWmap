@@ -5,8 +5,10 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -297,16 +299,42 @@ func fileVersion(path string) string {
 	if r == 0 || pp == 0 {
 		return ""
 	}
-	// VS_FIXEDFILEINFO: dwFileVersionMS (offset 8), dwFileVersionLS (offset 12)
-	ms := *(*uint32)(unsafe.Pointer(pp + 8))
-	ls := *(*uint32)(unsafe.Pointer(pp + 12))
+	// VS_FIXEDFILEINFO 位于 buf 内部：dwFileVersionMS (offset 8), dwFileVersionLS (offset 12)
+	base := uintptr(unsafe.Pointer(&buf[0]))
+	if pp < base || pp-base+16 > uintptr(len(buf)) {
+		return ""
+	}
+	off := pp - base
+	ms := binary.LittleEndian.Uint32(buf[off+8 : off+12])
+	ls := binary.LittleEndian.Uint32(buf[off+12 : off+16])
 	return fmt.Sprintf("%d.%d.%d.%d", uint16(ms>>16), uint16(ms), uint16(ls>>16), uint16(ls))
 }
 
+var (
+	emuVerMu    sync.Mutex
+	emuVerPID   uint32
+	emuVerCache string
+)
+
 // emulatorExeVersion 返回当前附加模拟器的版本号字符串（诊断用，失败返回空）。
+// 按 PID 缓存，避免高频 GET /pos 每次都 OpenProcess 并从磁盘读取 exe 文件版本。
 func emulatorExeVersion() string {
-	if procPID == 0 {
+	pid := procPID
+	if pid == 0 {
 		return ""
 	}
-	return fileVersion(processExePathByPID(procPID))
+	emuVerMu.Lock()
+	if pid == emuVerPID {
+		v := emuVerCache
+		emuVerMu.Unlock()
+		return v
+	}
+	emuVerMu.Unlock()
+
+	ver := fileVersion(processExePathByPID(pid))
+	emuVerMu.Lock()
+	emuVerPID = pid
+	emuVerCache = ver
+	emuVerMu.Unlock()
+	return ver
 }

@@ -11,7 +11,7 @@ const FB_TAGS = [
   { id: 'save', label: '存档读不出' },
   { id: 'update', label: '更新 / 下载失败' }
 ]
-const QQ_GROUP_URL = 'https://qm.qq.com/q/jUvEBQ1iXS'
+const QQ_GROUP_URL = 'https://qm.qq.com/q/CInBOJfpew'
 const QQ_GROUP_NO = '1129187280'
 
 const fbTag = ref('wrong')
@@ -33,22 +33,28 @@ watch(() => core.feedbackOpen.value, open => {
     ? 'nofind'
     : (core.feedbackTag.value || 'wrong')
   fbNote.value = ''
+  exportHint.value = ''
 })
 
 async function doExport() {
   const r = await core.exportDiag()
-  exportHint.value = r && r.includes('失败') ? r : '诊断包已导出'
+  if (!r || r === '已取消') return
+  exportHint.value = r.includes('失败') ? r : '诊断包已导出'
 }
 
 async function submitFeedback() {
   if (fbSending.value) return
   fbSending.value = true
+  exportHint.value = ''
   try {
     const label = FB_TAGS.find(t => t.id === fbTag.value)?.label || ''
     const r = await core.uploadDiag(label, fbNote.value)
-    core.feedbackOpen.value = false
-    if (r && r.includes('失败')) exportHint.value = r
-    else showThanks.value = true
+    if (r && r.includes('失败')) {
+      exportHint.value = r
+    } else {
+      core.feedbackOpen.value = false
+      showThanks.value = true
+    }
   } finally {
     fbSending.value = false
   }

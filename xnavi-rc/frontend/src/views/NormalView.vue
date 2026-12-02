@@ -41,12 +41,18 @@ function onOptsChanged() {
 onMounted(() => { renderGuide(); window.addEventListener('xnavi-opts', onOptsChanged) })
 onUnmounted(() => { clearInterval(guideTimer); clearTimeout(fadeTimer); window.removeEventListener('xnavi-opts', onOptsChanged) })
 
-// ---- 坐标 chip ----
+// ---- 坐标 chip（常驻占位：未定位时显示待命文案，定位后切为真实区域与坐标）----
 const shrine = computed(() => def.value.tone === 'gold')
-const coordRegion = computed(() => shrine.value ? '奥·塔玛神庙 · 红点停在入口' : regionOf(core.pos))
-const coordNums = computed(() => `${core.pos.gx.toFixed(0)}, ${core.pos.gz.toFixed(0)}`)
+const coordRegion = computed(() => {
+  if (!core.pos.ok) return '未定位'
+  return shrine.value ? '神庙内 · 红点停在入口' : regionOf(core.pos)
+})
+const coordNums = computed(() => core.pos.ok
+  ? `${core.pos.gx.toFixed(0)}, ${core.pos.gy.toFixed(0)}, ${core.pos.gz.toFixed(0)}`
+  : '—, —, —')
 
 async function copyPos() {
+  if (!core.pos.ok) return
   const txt = `${core.pos.gx.toFixed(1)}, ${core.pos.gy.toFixed(1)}, ${core.pos.gz.toFixed(1)}`
   try { await navigator.clipboard.writeText(txt) } catch (e) { /* 浏览器可能禁剪贴板 */ }
 }
@@ -69,10 +75,19 @@ const saveStateText = computed(() => {
   if (!hasSave.value) return opts.value.autoSave ? '跟随后自动读取' : '未读取'
   return saveAgeText.value || (opts.value.autoSave ? '自动同步' : '刚刚')
 })
-const saveBtnText = computed(() => hasSave.value ? '刷新' : '读取')
+const saveBtnText = computed(() => readingSave.value ? '读取中' : (hasSave.value ? '刷新' : '读取'))
 const saveDotClass = computed(() => hasSave.value ? 'ok' : (core.connected.value ? 'busy' : ''))
 
-async function readSave() { await core.refreshProgress() }
+const readingSave = ref(false)
+async function readSave() {
+  if (readingSave.value) return
+  readingSave.value = true
+  try {
+    await core.syncSaveOnly()
+  } finally {
+    readingSave.value = false
+  }
+}
 
 // ---- 底栏（照原型 refreshFooter）----
 const procText = computed(() => {
@@ -93,9 +108,16 @@ const mapOn = computed(() => ['follow', 'relock', 'shrine'].includes(core.phase.
 const mapText = computed(() => mapOn.value ? '在线' : '未连接')
 const mapDotClass = computed(() => mapOn.value ? 'ok' : '')
 
+const toggling = ref(false)
 async function toggleNav() {
-  if (running.value) await core.stopLocate()
-  else await core.startLocate()
+  if (toggling.value) return
+  toggling.value = true
+  try {
+    if (running.value) await core.stopLocate()
+    else await core.startLocate()
+  } finally {
+    toggling.value = false
+  }
 }
 
 function openMap() { core.openMap() }
@@ -111,7 +133,7 @@ function openMap() { core.openMap() }
       </div>
 
       <div class="n-subline">
-        <button class="loc-chip" :class="{ gold: shrine }" title="点击复制坐标" @click="copyPos">
+        <button class="loc-chip" :class="{ gold: shrine, idle: !core.pos.ok }" :title="core.pos.ok ? '点击复制坐标' : '尚未获取坐标'" @click="copyPos">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" />
           </svg>
