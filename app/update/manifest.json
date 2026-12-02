@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-02T12:28:01+0800",
+  "generated": "2026-12-02T12:35:11+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc2",
@@ -54,7 +54,7 @@
   },
   "map": {
     "version": "v1.8.1",
-    "build": "83de65fb",
+    "build": "95af9987",
     "notes": [
       "优化手机端上半屏浮卡与上 6 下 4 定位布局、新增重叠标点列表",
       "新增装备与宝箱单点联动、Y 高度标注与不可达 Bug 宝箱提示",
@@ -158,8 +158,8 @@
       },
       {
         "p": "assets/icons/icons_13.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_14.png",
@@ -168,8 +168,8 @@
       },
       {
         "p": "assets/icons/icons_15.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_16.png",
@@ -183,8 +183,8 @@
       },
       {
         "p": "assets/icons/icons_18.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_19.png",
@@ -198,8 +198,8 @@
       },
       {
         "p": "assets/icons/icons_21.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_22.png",
@@ -208,8 +208,8 @@
       },
       {
         "p": "assets/icons/icons_23.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_24.png",
@@ -218,8 +218,8 @@
       },
       {
         "p": "assets/icons/icons_25.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_26.png",
@@ -228,8 +228,8 @@
       },
       {
         "p": "assets/icons/icons_27.png",
-        "h": "d465172175d35d493fb1633e237700022bd849fa123164790b168b8318acb090",
-        "s": 548
+        "h": "36948e71d1048a445cb061f0c0ca9d4b37c4f7849ca99575f2997f67f7af54af",
+        "s": 535
       },
       {
         "p": "assets/icons/icons_28.png",
@@ -5233,18 +5233,18 @@
       },
       {
         "p": "css/style.css",
-        "h": "870541e0b4a346e7d8daa6f74f523a5347e50aa396bcbc88037caa38c58a1ace",
-        "s": 75571
+        "h": "c77ae14e7653a4ce00e92f898307998183b9ffd1d46e09968813e755f5eec85a",
+        "s": 74065
       },
       {
         "p": "data/armors.js",
-        "h": "a2390bf8e983a88ad3607dc2c05cb585bf37ada4e6aee9b37bce4eaf6c3af339",
-        "s": 8367
+        "h": "2b43093c3ba8e531824144b81ebd851b131524d2c79159989431eb422fe8bb96",
+        "s": 8365
       },
       {
         "p": "data/camp_weapons.js",
-        "h": "d7d375abdcf98c3daa1f4cbb76b129fca8966c81f643e875a3311e93cb4a20b7",
-        "s": 157314
+        "h": "602423f92f8f99abd766da972eaaa557b52b4e3ad1bb5b19180e867343de3dce",
+        "s": 157312
       },
       {
         "p": "data/chest_save.js",
@@ -5258,43 +5258,43 @@
       },
       {
         "p": "data/chests.js",
-        "h": "383773acfac89f3a955f11cb82cd22a02d936bf9206faecc4fefacfc3081d963",
-        "s": 75786
+        "h": "aced58947167ad485820be3efcb969ef08a651ffe4f9fb9086130524bfab1973",
+        "s": 75785
       },
       {
         "p": "data/enemy-tiers/hardmode.js",
-        "h": "c887bc4976b9b90e4daeaf91fd738c43c3c54300b0c519f392e1d0515fc3a529",
-        "s": 43227
+        "h": "cb60fba82c8437d711f03628dc7d4355717618b3917631598bb90acfc11c9c28",
+        "s": 43217
       },
       {
         "p": "data/enemy-tiers/quest.js",
-        "h": "7862b073c74066c58bcd49eb501eda1ff107871053e09eaf28480cf6894462b6",
-        "s": 27208
+        "h": "29b0b156f99ae8f4eeba9e0cc0dc94f51112981934c1007ef20de7988078d953",
+        "s": 27205
       },
       {
         "p": "data/enemy-tiers/scaling.js",
-        "h": "173de915ca77010e4f4718b43bda8abed7ce9785a53af95f0ecdd174339ee6f2",
-        "s": 7617
+        "h": "51c6c57f21fd46e3404125ce67066ced57d01fa99c79ae1264a4b18721b0f5e4",
+        "s": 7615
       },
       {
         "p": "data/enemy-tiers/tier-0.js",
-        "h": "a3f91a9a2905a14c48379d99a480461b73e86219dbf68fc26f5bb29c11c46472",
-        "s": 343289
+        "h": "85afe6bbbd84c6dff2d0155e777d09e7c0d607df5e92a12fd793766f774896fe",
+        "s": 343275
       },
       {
         "p": "data/enemy-tiers/tier-1.js",
-        "h": "ec8e409284cc0dfd477574aa3008e4e7783751ac2a182aae558cbf8d80ed60d3",
-        "s": 25249
+        "h": "3f9ddd404d7655a129f817b9c50fb30b196768458d054e229607364bc40de818",
+        "s": 25234
       },
       {
         "p": "data/enemy-tiers/tier-2.js",
-        "h": "4498f031378503ca3f46d070ada0b940f7299aedd734b876b11f315e0304f69a",
-        "s": 25597
+        "h": "9accb3f7056f9c9c910e939b741d5e16f82a37e7b49e08d088436285073e3209",
+        "s": 25582
       },
       {
         "p": "data/enemy-tiers/tier-3.js",
-        "h": "3d986f6be1df66b18e5e5011254df458d124090ddeea2a92c58e48e96eface7a",
-        "s": 26754
+        "h": "09f2ef5c989dad99488d4d9b505ee1e83426ceb276e61e8656956252f8dcb31d",
+        "s": 26739
       },
       {
         "p": "data/enemy_save.js",
@@ -5303,23 +5303,23 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "aeca800c6994c6742503a4041b6b7933276e63bff2db20b000f896a5b4638ba6",
-        "s": 17434
+        "h": "8430f5ba82980bd1b709ede6477c0269b54db53440445e379e76db729759cac9",
+        "s": 17074
       },
       {
         "p": "data/i18n/quests_en.js",
-        "h": "068c5ac50e93d8dc7ea93d345a5704dd1e89bebead7811f2bf0a99df900677fe",
-        "s": 67822
+        "h": "dd4f96ad21407501827ee1032bd6651de2ec135eef3d66ba434ae8af89abc042",
+        "s": 67207
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "2369177000e1a1277f0a31e64a538e00ff190d25b8012ea7a4d6c5978d30a067",
-        "s": 17859
+        "h": "a5c889f8315211e72920c45150ee88d54a800a269a7d1e37daf4b46c6ffe0405",
+        "s": 17499
       },
       {
         "p": "data/marker_heights.js",
-        "h": "f2ceff46f0d5af4f4a4ca343ded8ad6d500c2b335478c15f0b0d62ceb523e0fc",
-        "s": 87467
+        "h": "f716abe094f9c16d85cb6b2d97ed0f08ab5943aff64351c691b29eb66f6be367",
+        "s": 87454
       },
       {
         "p": "data/pb_lists.js",
@@ -5333,13 +5333,13 @@
       },
       {
         "p": "data/quest_save.js",
-        "h": "d74b6f1aaa70d35d2326b7f2e73f39830e227dc4230e89178bb070bd9ad7f9d8",
-        "s": 9383
+        "h": "6369d8f54c1c9d8e070b932c25b37634f17dc220b4472b9e66d95e0d236f58b5",
+        "s": 9379
       },
       {
         "p": "data/quests.js",
-        "h": "579c5a584250a1f4974e07a1342687af703e330203c575bd324628d7a90a188f",
-        "s": 184264
+        "h": "83c27373b67e330dee6aa147acaec91fad6570c2bf17a2d862c43c1cbaaaea08",
+        "s": 184262
       },
       {
         "p": "data/save_flags.js",
@@ -5368,8 +5368,8 @@
       },
       {
         "p": "data/weapons.js",
-        "h": "31e9772333d80b73637ba3d1f16a254f8581adaeb24315935b3544ce30872296",
-        "s": 33214
+        "h": "097df85d798707360fc8b9c8ec1f0ea6f0e7772d6039dc519f0c36090383800f",
+        "s": 33212
       },
       {
         "p": "index.html",
@@ -5383,18 +5383,18 @@
       },
       {
         "p": "js/camp.js",
-        "h": "c05fa554a2364f94c1ce99c1005037bc738c65d3af66e3826a38a76fa0fc8a35",
-        "s": 33964
+        "h": "7172b61215211692e070e1551db39db59b86507033019987d007670722026f38",
+        "s": 33292
       },
       {
         "p": "js/card-layout.js",
-        "h": "60274fd61a98654f3e15dffa84f532b6349a0d9f03b220f8630a4d59b7eecfd9",
-        "s": 17314
+        "h": "d8f49781e8387c6b9b7f58467b70e6e5af5c36b1a8013e8c163ba8f0b393b9d7",
+        "s": 16932
       },
       {
         "p": "js/chest.js",
-        "h": "a5a73ffef3ccc16ef4e693b58c6887f8e381e89d1235a7bd47da9e18d78d122f",
-        "s": 47079
+        "h": "fc81181d6fa98e4b4fa7fab11bb3da0c8b8a1c6f1ce76e72513141f8fc8a6534",
+        "s": 46159
       },
       {
         "p": "js/data.js",
@@ -5403,13 +5403,13 @@
       },
       {
         "p": "js/dragon_paths.js",
-        "h": "bb7ee195a6989b7ef753472b1677f3e4e1588c985d516ad5f190f695ab1a6953",
-        "s": 9161
+        "h": "16ecea654c90a6ba183c9461083f90d2d421b4f4c9c2f9799fac5f0170b36a08",
+        "s": 9148
       },
       {
         "p": "js/enemies.js",
-        "h": "7fd0e67ffa58109e12a0c81ea07b0584f8c56cb31a45fcab1b6a1ab12d5344b5",
-        "s": 46553
+        "h": "26fe3876d4640f87f935b87bc8328bc4947fb34b6658d5907efc065de7af0165",
+        "s": 46542
       },
       {
         "p": "js/enemy-tiers.js",
@@ -5433,23 +5433,23 @@
       },
       {
         "p": "js/koroks.js",
-        "h": "3a1db34aa9447f1a116278babfb70a1558cd8dcad318c43c88f86ec1bb3fcf14",
-        "s": 155960
+        "h": "6ed12c59a171629901b0ed324b43ebb444f1f61af9d4e28bb1c576ccb63a3feb",
+        "s": 155958
       },
       {
         "p": "js/live.js",
-        "h": "671d253ce75223199319860ae7d806606e8be6810580db1f01751dc4f929fcde",
-        "s": 66237
+        "h": "b0e7f773c62a3eaf06ddf0995e67347db012fe3897705b565ad938ffe94c45a9",
+        "s": 64772
       },
       {
         "p": "js/main.js",
-        "h": "41fc40949bbc402fa888318f20d37cec8836cf65a99ea94bfa043cbf53e0e85d",
-        "s": 6076
+        "h": "9632711bd65821a741573670a7024fd329e689a9f0902473b63df49f722e02b2",
+        "s": 5942
       },
       {
         "p": "js/map.js",
-        "h": "c3a9f8a18ac7e69711b40a17844e3928bd06770bd79b18b57e976d013a3d1cbd",
-        "s": 104372
+        "h": "4d620129aee30242c12a388f8b1ecf803b4a9659a8878b6e634c353c80b0cfcc",
+        "s": 102077
       },
       {
         "p": "js/materials.js",
@@ -5458,8 +5458,8 @@
       },
       {
         "p": "js/quest.js",
-        "h": "a0693723cb7e797c9abbba20c8c028996419d5f94cccda4738174cb953b7d544",
-        "s": 3723
+        "h": "f01557e2b7bef62b4ed396be72e95aee439ae7776ff03f52eda551bb44602fb6",
+        "s": 3639
       },
       {
         "p": "js/quest/quest-canvas.js",
@@ -5498,8 +5498,8 @@
       },
       {
         "p": "js/save_upload.js",
-        "h": "360772ca5e0b5136c9869739ac92a9102f1ddf94f8586ae1fb762a798816150d",
-        "s": 30989
+        "h": "d9cb727c4a0e847d8b3480904cb007aee0502ab990bd8edda1de297a2fccfa54",
+        "s": 30391
       },
       {
         "p": "js/spot-mark.js",
@@ -5513,8 +5513,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "87e246fe5ae24dbadb4ad85dc7c766bf0b463eedf0d1d5bfbc5daa1f14917794",
-        "s": 111641
+        "h": "a4ea450ed3946550157601a54745f076fb9a19b1393a6b8824a1f7a20b01449c",
+        "s": 109416
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -5663,8 +5663,8 @@
       },
       {
         "p": "save-edit/editor.css",
-        "h": "f1c4da7a815408390a9f6aeea2fa53141fad2f97e70ac0ec2eaa6fa3fafab054",
-        "s": 29064
+        "h": "9420e8fee9719c54670f0208a7dd017cbd11eaf739dbe2e6b93158f39a909b2b",
+        "s": 28280
       },
       {
         "p": "save-edit/editor.html",
@@ -5878,8 +5878,8 @@
       },
       {
         "p": "voice/voice-config.json",
-        "h": "65f5be269ceed018f7a58db9aa7cfe8dfa54c80a02b843086cf936091868b2e7",
-        "s": 5164
+        "h": "52b1a14c747ea3a4000ed451e8b279a692b245b0c3f81d6cba39f0820ecf44a5",
+        "s": 4967
       },
       {
         "p": "voice/voice-nav.js",
@@ -6248,7 +6248,7 @@
       }
     ],
     "count": 1237,
-    "bytes": 13135650,
+    "bytes": 13122836,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

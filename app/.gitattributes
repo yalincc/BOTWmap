@@ -1,0 +1,3 @@
+# 统一 app/ 文本文件为 LF，与 EdgeOne（Linux）线上返回字节 100% 一致，
+# 避免 Windows core.autocrlf 导致离线地图增量更新校验失败。
+* text=auto eol=lf
