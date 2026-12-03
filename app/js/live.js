@@ -683,7 +683,7 @@ const LIVE = (() => {
     });
   }
 
-  /* ---------- 状态胶囊 ---------- */
+  /* ---------- 状态胶囊（底栏正上方居中：状态灯 + 游戏三维坐标 / 离线悬停坐标） ---------- */
   function updateStatus() {
     updateCleanCoord(map && map.live);
     const el = document.getElementById('liveStatus');
@@ -691,19 +691,25 @@ const LIVE = (() => {
     const L = map.live;
     let txt, cls;
     if (!L.online) {
-      txt = '● 离线 · 可上传存档同步进度'; cls = 'off';
+      txt = window.__hoverCoord ? ('离线 · ' + window.__hoverCoord) : '离线 · 可上传存档';
+      cls = 'off';
     } else if (!L.verified) {
-      txt = '◐ 定位中… 请移动角色'; cls = 'warn';
+      txt = '定位中… 请移动角色';
+      cls = 'warn';
     } else {
-      txt = '● ' + Math.round(L.gx) + ', ' + Math.round(L.gy) + ', ' + Math.round(L.gz) +
-            (L.tdist != null ? ' · 目标 ' + Math.round(L.tdist) + 'm' : '');
+      txt = `X: ${Math.round(L.gx)}  Y: ${Math.round(L.gy)}  Z: ${Math.round(L.gz)}` +
+            (L.tdist != null ? ` · 目标 ${Math.round(L.tdist)}m` : '');
       cls = 'on';
     }
-    if (el.textContent !== txt || el.className.indexOf(cls) < 0) {
-      el.textContent = txt;
+    if (el.dataset.txt !== txt || el.dataset.cls !== cls) {
+      el.dataset.txt = txt;
+      el.dataset.cls = cls;
       el.className = 'live-status ' + cls;
+      el.innerHTML = '<span class="live-dot"></span><span class="live-txt"></span>';
+      el.lastChild.textContent = txt;
     }
   }
+  window._botwRefreshStatus = updateStatus;
 
   /* ---------- 图层勾选 → 服务配置（悬浮窗读取同一份） ---------- */
   function syncConfig() {

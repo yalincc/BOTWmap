@@ -129,10 +129,11 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
 #sideCollapse:hover { color: var(--gold-lite); }
 .side-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px 6px; border-bottom: 1px solid var(--border);
+  padding: 13px 12px 10px; border-bottom: 1px solid var(--border);
 }
-.side-head h1 { font-size: 15px; font-weight: 700; color: var(--gold); letter-spacing: .5px; margin: 0; }
+.side-head h1 { font-size: 20px; font-weight: 700; color: var(--gold); letter-spacing: .5px; margin: 0; line-height: 1.25; }
 .side-head h1 em { color: var(--gold-lite); font-style: normal; }
+.side-head .sub { font-size: 11.5px; color: var(--text-dim); margin-top: 6px; line-height: 1.35; }
 @media (min-width: 761px) {
   .side-head #sideClose { display: none; }
 }
@@ -196,7 +197,6 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
 /* 鎵嬫満鐗堜晶鏍忛伄缃╋紙妗岄潰闅愯棌锛?*/
 #sideMask { position: absolute; inset: 0; background: rgba(0,0,0,.45); z-index: 15; }
 #sideMask.hidden { display: none; }
-.side-head { display: none; align-items: center; justify-content: space-between; padding: 10px 14px 4px; font-size: 13px; font-weight: 600; color: var(--gold); }
 
 /* 侧栏 Tab（v1.1.7）：探索/材料切换；CSS 显隐不重建 DOM，图层/搜索/统计逻辑零改动 */
 .side-tabs { display: flex; gap: 6px; padding: 10px 12px 0; }
@@ -350,7 +350,14 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
 }
 #statsCollapse.collapsed .stats-arrow { transform: rotate(-90deg); }
 
-/* 探索度面板（v1.2.1 内嵌侧栏底部，可展开收起；面板自身滚动避免截断） */
+/* 探索度面板（v1.2.1 内嵌侧栏底部 + v1.8.2 纯 CSS 浅金渐变与顶线区分图层区） */
+#statsCollapse {
+  position: relative;
+  background: linear-gradient(180deg, rgba(242, 201, 76, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  border-top: 1px solid rgba(242, 201, 76, 0.34);
+}
+#statsCollapse .collapsible-head { background: transparent; border-top: none; }
+#statsCollapse .collapsible-head:hover { background: rgba(242, 201, 76, .10); }
 #statsCollapse .stats-body {
   padding: 8px 14px 10px;
   max-height: 42vh; overflow-y: auto;
@@ -484,7 +491,7 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
   text-overflow: ellipsis;
   max-width: 170px;
   box-sizing: border-box;
-  cursor: default;
+  cursor: pointer;
   z-index: 2;
 }
 .tier-badge:hover {
@@ -504,11 +511,7 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
   display: flex; align-items: center; justify-content: center;
 }
 #zoomControls button:hover { border-color: var(--accent); }
-#coordReadout {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 36px; z-index: 5;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-  padding: 4px 10px; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums;
-}
+#coordReadout { display: none; }
 /* ---------- live 实时层 ---------- */
 #zoomControls .live-follow { color: var(--text-dim); font-size: 15px; }
 #zoomControls .live-follow.on {
@@ -516,11 +519,17 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
   box-shadow: 0 0 8px rgba(255, 209, 102, .35);
 }
 #liveStatus {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; z-index: 5;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-  padding: 4px 10px; font-size: 11.5px; font-variant-numeric: tabular-nums;
-  max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  position: absolute; left: calc(50% + 150px); transform: translateX(-50%); bottom: 56px; z-index: 11;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(16, 18, 22, .82); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 11px; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+body.sidebar-collapsed #liveStatus { left: 50%; }
+#liveStatus .live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #748474; }
+#liveStatus.on .live-dot { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, .75); }
+#liveStatus.warn .live-dot { background: #ffd166; box-shadow: 0 0 6px rgba(255, 209, 102, .65); }
 #liveStatus.on { color: var(--gold-lite); border-color: rgba(242, 201, 76, .4); }
 #liveStatus.warn { color: #ffd166; border-color: rgba(255, 209, 102, .4); }
 #liveStatus.off { color: var(--text-dim); }
@@ -819,8 +828,8 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
   #shareBox { width: calc(100vw - 40px); max-width: 320px; }
   #pinForm { width: 190px; }
   #zoomControls { right: 10px; bottom: 14px; }
-  #coordReadout { left: 50%; transform: translateX(-50%); bottom: 76px; font-size: 11px; }
-  #liveStatus { left: 50%; transform: translateX(-50%); bottom: 52px; font-size: 10.5px; max-width: calc(100vw - 64px); }
+  #coordReadout { display: none; }
+  #liveStatus { left: 50%; transform: translateX(-50%); bottom: 52px; font-size: 11px; max-width: calc(100vw - 90px); }
   #modeHint { font-size: 11.5px; padding: 5px 12px; }
   #toast { font-size: 12px; width: 86vw; text-align: center; }
   #collectBar { font-size: 11px; bottom: 102px; max-width: 92vw; }
@@ -1525,3 +1534,36 @@ html[lang="en"] .st-opt {
   .adv-opts { gap: 4px; }
   .adv-opts .st-opt { padding: 4px 4px; font-size: 11px; }
 }
+
+/* ============ 世界等级说明弹窗（v1.8.2） ============ */
+.wt-modal .cl-card { width: min(420px, 94vw); }
+.wt-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; line-height: 1.55; }
+.wt-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 8px;
+  background: rgba(242, 201, 76, .09); border: 1px solid rgba(242, 201, 76, .28);
+}
+.wt-hero-lvl { font-size: 14px; font-weight: 700; color: var(--gold); }
+.wt-hero-pts { font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.wt-hero-sub { font-size: 11px; color: var(--text-dim); font-weight: 400; margin-left: 4px; }
+.wt-sec-title { font-size: 11.5px; font-weight: 700; color: var(--gold-lite); margin-bottom: 4px; letter-spacing: .5px; }
+.wt-rules { margin: 0; padding-left: 16px; color: #d5dfd7; font-size: 12px; }
+.wt-rules li { margin: 2px 0; }
+.wt-rules b { color: var(--gold-lite); font-weight: 600; }
+.wt-chains { display: flex; flex-wrap: wrap; gap: 5px; }
+.wt-chain {
+  padding: 3px 8px; border-radius: 6px; font-size: 11.5px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .10);
+  color: var(--text-dim);
+}
+.wt-chain b { color: var(--text); font-weight: 600; margin-left: 4px; }
+.wt-miles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.wt-mile {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 4px 8px; border-radius: 6px; font-size: 11.5px;
+  background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .08);
+}
+.wt-mile .m-name { color: #d5dfd7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-mile .m-val { flex: none; font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 11px; }
+.wt-mile.ok { border-color: rgba(125, 255, 160, .35); background: rgba(125, 255, 160, .07); }
+.wt-mile.ok .m-val { color: #7dffa0; font-weight: 600; }

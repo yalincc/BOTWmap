@@ -772,9 +772,39 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.8.2';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.2',
+      date: '2026-12-03',
+      zh: [
+        '去掉顶栏改为全屏地图 + 底部浮动工具栏（标记 / 语音 / 设置），左侧栏全端统一把手展开',
+        '修复 80ms 高频轮询下低速移动箭头不转向问题，并统一视野扇形逻辑',
+        '新增游戏内小地图浮窗纯净模式与主浏览器全分类同步（含材料 / 宝箱 / 装备 / 营地）',
+        '世界等级分数改为玩家通用「隐藏分（÷5）」并按官方前 10 次 / Boss 1 次封顶规则计算'
+      ],
+      en: [
+        'Replaced top bar with full-screen map + bottom floating bar and unified sidebar handle',
+        'Fixed heading arrow lock at low walking speeds and unified FOV cone rendering',
+        'Added mini-map overlay clean mode and full category sync (including materials, chests, gear, camps)',
+        'Updated World Level score to community Hidden Score (÷5) with official per-enemy caps'
+      ]
+    },
+    {
+      ver: 'v1.8.1',
+      date: '2026-12-02',
+      zh: [
+        '优化手机端上半屏浮卡与上 6 下 4 定位布局、新增重叠标点列表',
+        '新增装备与宝箱单点联动、Y 高度标注与不可达 Bug 宝箱提示',
+        '接入 xnavi v4.0 离线地图增量更新清单（按文件哈希增量同步）'
+      ],
+      en: [
+        'Optimized mobile upper-half card & 6:4 focus layout, added overlapping markers list',
+        'Added gear-chest point linking, Y altitude display, and unreachable bug chest hints',
+        'Integrated xnavi v4.0 offline incremental map update manifest'
+      ]
+    },
     {
       ver: 'v1.8.0',
       date: '2026-11-27',
@@ -1691,9 +1721,12 @@ const UI = (() => {
   /* ---------- 坐标读数 ---------- */
   function onCoord(game, mpx) {
     const inMap = mpx[0] >= 0 && mpx[1] >= 0 && mpx[0] <= 24000 && mpx[1] <= 20000;
-    $('coordReadout').textContent = inMap
-      ? `X: ${game[0]}  Z: ${game[1]}`
-      : 'X: --  Z: --（地图外）';
+    const txt = inMap ? `X: ${game[0]}  Z: ${game[1]}` : 'X: --  Z: --';
+    window.__hoverCoord = txt;
+    if ($('coordReadout')) $('coordReadout').textContent = txt;
+    if ((!map || !map.live || !map.live.online) && typeof window._botwRefreshStatus === 'function') {
+      window._botwRefreshStatus();
+    }
   }
 
   /* ---------- 工具 ---------- */

@@ -224,36 +224,50 @@
   }
 
   /* ============================================================
-   * P3：世界档位推算算法与侧栏徽标
-   * 官方缩放积分算法标准（§12 口径）：
-   *   0 ~ 285 分   = Lv1 (tier 0)
-   *   286 ~ 941 分 = Lv2 (tier 1)
-   *   942 ~ 1555 分= Lv3 (tier 2)
-   *   1556+ 分     = Lv4 (tier 3)
+   * P3：世界档位推算算法与侧栏徽标（官方 LevelSensor + 社区隐藏分 ÷5 口径）
+   *   - 每种普通怪只计前 10 次击杀，剧情 Boss 仅计 1 次
+   *   - 玩家通用隐藏分 = 官方原始积分 ÷ 5
+   *   - 怪物强度 = 原始积分 × 0.014（即 隐藏分 × 0.07）
+   *   - 主力升级链（波克布林）门槛：16 (≈229分=Lv2) / 32 (≈457分=Lv3) / 48 (≈686分=Lv4)
    * ============================================================ */
+  var BOSS_ONCE_FLAGS = {
+    Defeated_Enemy_SiteBoss_Lsword_Num: 1,
+    Defeated_Enemy_SiteBoss_Spear_Num: 1,
+    Defeated_Enemy_SiteBoss_Sword_Num: 1,
+    Defeated_Enemy_SiteBoss_Bow_Num: 1,
+    Defeated_Enemy_Assassin_Senior_Num: 1,
+    Defeated_Priest_Boss_Normal_Num: 1,
+    Defeated_Enemy_GanonBeast_Num: 1
+  };
+
   function calcTier(defeatDict) {
-    var points = 0;
+    var rawPoints = 0;
     if (typeof defeatDict === 'number') {
-      points = defeatDict;
+      rawPoints = defeatDict;
     } else if (defeatDict && typeof defeatDict.points === 'number') {
-      points = defeatDict.points;
+      rawPoints = defeatDict.points;
     } else if (defeatDict && typeof defeatDict === 'object') {
       var KS = (global.BOTW_SCALING && global.BOTW_SCALING.killScores) || [];
       KS.forEach(function (k) {
         var cnt = defeatDict[k.flag] || defeatDict[k.flag.replace(/^Defeated_/, '').replace(/_Num$/, '')] || 0;
-        points += (k.point || 0) * cnt;
+        var cap = BOSS_ONCE_FLAGS[k.flag] ? 1 : 10;
+        if (cnt > cap) cnt = cap;
+        if (cnt > 0) rawPoints += (k.point || 0) * cnt;
       });
     }
 
+    var hiddenScore = Math.round((rawPoints / 5) * 10) / 10;
+    var enemyPower = rawPoints * 0.014;
+
     var tier = 0;
     var level = 1;
-    if (points >= 1556) {
+    if (enemyPower >= 48) {
       tier = 3;
       level = 4;
-    } else if (points >= 942) {
+    } else if (enemyPower >= 32) {
       tier = 2;
       level = 3;
-    } else if (points >= 286) {
+    } else if (enemyPower >= 16) {
       tier = 1;
       level = 2;
     } else {
@@ -266,14 +280,16 @@
     chains.forEach(function (c) {
       var t = 0;
       (c.actors || []).forEach(function (a, i) {
-        if (points >= (a.threshold || 0)) t = i;
+        if (enemyPower >= (a.threshold || 0)) t = i;
       });
       if (t > 3) t = 3; // cap 3 (普通模式上限 Dark，Gold 为大师模式)
       chainTier[c.species] = t;
     });
 
     var res = {
-      points: points,
+      points: rawPoints,
+      hiddenScore: hiddenScore,
+      enemyPower: enemyPower,
       tier: tier,         // 0..3 (内部 tier 索引)
       worldTier: tier,    // 0..3 (同 tier)
       level: level,       // 1..4 (展示用 Lv1..Lv4)
@@ -304,26 +320,155 @@
 
   var lastTierInfo = null;
 
+  var CHAIN_META = [
+    { key: 'BokoblinSeries', zh: '波克布林', en: 'Bokoblin', zhT: ['红', '蓝', '黑', '白银'], enT: ['Red', 'Blue', 'Black', 'Silver'] },
+    { key: 'MoriblinSeries', zh: '莫力布林', en: 'Moblin', zhT: ['红', '蓝', '黑', '白银'], enT: ['Red', 'Blue', 'Black', 'Silver'] },
+    { key: 'LizalfosSeries', zh: '蜥蜴战士', en: 'Lizalfos', zhT: ['绿', '蓝', '黑', '白银'], enT: ['Green', 'Blue', 'Black', 'Silver'] },
+    { key: 'LynelSeries', zh: '莱尼尔', en: 'Lynel', zhT: ['红鬃', '蓝鬃', '白鬃', '白银'], enT: ['Red', 'Blue', 'White', 'Silver'] },
+    { key: 'AssassinSeries', zh: '依盖队', en: 'Yiga', zhT: ['成员', '干部', '干部', '干部'], enT: ['Footsoldier', 'Blademaster', 'Blademaster', 'Blademaster'] }
+  ];
+
+  var MILESTONES = [
+    { zh: '鬼神大剑金词条', en: 'Fierce Deity Sword', score: 766.8 },
+    { zh: '兽神剑金词条', en: 'Savage Lynel Sword', score: 1233.4 },
+    { zh: '白银莱尼尔', en: 'Silver Lynel', score: 1257 },
+    { zh: '近卫之枪金词条', en: 'Royal Guard\'s Spear', score: 1400.2 },
+    { zh: '海利亚盾金词条', en: 'Hylian Shield', score: 1883.4 }
+  ];
+
+  function closeTierModal() {
+    var modal = document.getElementById('worldTierModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function openTierModal() {
+    if (typeof document === 'undefined' || !lastTierInfo) return;
+    var modal = document.getElementById('worldTierModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'worldTierModal';
+      modal.className = 'cl-modal wt-modal hidden';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.innerHTML =
+        '<div class="cl-card">' +
+          '<div class="cl-head">' +
+            '<h3 id="wtTitle"></h3>' +
+            '<button type="button" id="wtClose" class="cl-close" aria-label="Close">×</button>' +
+          '</div>' +
+          '<div id="wtBody" class="cl-body wt-body"></div>' +
+          '<div class="cl-foot">' +
+            '<button type="button" id="wtAck" class="cl-ack"></button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeTierModal();
+      });
+      var btnClose = document.getElementById('wtClose');
+      var btnAck = document.getElementById('wtAck');
+      if (btnClose) btnClose.addEventListener('click', closeTierModal);
+      if (btnAck) btnAck.addEventListener('click', closeTierModal);
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeTierModal();
+      });
+    }
+
+    var cur = lastTierInfo;
+    var lvl = (cur.level != null) ? cur.level : ((cur.tier != null) ? (cur.tier + 1) : 1);
+    var rawPts = (cur.points != null) ? cur.points : 0;
+    var hidPts = (cur.hiddenScore != null) ? cur.hiddenScore : Math.round((rawPts / 5) * 10) / 10;
+    var isEn = global.I18N && global.I18N.getLang() === 'en';
+
+    var titleEl = document.getElementById('wtTitle');
+    var ackEl = document.getElementById('wtAck');
+    var bodyEl = document.getElementById('wtBody');
+    if (titleEl) titleEl.textContent = isEn ? 'World Level Guide' : '世界等级说明';
+    if (ackEl) ackEl.textContent = isEn ? 'Got it' : '我知道了';
+
+    var chainHtml = CHAIN_META.map(function (c) {
+      var tIdx = (cur.chainTier && typeof cur.chainTier[c.key] === 'number') ? cur.chainTier[c.key] : 0;
+      var tName = isEn ? (c.enT[tIdx] || c.enT[c.enT.length - 1]) : (c.zhT[tIdx] || c.zhT[c.zhT.length - 1]);
+      return '<span class="wt-chain">' + (isEn ? c.en : c.zh) + '<b>' + tName + '</b></span>';
+    }).join('');
+
+    var mileHtml = MILESTONES.map(function (m) {
+      var ok = hidPts >= m.score;
+      var diff = Math.round((m.score - hidPts) * 10) / 10;
+      var valText = ok
+        ? (isEn ? '✓ ' + m.score : '✓ ' + m.score + '分')
+        : (isEn ? '-' + diff : '差 ' + diff + '分');
+      return '<div class="wt-mile' + (ok ? ' ok' : '') + '">' +
+        '<span class="m-name">' + (isEn ? m.en : m.zh) + '</span>' +
+        '<span class="m-val">' + valText + '</span>' +
+      '</div>';
+    }).join('');
+
+    if (bodyEl) {
+      bodyEl.innerHTML =
+        '<div class="wt-hero">' +
+          '<span class="wt-hero-lvl">' + (isEn ? 'World Lv' + lvl : '世界等级 Lv' + lvl) + '</span>' +
+          '<span class="wt-hero-pts">' + (isEn ? 'Hidden Score ' + hidPts : '隐藏分 ' + hidPts + ' 分') +
+            '<span class="wt-hero-sub">' + (isEn ? '(= raw / 5)' : '(= 官方积分 ÷ 5)') + '</span>' +
+          '</span>' +
+        '</div>' +
+        '<div>' +
+          '<div class="wt-sec-title">' + (isEn ? 'Core Rules' : '核心规则') + '</div>' +
+          '<ul class="wt-rules">' +
+            (isEn
+              ? '<li>50 scored enemies: first <b>10</b> kills per normal enemy, <b>1</b> per story Boss.</li>' +
+                '<li>Level tiers: <b>Lv2 ≥ 229</b> · <b>Lv3 ≥ 457</b> · <b>Lv4 ≥ 686</b> (Power = Score × 0.07).</li>'
+              : '<li>50 种计分怪，普通怪每种仅计<b>前 10 次</b>，剧情 Boss 仅计 <b>1 次</b>。</li>' +
+                '<li>升阶参考：<b>Lv2 ≥ 229</b> · <b>Lv3 ≥ 457</b> · <b>Lv4 ≥ 686</b>（强度 = 隐藏分 × 0.07）。</li>') +
+          '</ul>' +
+        '</div>' +
+        '<div>' +
+          '<div class="wt-sec-title">' + (isEn ? 'Current Enemy Tiers' : '当前怪物阶位') + '</div>' +
+          '<div class="wt-chains">' + chainHtml + '</div>' +
+        '</div>' +
+        '<div>' +
+          '<div class="wt-sec-title">' + (isEn ? 'Key Milestones (Gold Modifiers)' : '关键里程碑（金词条 / 满阶）') + '</div>' +
+          '<div class="wt-miles">' + mileHtml + '</div>' +
+        '</div>';
+    }
+    modal.classList.remove('hidden');
+  }
+
   function updateBadge(info) {
     if (info !== undefined) lastTierInfo = info;
     var badge = getBadgeEl();
     if (!badge) return;
+    if (!badge.dataset.wtBound) {
+      badge.dataset.wtBound = '1';
+      badge.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openTierModal();
+      });
+    }
     if (!lastTierInfo) {
       badge.classList.add('hidden');
       badge.textContent = '';
+      closeTierModal();
       return;
     }
     var cur = lastTierInfo;
     var lvl = (cur.level != null) ? cur.level : ((cur.tier != null) ? (cur.tier + 1) : 1);
-    var pts = (cur.points != null) ? cur.points : 0;
+    var rawPts = (cur.points != null) ? cur.points : 0;
+    var hidPts = (cur.hiddenScore != null) ? cur.hiddenScore : Math.round((rawPts / 5) * 10) / 10;
+    var hidStr = String(hidPts);
     var isEn = global.I18N && global.I18N.getLang() === 'en';
     if (isEn) {
-      badge.textContent = 'World Lv' + lvl + ' (' + pts + ' pts)';
-      badge.title = 'World tier estimated from save file kill scores (official scaling algorithm)\nLv1: 0~285 pts\nLv2: 286~941 pts\nLv3: 942~1555 pts\nLv4: 1556+ pts';
+      badge.textContent = 'World Lv' + lvl + ' (' + hidStr + ' pts)';
+      badge.title = 'Hidden Score (official LevelSensor points / 5)\n' +
+        'Cap: first 10 kills per normal enemy, 1 per story Boss\n' +
+        'Enemy Power = Hidden Score x 0.07 (Lv2 >=229 / Lv3 >=457 / Lv4 >=686)\n' +
+        'Key milestones: Silver Lynel ~1257 | Savage Lynel Sword 1233.4 | Hylian Shield 1883.4';
     } else {
-      /* V1.7.1：老大定稿格式 世界等级N（M分）——悬停 title 维持原内容不变 */
-      badge.textContent = '世界等级' + lvl + '（' + pts + '分）';
-      badge.title = '世界档位根据存档击杀积分推算（官方缩放算法）\nLv1: 0~285分\nLv2: 286~941分\nLv3: 942~1555分\nLv4: 1556+分';
+      badge.textContent = '世界等级' + lvl + '（' + hidStr + '分）';
+      badge.title = '玩家通用隐藏分（= 官方 LevelSensor 原始积分 ÷ 5）\n' +
+        '计分封顶：50 种计分怪，普通怪每种计前 10 只，剧情 Boss 仅计 1 次\n' +
+        '强度换算：怪物强度 = 隐藏分 × 0.07（Lv2 ≥229分 / Lv3 ≥457分 / Lv4 ≥686分）\n' +
+        '常见参考：白银莱尼尔 ≈1257分 · 兽神剑金词条 1233.4分 · 海利亚盾金词条 1883.4分';
     }
     badge.classList.remove('hidden');
   }
