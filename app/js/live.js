@@ -59,6 +59,125 @@ const LIVE = (() => {
   const urlGame = _sp.get('game');   // 'botw' | 'totk' | null
   let progWarned = false;            // TOTK 口径/格式不符提示只弹一次，不刷屏
 
+  // 小地图浮窗模式 (?mini=1) + 主浏览器显示分类同步 (/ui-prefs)
+  const isMiniWindow = _sp.get('mini') === '1';
+  const isMobileClient = !isMiniWindow && (window.innerWidth <= 760 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''));
+  const isUiPrefsReceiver = isMiniWindow || isMobileClient;
+  let lastUiPrefsGen = -1, lastUiPrefsFetch = 0, uiPrefsInit = false, uiPrefsPushTimer = null;
+  let uiPrefsSyncEnabled = (() => {
+    const s = _sp.get('sync');
+    if (s === '0') return false;
+    if (s === '1') return true;
+    try { return localStorage.getItem('botwmap.syncDisplay.v1') !== '0'; } catch (e) { return true; }
+  })();
+
+  if (isMiniWindow) {
+    const initMini = () => {
+      document.body.classList.add('botw-mini-mode');
+      if (_sp.get('shape') === 'circle') document.body.classList.add('botw-mini-circle');
+      const sb = document.getElementById('sidebar');
+      const sc = document.getElementById('sideCollapse');
+      if (sb) { sb.classList.add('collapsed'); sb.classList.remove('open'); }
+      document.body.classList.add('sidebar-collapsed');
+      if (sc) sc.textContent = '展开 ›';
+      const st = document.createElement('style');
+      st.textContent = [
+        'body.botw-mini-mode #infoCard,body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
+        'body.botw-mini-mode #zoomControls{right:8px!important;bottom:8px!important}',
+        'body.botw-mini-mode .bottom-bar{left:50%!important;transform:translateX(-50%)!important;bottom:8px!important;padding:3px 6px!important;gap:2px!important}',
+        'body.botw-mini-mode.botw-mini-circle .bottom-bar{bottom:14px!important}',
+        'body.botw-mini-mode .bottom-bar .tool{flex:none!important;white-space:nowrap!important;padding:4px 7px!important;font-size:11px!important}'
+      ].join('');
+      document.head.appendChild(st);
+    };
+    if (document.body) initMini();
+    else document.addEventListener('DOMContentLoaded', initMini);
+  }
+  window.BOTW_SET_OVERLAY_SHAPE = function (shape) {
+    if (document.body) document.body.classList.toggle('botw-mini-circle', shape === 'circle');
+  };
+  window.BOTW_SET_DISPLAY_SYNC = function (on) {
+    uiPrefsSyncEnabled = !!on;
+    try { localStorage.setItem('botwmap.syncDisplay.v1', uiPrefsSyncEnabled ? '1' : '0'); } catch (e) {}
+    if (isUiPrefsReceiver && uiPrefsSyncEnabled) {
+      lastUiPrefsGen = -1;
+      lastUiPrefsFetch = 0;
+    }
+  };
+
+  /* ---------- 隐藏界面（只留地图 + 底部居中真实三维坐标/恢复胶囊） + 圆形细圆环 ---------- */
+  const CLEAN_KEY = 'botwmap.cleanmode.v1';
+  const CLEAN_CSS = [
+    'body.clean-mode #sidebar,body.clean-mode #sideCollapse,body.clean-mode #sideMask,body.clean-mode .bottom-bar,body.clean-mode #zoomControls,body.clean-mode #coordReadout,body.clean-mode #liveStatus,body.clean-mode #collectBar,body.clean-mode #hoverName,body.clean-mode #toast,body.clean-mode #infoCard{display:none!important}',
+    'body.clean-mode #mapArea{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;margin:0!important}',
+    '#cleanBottomDock{position:fixed!important;bottom:10px!important;left:50%!important;transform:translateX(-50%)!important;z-index:1000!important;display:inline-flex!important;align-items:center!important;gap:6px!important;padding:3px 6px 3px 11px!important;border-radius:999px!important;background:rgba(16,18,22,.82)!important;color:#f3e5b8!important;border:1px solid rgba(232,217,168,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important;backdrop-filter:blur(4px)!important;white-space:nowrap!important}',
+    'body.botw-mini-circle #cleanBottomDock{bottom:16px!important}',
+    'body:not(.clean-mode) #cleanBottomDock{display:none!important}',
+    '#cleanCoordBar{font:600 12px/1.35 ui-monospace,SFMono-Regular,Consolas,monospace!important;letter-spacing:.2px!important;pointer-events:none!important}',
+    '#cleanRestoreBtn{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:24px!important;height:24px!important;padding:0!important;border:1px solid rgba(232,217,168,.28)!important;border-radius:50%!important;background:rgba(232,217,168,.12)!important;color:#f3e5b8!important;font-size:13px!important;line-height:1!important;cursor:pointer!important;transition:background .15s!important}',
+    '#cleanRestoreBtn:hover{background:rgba(232,217,168,.28)!important}',
+    'body.botw-mini-circle::after{content:""!important;position:fixed!important;inset:0!important;border-radius:50%!important;border:2px solid rgba(234,194,126,.78)!important;box-shadow:inset 0 0 14px rgba(0,0,0,.48)!important;pointer-events:none!important;z-index:1100!important}'
+  ].join('');
+  let cleanCoordEl = null;
+  function ensureCleanBottomDock(onToggle) {
+    let dock = document.getElementById('cleanBottomDock');
+    let rbtn = document.getElementById('cleanRestoreBtn');
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'cleanBottomDock';
+      cleanCoordEl = document.createElement('span');
+      cleanCoordEl.id = 'cleanCoordBar';
+      cleanCoordEl.textContent = '未定位';
+      rbtn = document.createElement('button');
+      rbtn.id = 'cleanRestoreBtn';
+      rbtn.type = 'button';
+      rbtn.textContent = '👁';
+      rbtn.title = '恢复界面';
+      dock.appendChild(cleanCoordEl);
+      dock.appendChild(rbtn);
+      document.body.appendChild(dock);
+    } else {
+      cleanCoordEl = document.getElementById('cleanCoordBar');
+    }
+    if (rbtn && onToggle && !rbtn._bound) {
+      rbtn._bound = true;
+      rbtn.addEventListener('click', onToggle);
+    }
+    return cleanCoordEl;
+  }
+  function updateCleanCoord(L) {
+    const el = document.getElementById('cleanCoordBar');
+    if (!el) return;
+    if (!L || !L.online || L.gx == null) {
+      el.textContent = '未定位';
+      return;
+    }
+    el.textContent = `${Math.round(L.gx)}, ${Math.round(L.gy)}, ${Math.round(L.gz)}`;
+  }
+  function initCleanMode() {
+    const btn = document.getElementById('btnClean');
+    if (!btn) return;
+    const st = document.createElement('style');
+    st.textContent = CLEAN_CSS;
+    document.head.appendChild(st);
+    let on = false;
+    try { on = localStorage.getItem(CLEAN_KEY) === '1'; } catch (e) {}
+    const apply = () => {
+      document.body.classList.toggle('clean-mode', on);
+      if (map && typeof map._resize === 'function') setTimeout(() => map._resize(), 30);
+    };
+    const toggle = () => {
+      on = !on;
+      apply();
+      try { localStorage.setItem(CLEAN_KEY, on ? '1' : '0'); } catch (e) {}
+    };
+    ensureCleanBottomDock(toggle);
+    apply();
+    btn.addEventListener('click', toggle);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initCleanMode);
+  else initCleanMode();
+
   const CAT_CN = {};                        // 类别 key -> 中文名
   const DONE_TYPES = { shrine: 'shrine', tower: 'tower', seed: 'korok', memory: 'memory', beast: 'beast' };
 
@@ -364,38 +483,36 @@ const LIVE = (() => {
     const lanUrl = (p && typeof p.lanUrl === 'string' && p.lanUrl) ? p.lanUrl : '';
     if (lanUrl !== lastLanUrl) { lastLanUrl = lanUrl; renderMirror(lanUrl); }
     if (L.online) {
-      // 朝向：若服务提供 heading 优先；否则由连续位移推算运动朝向，静止平滑保持
+      // 朝向：若服务提供 heading 优先；否则由独立累积锚点推算运动朝向，静止平滑保持
       if (typeof p.heading === 'number' && !isNaN(p.heading)) {
         smooth.targetHeading = p.heading;
-      } else if (L.lastMx != null && L.lastMy != null) {
+        L.lastMx = p.mx;
+        L.lastMy = p.my;
+      } else if (L.lastMx == null || L.lastMy == null) {
+        L.lastMx = p.mx;
+        L.lastMy = p.my;
+      } else {
         const dx = p.mx - L.lastMx;
         const dy = p.my - L.lastMy;
         const d = Math.hypot(dx, dy);
-        // 位移门限 1.5px（≈0.75m）：低于它视为原地微抖，不动朝向——站着不动箭头不会乱晃
-        if (d >= 1.5 && d <= 120) {
-          const ang = Math.atan2(dy, dx) * 180 / Math.PI;
-          // 方向一致性门限：与当前朝向差 <5° 不更新，抑制来回抖；真转身会超过
-          const cur = (typeof smooth.targetHeading === 'number') ? smooth.targetHeading : null;
-          const diff = (cur == null) ? 999 : Math.abs(((ang - cur + 540) % 360) - 180);
-          if (diff >= 5) smooth.targetHeading = ang;
+        if (d > 120) {
+          // 传送大跳变：重置锚点，不改朝向
+          L.lastMx = p.mx;
+          L.lastMy = p.my;
+        } else if (d >= 2.0) {
+          // 累积位移 >= 2.0px（约 1.0 米）：更新朝向并推进锚点，兼顾走路转向与静止防抖
+          smooth.targetHeading = Math.atan2(dy, dx) * 180 / Math.PI;
+          L.lastMx = p.mx;
+          L.lastMy = p.my;
         }
       }
-      // ★ 视野扇形按"版本"分流（老大口径）：
-      //   PC 移植版（family=pc）→ 有真实相机，开扇形；
-      //   模拟器（family=emu）→ 没有相机数据，永远不画假扇形。
-      // 用平台判据而不是逐帧 hasCam，避免 PC 版某帧没算出相机时扇形闪一下。
-      // 老 core 没有 family 字段：按 hasCam 兜底，行为不回归。
-      const fam = (typeof p.family === 'string') ? p.family
-        : (p.hasCam === true ? 'pc' : 'emu');
-      L.fovEnabled = (fam === 'pc');
-      if (L.fovEnabled && typeof p.camFacing === 'number' && !isNaN(p.camFacing)) {
+      // 视野扇形：有真实相机角时同步，否则清空（从 PC 切回模拟器时回退到运动朝向）
+      if (typeof p.camFacing === 'number' && !isNaN(p.camFacing)) {
         smooth.targetCamFacing = p.camFacing;
-      } else if (!L.fovEnabled) {
+      } else if (p.hasCam === false) {
         smooth.targetCamFacing = null;
         L.camFacing = null;
       }
-      L.lastMx = p.mx;
-      L.lastMy = p.my;
 
       /* V1.7.2：首次定位成功记为一次「拉近」机会（之后跟随只平移，不再干预用户缩放） */
       const firstFix = (L.mx == null);
@@ -443,13 +560,31 @@ const LIVE = (() => {
         const now = Date.now();
         if (now - lastProgFetch > 3000) { lastProgFetch = now; loadProgress(); }
       }
+      // 显示分类/设置同步（主浏览器 → 浮窗/手机）
+      if (typeof p.uiPrefsGen === 'number') {
+        const srvGen = p.uiPrefsGen;
+        const nowUP = Date.now();
+        if (isUiPrefsReceiver) {
+          if (uiPrefsSyncEnabled && srvGen > 0 && srvGen !== lastUiPrefsGen && nowUP - lastUiPrefsFetch > 600) {
+            lastUiPrefsGen = srvGen;
+            lastUiPrefsFetch = nowUP;
+            fetch(LIVE_API + '/ui-prefs?t=' + nowUP, { cache: 'no-store' })
+              .then(r => r.ok ? r.json() : null)
+              .then(res => {
+                if (res && res.ok && res.data) applyRemoteUiPrefs(res.data);
+              }).catch(() => {});
+          }
+        } else if (!uiPrefsInit) {
+          uiPrefsInit = true;
+          pushUiPrefs(collectUiPrefs());
+        }
+      }
     } else {
       lastPosKey = null;
       stopAnimLoop();
       if (failCnt >= 5) {
         L.heading = null;
         L.camFacing = null;
-        L.fovEnabled = null;
         L.lastMx = null;
         L.lastMy = null;
         smooth.targetHeading = null;
@@ -469,8 +604,88 @@ const LIVE = (() => {
     }
   }
 
+  function collectUiPrefs() {
+    const out = {};
+    if (window.BOTW_SETTINGS && window.BOTW_SETTINGS.s) out.settings = window.BOTW_SETTINGS.s;
+    if (map && map.enabled) out.enabled = [...map.enabled];
+    if (map && map.matIds) out.matIds = [...map.matIds];
+    try { out.sideTab = localStorage.getItem('botwmap.sideTab.v1') || 'explore'; } catch (e) {}
+    if (window.ChestPanel && typeof window.ChestPanel.getLayers === 'function') out.chestLayers = window.ChestPanel.getLayers();
+    if (window.EquipPanel && typeof window.EquipPanel.getLayers === 'function') out.equipLayers = window.EquipPanel.getLayers();
+    if (window.CampPanel && typeof window.CampPanel.getLayers === 'function') out.campLayers = window.CampPanel.getLayers();
+    return out;
+  }
+
+  function applyRemoteUiPrefs(data) {
+    if (!data || typeof data !== 'object' || !map) return;
+    window._botwApplyingUiPrefs = true;
+    try {
+      if (data.settings && window.BOTW_SETTINGS) {
+        window.BOTW_SETTINGS.s = Object.assign({}, window.BOTW_SETTINGS.D, data.settings);
+        if (data.settings.hideCats) {
+          window.BOTW_SETTINGS.s.hideCats = Object.assign({}, window.BOTW_SETTINGS.D.hideCats, data.settings.hideCats);
+        }
+        try { localStorage.setItem('botwmap.settings.v1', JSON.stringify(window.BOTW_SETTINGS.s)); } catch (e) {}
+      }
+      if (Array.isArray(data.enabled)) {
+        map.enabled = new Set(data.enabled);
+        try { localStorage.setItem('botwmap.layers.v1', JSON.stringify(data.enabled)); } catch (e) {}
+      }
+      if (data.chestLayers && window.ChestPanel && typeof window.ChestPanel.applyLayers === 'function') {
+        window.ChestPanel.applyLayers(data.chestLayers);
+      }
+      if (data.equipLayers && window.EquipPanel && typeof window.EquipPanel.applyLayers === 'function') {
+        window.EquipPanel.applyLayers(data.equipLayers);
+      }
+      if (data.campLayers && window.CampPanel && typeof window.CampPanel.applyLayers === 'function') {
+        window.CampPanel.applyLayers(data.campLayers);
+      }
+      if ((data.sideTab === 'explore' || data.sideTab === 'material') && typeof window._applySideTab === 'function') {
+        window._applySideTab(data.sideTab);
+      }
+      if (Array.isArray(data.matIds)) {
+        try { localStorage.setItem('botwmap.matLayers.v1', JSON.stringify(data.matIds)); } catch (e) {}
+        if (data.matIds.length > 0 && !map.MATS && window.UI && typeof window.UI.ensureMaterialsLoaded === 'function') {
+          const ids = data.matIds.slice();
+          window.UI.ensureMaterialsLoaded().then(() => {
+            if (!map.MATS) return;
+            map.matIds = new Set(ids.filter(i => Number.isInteger(i) && map.MATS.materials[i]));
+            if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
+            if (typeof map.draw === 'function') map.draw();
+          });
+        } else {
+          map.matIds = new Set(data.matIds);
+        }
+      }
+      if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
+      if (typeof map.draw === 'function') map.draw();
+    } finally {
+      window._botwApplyingUiPrefs = false;
+    }
+  }
+
+  function pushUiPrefs(prefs) {
+    if (!prefs || typeof prefs !== 'object') return;
+    fetch(LIVE_API + '/ui-prefs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updatedAt: Date.now(), data: prefs })
+    }).then(r => r.ok ? r.json() : null)
+      .then(res => {
+        if (res && res.ok && typeof res.updatedAt === 'number') lastUiPrefsGen = res.updatedAt;
+      }).catch(() => {});
+  }
+
+  if (!isUiPrefsReceiver) {
+    window.addEventListener('botw-ui-prefs-changed', () => {
+      if (uiPrefsPushTimer) clearTimeout(uiPrefsPushTimer);
+      uiPrefsPushTimer = setTimeout(() => { pushUiPrefs(collectUiPrefs()); }, 250);
+    });
+  }
+
   /* ---------- 状态胶囊 ---------- */
   function updateStatus() {
+    updateCleanCoord(map && map.live);
     const el = document.getElementById('liveStatus');
     if (!el) return;
     const L = map.live;
@@ -480,7 +695,7 @@ const LIVE = (() => {
     } else if (!L.verified) {
       txt = '◐ 定位中… 请移动角色'; cls = 'warn';
     } else {
-      txt = '● ' + Math.round(L.gx) + ',' + Math.round(L.gy) +
+      txt = '● ' + Math.round(L.gx) + ', ' + Math.round(L.gy) + ', ' + Math.round(L.gz) +
             (L.tdist != null ? ' · 目标 ' + Math.round(L.tdist) + 'm' : '');
       cls = 'on';
     }
@@ -1364,8 +1579,8 @@ const LIVE = (() => {
     const radDot = L.verified ? 7 : 5;
 
     // 玩家位置：优先走高级设置统一渲染器（视野扇形 + 自定义箭头/阴影），缺失时回退内置逻辑
-    // 视野扇形只看平台：PC 移植版才有；模拟器一律 null（只画箭头，老套路）
-    const fovAngle = (L.fovEnabled && typeof L.camFacing === 'number') ? L.camFacing : null;
+    // 视野扇形统一：有真实相机角用 camFacing（PC 版），否则回退到运动朝向 heading（模拟器）
+    const fovAngle = (typeof L.camFacing === 'number') ? L.camFacing : L.heading;
     if (window.BOTW_ADV && typeof window.BOTW_ADV.drawPlayer === 'function') {
       rad = window.BOTW_ADV.drawPlayer(ctx, px, py, {
         verified: !!L.verified,

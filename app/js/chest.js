@@ -297,6 +297,7 @@
     var w = document.getElementById('layerList');
     if (w) w.querySelectorAll('.lrow[data-cat^="chest_"]').forEach(function (r) { r.classList.toggle('on', !!on); });
     drawExt();
+    if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
 
   function ensureSubOn(sub) {
@@ -307,11 +308,25 @@
     if (r) r.classList.add('on');
     if (window.__syncLayerBtns) window.__syncLayerBtns();
     drawExt();
+    if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
 
   window.ChestPanel = {
     setAll: setAllChest,
     ensureSubOn: ensureSubOn,
+    getLayers: function () { return Object.assign({}, cLayers); },
+    applyLayers: function (obj) {
+      if (!obj || typeof obj !== 'object') return;
+      SUB_ORDER.forEach(function (s) { if (typeof obj[s] === 'boolean') cLayers[s] = obj[s]; });
+      try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (e) {}
+      var w = document.getElementById('layerList');
+      if (w) SUB_ORDER.forEach(function (s) {
+        var r = w.querySelector('.lrow[data-cat="chest_' + s + '"]');
+        if (r) r.classList.toggle('on', !!cLayers[s]);
+      });
+      if (window.__syncLayerBtns) window.__syncLayerBtns();
+      drawExt();
+    },
     isInGround: isChestInGround,
     isOn: function (sub) { return !!cLayers[sub]; },
     codeOf: function (p, hard) {
@@ -427,6 +442,7 @@
         r.classList.toggle('on', cLayers[sub]);
         try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (err) {}
         drawExt();
+        if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (err) {}
       });
       lrows.appendChild(r);
     });

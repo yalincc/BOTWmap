@@ -420,14 +420,22 @@ func (a *App) UpdateCheck() map[string]any {
 			if navLocalBuild == "" {
 				navLocalBuild = localNavBuildSection(a.workDir, m.Nav)
 			}
-			if navNeed == 0 {
+			if compareVersion(m.Nav.Version, navLocal) < 0 {
+				// 线上版本严格低于本机版本（例如本地测试 rc3，线上还是 rc2）：禁止降级提示
+				navNeed, navBytes = 0, 0
+			} else if navNeed == 0 {
 				navLocal = m.Nav.Version
 				navLocalBuild = m.Nav.Build
 			}
 		}
-		if m.Map != nil && mapNeed == 0 {
-			mapLocal = m.Map.Version
-		} else if mapLocal == "" {
+		if m.Map != nil {
+			if mapLocal != "" && mapLocal != "已安装" && compareVersion(m.Map.Version, mapLocal) < 0 {
+				mapNeed, mapBytes = 0, 0
+			} else if mapNeed == 0 {
+				mapLocal = m.Map.Version
+			}
+		}
+		if mapLocal == "" {
 			if _, e := os.Stat(filepath.Join(a.mapRoot(), "index.html")); e == nil {
 				mapLocal = "已安装"
 			}
@@ -1278,4 +1286,75 @@ func abandonPending(a *App, why string) {
 // cleanupHelper 删掉上次留下的助手副本（正被占用就下次再说）。
 func cleanupHelper(a *App) {
 	_ = os.Remove(filepath.Join(a.workDir, ".update", "upd.exe"))
+}
+
+// compareVersion 比较语义化版本号（如 v4.0.0-rc2 < v4.0.0-rc3 < v4.0.0 < v4.0.1）。
+// 返回 -1 (a < b)、0 (a == b)、1 (a > b)。
+func compareVersion(a, b string) int {
+	pa := parseSemver(a)
+	pb := parseSemver(b)
+	for i := 0; i < 3; i++ {
+		if pa.nums[i] != pb.nums[i] {
+			if pa.nums[i] < pb.nums[i] {
+				return -1
+			}
+			return 1
+		}
+	}
+	if pa.preRank != pb.preRank {
+		if pa.preRank < pb.preRank {
+			return -1
+		}
+		return 1
+	}
+	if pa.preNum != pb.preNum {
+		if pa.preNum < pb.preNum {
+			return -1
+		}
+		return 1
+	}
+	return 0
+}
+
+type parsedSemver struct {
+	nums    [3]int
+	preRank int // 0=alpha, 1=beta, 2=rc, 3=release
+	preNum  int
+}
+
+func parseSemver(raw string) parsedSemver {
+	s := strings.TrimSpace(strings.ToLower(raw))
+	s = strings.TrimPrefix(s, "v")
+	out := parsedSemver{preRank: 3}
+	core, pre, hasPre := strings.Cut(s, "-")
+	parts := strings.Split(core, ".")
+	for i := 0; i < 3 && i < len(parts); i++ {
+		var n int
+		for _, ch := range parts[i] {
+			if ch >= '0' && ch <= '9' {
+				n = n*10 + int(ch-'0')
+			} else {
+				break
+			}
+		}
+		out.nums[i] = n
+	}
+	if hasPre && pre != "" {
+		switch {
+		case strings.HasPrefix(pre, "alpha"):
+			out.preRank = 0
+		case strings.HasPrefix(pre, "beta"):
+			out.preRank = 1
+		case strings.HasPrefix(pre, "rc"):
+			out.preRank = 2
+		default:
+			out.preRank = 1
+		}
+		for _, ch := range pre {
+			if ch >= '0' && ch <= '9' {
+				out.preNum = out.preNum*10 + int(ch-'0')
+			}
+		}
+	}
+	return out
 }

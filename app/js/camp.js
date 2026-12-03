@@ -214,6 +214,7 @@
         r.classList.toggle('on', cLayers[sub]);
         try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (e) {}
         drawExt();
+        if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
       });
       lrows.appendChild(r);
     });
@@ -603,12 +604,26 @@
     var w = document.getElementById('layerList');
     if (w) w.querySelectorAll('.lrow[data-ccat]').forEach(function (r) { r.classList.toggle('on', !!on); });
     drawExt();
+    if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
 
   window.CampPanel = {
     isOn: function (sub) { return !!cLayers[sub]; },
     toggle: function (sub) { if (sub in cLayers) { cLayers[sub] = !cLayers[sub]; drawExt(); } },
     setAll: setAllCamp,
+    getLayers: function () { return Object.assign({}, cLayers); },
+    applyLayers: function (obj) {
+      if (!obj || typeof obj !== 'object') return;
+      SUB_ORDER.forEach(function (s) { if (typeof obj[s] === 'boolean') cLayers[s] = obj[s]; });
+      try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (e) {}
+      var w = document.getElementById('layerList');
+      if (w) SUB_ORDER.forEach(function (s) {
+        var r = w.querySelector('.lrow[data-ccat="' + s + '"]');
+        if (r) r.classList.toggle('on', !!cLayers[s]);
+      });
+      if (window.__syncLayerBtns) window.__syncLayerBtns();
+      drawExt();
+    },
     openCard: openCard,
     locate: locate,
     lynelCamps: function () { return CW.all.filter(isLynelCamp).length; },

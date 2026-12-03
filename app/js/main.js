@@ -44,11 +44,17 @@
   function setSidebar(open) {
     sidebar.classList.toggle('open', open);
     sideMask.classList.toggle('hidden', !open);
+    document.body.classList.toggle('mobile-sidebar-open', open);
+    if (window.innerWidth <= 760) {
+      sideCollapseBtn.textContent = open ? '‹ 收起' : '展开 ›';
+      sideCollapseBtn.title = open ? '收起侧栏' : '展开侧栏';
+    }
   }
   window.closeMobileSidebar = function () {
     if (window.innerWidth <= 760 && sidebar.classList.contains('open')) setSidebar(false);
   };
-  document.getElementById('btnSidebar').addEventListener('click', () => setSidebar(!sidebar.classList.contains('open')));
+  const btnSidebar = document.getElementById('btnSidebar');
+  if (btnSidebar) btnSidebar.addEventListener('click', () => setSidebar(!sidebar.classList.contains('open')));
   document.getElementById('sideClose').addEventListener('click', () => setSidebar(false));
   sideMask.addEventListener('click', () => setSidebar(false));
   window.addEventListener('keydown', e => {
@@ -56,7 +62,10 @@
   });
   // 桌面端（>760px）侧栏始终可见，收起态不生效
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 760) setSidebar(false);
+    if (window.innerWidth > 760) {
+      setSidebar(false);
+      applySideCollapsed(sideCollapsed);
+    }
   });
 
   // 桌面端折叠把手：收起后侧栏占 0 宽、地图占满；保留当前缩放中心（不 fit）
@@ -80,6 +89,10 @@
   }
   let sideCollapseTimer = null;
   sideCollapseBtn.addEventListener('click', () => {
+    if (window.innerWidth <= 760) {
+      setSidebar(!sidebar.classList.contains('open'));
+      return;
+    }
     sideCollapsed = !sideCollapsed;
     try { localStorage.setItem(K_SIDE_COLLAPSE, sideCollapsed ? '1' : '0'); } catch (e) {}
     applySideCollapsed(sideCollapsed);

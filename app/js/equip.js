@@ -206,6 +206,7 @@
         row.classList.toggle('on', eLayers[cat]);
         try { localStorage.setItem(K_LAYERS, JSON.stringify(eLayers)); } catch (e) {}
         drawExt();
+        if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
       });
       lrows.appendChild(row);
     });
@@ -913,6 +914,7 @@
     var w = document.getElementById('layerList');
     if (w) w.querySelectorAll('.lrow[data-ecat]').forEach(function (r) { r.classList.toggle('on', !!on); });
     drawExt();
+    if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
 
   /* ---------- 对外 ---------- */
@@ -921,6 +923,19 @@
     isOn: function (cat) { return !!eLayers[cat]; },
     toggle: function (cat) { eLayers[cat] = !eLayers[cat]; drawExt(); },
     setAll: setAllEquip,
+    getLayers: function () { return Object.assign({}, eLayers); },
+    applyLayers: function (obj) {
+      if (!obj || typeof obj !== 'object') return;
+      CAT_ORDER.forEach(function (c) { if (typeof obj[c] === 'boolean') eLayers[c] = obj[c]; });
+      try { localStorage.setItem(K_LAYERS, JSON.stringify(eLayers)); } catch (e) {}
+      var w = document.getElementById('layerList');
+      if (w) CAT_ORDER.forEach(function (c) {
+        var r = w.querySelector('.lrow[data-ecat="' + c + '"]');
+        if (r) r.classList.toggle('on', !!eLayers[c]);
+      });
+      if (window.__syncLayerBtns) window.__syncLayerBtns();
+      drawExt();
+    },
     locate: locate,
     openCard: openCard,
     buildEquipSearch: buildEquipSearch,

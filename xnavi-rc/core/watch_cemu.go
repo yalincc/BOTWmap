@@ -11,6 +11,8 @@ package main
 import (
 	"context"
 	"math"
+	"path/filepath"
+	"sync/atomic"
 	"time"
 )
 
@@ -60,8 +62,24 @@ func readCemuActor(h uintptr, addr uintptr) ([3]float32, bool) {
 	return [3]float32{x, y, z}, true
 }
 
+// cemuForceL1Flag 由 /deep-scan 置位，强制 Cemu 下次 Acquire 跳过 L0 走 L1 内存扫描。
+var cemuForceL1Flag atomic.Bool
+
+func triggerCemuDeepScan() {
+	cemuForceL1Flag.Store(true)
+	requestRescan()
+}
+
 // cemuPlug Cemu 插头。
-type cemuPlug struct{ p *cemuPlatform }
+type cemuPlug struct {
+	p           *cemuPlatform
+	l0Fails     int
+	pendingSave bool
+	lastL1At    time.Time
+	moveConfirm int
+	lastPos     [3]float32
+	hasLastPos  bool
+}
 
 func (c *cemuPlug) Name() string             { return "Cemu" }
 func (c *cemuPlug) Source() string           { return "cemu-fixed" }
@@ -70,28 +88,95 @@ func (c *cemuPlug) VerifyMode() verifyMode   { return verifySkip }
 func (c *cemuPlug) AcquireInterval() time.Duration { return 0 } // 固定偏移每拍试读即可
 
 // Read 读坐标，读空时重试 3 次（过图黑屏/瞬态读空），与老行为一致。
+// 若当前锁来自 L1 扫描（pendingSave），在确认玩家走动 3 次后自动保存本机 Cemu L1 配置单。
 func (c *cemuPlug) Read(addr uintptr) ([3]float32, bool) {
 	h := c.p.Handle()
-	if d, ok := readCemuActor(h, addr); ok {
-		return d, true
-	}
-	for i := 0; i < 3; i++ {
-		time.Sleep(30 * time.Millisecond)
-		if d, ok := readCemuActor(h, addr); ok {
-			return d, true
+	d, ok := readCemuActor(h, addr)
+	if !ok {
+		for i := 0; i < 3; i++ {
+			time.Sleep(30 * time.Millisecond)
+			if d, ok = readCemuActor(h, addr); ok {
+				break
+			}
 		}
 	}
-	return [3]float32{}, false
+	if ok && c.pendingSave {
+		if !c.hasLastPos {
+			c.lastPos = d
+			c.hasLastPos = true
+		} else if dist3(d, c.lastPos) >= 0.5 {
+			c.moveConfirm++
+			c.lastPos = d
+			if c.moveConfirm >= 3 {
+				c.pendingSave = false
+				allocBase, _ := c.p.LargestBlock(256.0)
+				if allocBase != 0 && addr > allocBase {
+					off := addr - allocBase
+					if off > 0 && off < 0x100000000 {
+						if saved, err := saveLocalCemuProfile(off, emulatorExeVersion()); err == nil {
+							logOK("Cemu L1 扫描已验证并写入本机配置单：%s (偏移 0x%X)",
+								filepath.Join("profiles", filepath.Base(saved)), off)
+						}
+					}
+				}
+			}
+		}
+	}
+	return d, ok
 }
 
-// Acquire 固定偏移秒锁：扫大块 × 候选偏移，第一个读得出合法坐标的就是玩家。
+// Acquire L0 配置单 + 内置固定偏移秒锁；连续未命中或主动触发扩大扫描时，降级到 L1 内存结构扫描。
 func (c *cemuPlug) Acquire() (uintptr, [3]float32, int, bool) {
-	offsets := currentGame.KnownOffsets(c.p)
-	for _, blk := range c.p.Blocks(256.0) {
-		for _, off := range offsets {
-			addr := blk.Base + off
-			if d, ok := c.Read(addr); ok {
-				return addr, d, 1, true
+	forceL1 := cemuForceL1Flag.Swap(false)
+
+	// L0：合并 profiles/*.json 中的 Cemu 偏移与内置 KnownOffsets
+	if !forceL1 {
+		var offsets []uintptr
+		seen := map[uintptr]bool{}
+		for _, off := range loadCemuProfileOffsets() {
+			if !seen[off] {
+				seen[off] = true
+				offsets = append(offsets, off)
+			}
+		}
+		for _, off := range currentGame.KnownOffsets(c.p) {
+			if !seen[off] {
+				seen[off] = true
+				offsets = append(offsets, off)
+			}
+		}
+
+		for _, blk := range c.p.Blocks(256.0) {
+			for _, off := range offsets {
+				addr := blk.Base + off
+				if d, ok := readCemuActor(c.p.Handle(), addr); ok {
+					c.l0Fails = 0
+					c.pendingSave = false
+					c.hasLastPos = false
+					return addr, d, 1, true
+				}
+			}
+		}
+		c.l0Fails++
+	}
+
+	// L1：L0 连续 20 拍未命中（约 2s）或强制扩大扫描 → 走存档锚点/结构扫描兜底
+	if forceL1 || (c.l0Fails >= 20 && time.Since(c.lastL1At) >= 5*time.Second) {
+		c.lastL1At = time.Now()
+		c.l0Fails = 0
+		if currentPlatform() != c.p {
+			setPlatform(c.p)
+		}
+		logInfo("Cemu L0 偏移未命中，启动 L1 内存扫描（适用其他游戏版本/MOD）…")
+		res := locate(c.p.PID(), 120.0, nil, func(s string) { logInfo("[cemu-L1] %s", s) })
+		if res != nil && res.Addr != 0 {
+			if d, ok := readCemuActor(c.p.Handle(), res.Addr); ok {
+				c.pendingSave = true
+				c.moveConfirm = 0
+				c.lastPos = d
+				c.hasLastPos = true
+				logInfo("Cemu L1 扫描命中候选 0x%X，走动几步验证后将自动生成本机配置单", res.Addr)
+				return res.Addr, d, res.Copies, true
 			}
 		}
 	}

@@ -90,6 +90,9 @@ const UI = (() => {
         t.setAttribute('aria-selected', on ? 'true' : 'false');
       });
       try { localStorage.setItem('botwmap.sideTab.v1', tab); } catch (e) {}
+      if (!window._botwApplyingUiPrefs) {
+        try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+      }
       if (tab === 'material') {
         ensureMaterialsLoaded().then(() => {
           document.querySelectorAll('#layerList img.lg-ic-mat[data-src]').forEach(img => {
@@ -1689,13 +1692,13 @@ const UI = (() => {
   function onCoord(game, mpx) {
     const inMap = mpx[0] >= 0 && mpx[1] >= 0 && mpx[0] <= 24000 && mpx[1] <= 20000;
     $('coordReadout').textContent = inMap
-      ? `X: ${game[0]}  Z: ${game[1]}  (${Math.round(mpx[0])}, ${Math.round(mpx[1])})`
+      ? `X: ${game[0]}  Z: ${game[1]}`
       : 'X: --  Z: --（地图外）';
   }
 
   /* ---------- 工具 ---------- */
   function wireTools() {
-    $('btnReset').addEventListener('click', () => { map.fit(); map.draw(); toast('已回到全图'); });
+    if ($('btnReset')) $('btnReset').addEventListener('click', () => { map.fit(); map.draw(); toast('已回到全图'); });
     $('zoomIn').addEventListener('click', () => { map.zoomAt(map.w / 2, map.h / 2, 1.5); });
     $('zoomOut').addEventListener('click', () => { map.zoomAt(map.w / 2, map.h / 2, 1 / 1.5); });
     $('zoomFit').addEventListener('click', () => { map.fit(); map.draw(); });
@@ -1885,9 +1888,11 @@ const UI = (() => {
   }
   function saveLayers() {
     try { localStorage.setItem(K_LAYERS, JSON.stringify([...map.enabled])); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
   function saveMatLayers() {
     try { localStorage.setItem(K_MAT_LAYERS, JSON.stringify([...map.matIds])); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
 
   /* ---------- 地名样式（顶栏⚙️设置弹层） ---------- */
@@ -2218,7 +2223,7 @@ const UI = (() => {
   }
 
   return { init, loadState, applyHash, toast, renderStats, updateLayerList, hideInfo, persistDone: saveDone, syncCollectBtn, refreshNavButton, onLangChange,
-           showMarkerCard, hideMarkerCard, isAutoCardShowing, relayoutInfoCard };
+           showMarkerCard, hideMarkerCard, isAutoCardShowing, relayoutInfoCard, ensureMaterialsLoaded };
 })();
 
 window.UI = UI;

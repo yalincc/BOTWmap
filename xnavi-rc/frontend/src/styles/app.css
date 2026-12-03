@@ -389,7 +389,7 @@
     .row-ctl > .field { flex: 1; min-width: 0; }
     .row-ctl-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
     .hint { font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; }
-    .ver-pill { font-size: var(--fs-xs); padding: 1px 5px; border-radius: 5px; background: var(--subtle-bg); color: var(--text-secondary); border: 1px solid var(--border); font-weight: 500; }
+    .ver-pill { font-size: var(--fs-xs); padding: 1px 5px; border-radius: 5px; background: var(--subtle-bg); color: var(--text-secondary); border: 1px solid var(--border); font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .ver-pill.new { background: var(--gold-soft); color: var(--gold); border-color: var(--gold-border); }
     .ver-pill.ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
 
@@ -513,6 +513,7 @@
     /* 更新 tab：压紧卡片头部与说明行，目标最小窗口一屏放下不出现滚动条 */
     .upd-pane .card { margin-bottom: 5px; }
     .upd-pane .card-head { min-height: 24px; padding: 3px 12px; }
+    .upd-pane .card-headtext { flex: 0 1 auto; }
     .upd-pane .card-title, .upd-pane .ver-pill { line-height: 1.1; }
     .upd-pane .upd-desc { padding-top: 1px; padding-bottom: 4px; }
     .upd-pane .sm-btn { height: 24px; }
@@ -585,3 +586,31 @@
 
     /* 未接入的功能按钮：明确"不可点"，别让用户以为是能用的 */
     .sm-btn.primary:disabled { filter: grayscale(1); opacity: .5; }
+
+    /* 游戏内无边框小地图浮窗控制小卡 */
+    .ov-pop {
+      position: absolute; right: 12px; bottom: 48px; z-index: 26; width: 278px;
+      max-height: 312px; overflow-y: auto;
+      background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 12px;
+      box-shadow: 0 16px 38px -8px rgba(0,0,0,.35); padding: 10px 12px 8px;
+      display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-sm);
+    }
+    .ov-pop .pop-head { font-size: var(--fs-sm); }
+    .ov-pop .pop-row { min-height: 26px; font-size: var(--fs-xs); }
+    .ov-pop .sm-btn { height: 24px; font-size: var(--fs-xs); padding: 0 8px; }
+    .ov-head-acts { display: flex; align-items: center; gap: 6px; }
+    .ov-badge {
+      font-style: normal; font-size: 10px; font-weight: 600; padding: 1px 6px; margin-left: 4px;
+      border-radius: 9999px; background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .ov-close-btn { height: 22px; padding: 0 7px; font-size: var(--fs-xs); color: var(--danger); border-color: var(--danger-border); }
+    .ov-err {
+      font-size: var(--fs-xs); color: var(--danger); background: var(--danger-soft);
+      border: 1px solid var(--danger-border); border-radius: 7px; padding: 5px 8px; line-height: 1.4;
+    }
+    .ov-btn-row { display: flex; gap: 6px; padding: 4px 0 2px; }
+    .ov-btn-row .sm-btn { flex: 1; justify-content: center; }
+    .ov-range { width: 108px; accent-color: var(--accent); cursor: pointer; }
+    .ov-stepper { display: inline-flex; align-items: center; gap: 5px; }
+    .ov-stepper .sm-btn { height: 22px; width: 24px; padding: 0; justify-content: center; }

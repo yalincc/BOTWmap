@@ -111,7 +111,10 @@ window.BOTW_SETTINGS = {
     } catch (e) {}
     return this.s;
   },
-  save() { try { localStorage.setItem(K_SETTINGS, JSON.stringify(this.s)); } catch (e) {} },
+  save() {
+    try { localStorage.setItem(K_SETTINGS, JSON.stringify(this.s)); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+  },
   /* 该类目「已完成的点」是否应隐藏 —— 绘制与命中必须同时走这里，否则会出现「看不见但点得到」 */
   hideCat(cat) {
     if (this.s.doneMode !== 'hide') return false;

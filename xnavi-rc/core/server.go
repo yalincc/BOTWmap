@@ -281,6 +281,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleSaveDirs(w, r)
 	case "/processes":
 		s.handleProcesses(w, r)
+	case "/ui-prefs":
+		s.handleUiPrefs(w, r)
+	case "/deep-scan":
+		s.handleDeepScan(w, r)
 	case "/rescan":
 		if r.Method == http.MethodGet {
 			q := r.URL.Query()
@@ -430,16 +434,18 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 		"verified": state.verified,
 		"copies":   state.copies,
 		"source":   state.source,
-		"emuVer":   emulatorExeVersion(),
 		"gameVer":  CoreVersion,
-		"key":      selectedKeyID(),  // 当前钥匙：savagewind/cemu/eden/ryujinx
-		"family":   selectedFamily(), // emu | pc —— 网页按这个决定"要不要视野扇形"
-		"hasCam":   state.hasCam,     // 本帧是否有真实相机角（pc 版短暂缺失时网页沿用上次）
+		"hasCam":   state.hasCam, // 本帧是否有真实相机角（pc 版短暂缺失时网页沿用上次）
 	}
 	if state.hasCam {
 		payload["camFacing"] = state.camFacing
 	}
 	state.mu.RUnlock()
+	// 必须在释放 state.mu.RLock() 后再调查询函数（内部可能再次 RLock），
+	// 否则与定位线程的 state.mu.Lock() 并发时会触发 Go sync.RWMutex 递归读锁死锁。
+	payload["emuVer"] = emulatorExeVersion()
+	payload["key"] = selectedKeyID()     // 当前钥匙：savagewind/cemu/eden/ryujinx
+	payload["family"] = selectedFamily() // emu | pc —— 网页按这个决定"要不要视野扇形"
 	if gameOK {
 		lastWebHitUnix.Store(time.Now().Unix())
 		orig := r.Header.Get("Origin")
@@ -472,7 +478,32 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	payload["lanUrl"] = lanURL
+	payload["uiPrefsGen"] = getUiPrefsGen()
 	writeJSON(w, payload)
+}
+
+func (s *server) handleDeepScan(w http.ResponseWriter, r *http.Request) {
+	corsHeaders(w)
+	if r.Method == http.MethodOptions {
+		return
+	}
+	var req struct {
+		X float32 `json:"x"`
+		Y float32 `json:"y"`
+		Z float32 `json:"z"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	switch selectedKeyID() {
+	case "cemu":
+		triggerCemuDeepScan()
+	default:
+		if req.X != 0 || req.Z != 0 {
+			requestRescanWithTarget(req.X, req.Z)
+		} else {
+			requestRescan()
+		}
+	}
+	writeJSON(w, map[string]any{"ok": true})
 }
 
 // handleProgress 返回当前游戏的收集进度：

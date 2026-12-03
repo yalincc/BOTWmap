@@ -231,6 +231,24 @@ async function applyPc() {
   showToast('已指定 Savage Wind #' + pcPid.value)
 }
 
+async function doSyncProfiles() {
+  showToast('正在同步云端 L1 配置…')
+  const msg = await core.syncCloudProfiles()
+  showToast(msg || '同步完成')
+}
+
+async function doShareProfile() {
+  showToast('正在分享本机 L1 配置…')
+  const msg = await core.shareLocalProfile()
+  showToast(msg || '已处理')
+}
+
+async function doDeepScan() {
+  const x = Number(calX.value) || 0, y = Number(calY.value) || 0, z = Number(calZ.value) || 0
+  const r = await core.deepScan(x, y, z)
+  showToast(r && r.ok ? '已启动扩大范围扫描，请在游戏内走动几步' : (r?.error || '触发失败'))
+}
+
 // 手动选进程（模拟器）：选中一个真实在跑的模拟器进程，按其平台锁定；
 // emuSel 为 auto 时恢复自动识别。
 async function applyEmu() {
@@ -297,7 +315,7 @@ const navPill = computed(() => {
     if (sameVersion && u.navLocalBuild && u.navRemoteBuild && u.navLocalBuild !== u.navRemoteBuild) {
       return `${u.navVersion} (${u.navLocalBuild}→${u.navRemoteBuild})`
     }
-    return `${withBuild(u.navLocal || core.version.value, sameVersion ? '' : u.navLocalBuild)} → ${withBuild(u.navVersion, u.navRemoteBuild)}`
+    return `${u.navLocal || core.version.value} → ${u.navVersion}`
   }
   return withBuild(u.navVersion || u.navLocal || core.version.value, u.navLocal === u.navVersion ? u.navLocalBuild : '')
 })
@@ -468,12 +486,12 @@ function copyText(t) {
               </div>
             </div>
             <div class="row">
-              <span class="row-lbl">mod 适配</span>
-              <div class="row-ctl">
-                <select class="field" disabled title="存档适配规则还在研究中，本版先置灰">
-                  <option>自动识别</option>
-                </select>
-                <span class="hint" style="margin-left:auto;">待支持</span>
+              <span class="row-lbl">L1 配置单</span>
+              <div class="row-ctl" style="flex-wrap:wrap; gap:6px;">
+                <button class="sm-btn soft" @click="doSyncProfiles">同步配置</button>
+                <button class="sm-btn soft" @click="doShareProfile">分享 L1 配置</button>
+                <button class="sm-btn" @click="doDeepScan">扩大扫描</button>
+                <button class="sm-btn" @click="core.openProfilesDir()">目录</button>
               </div>
             </div>
           </div>

@@ -167,10 +167,10 @@ func (p *cemuPlatform) SaveRoots() []string {
 
 	// P1: 进程自省（提取正在运行的 Cemu.exe 所在目录 cemuDir）
 	var cemuExe string
-	if p.h != 0 {
-		cemuExe = processExePath(p.h)
-	} else if p.pid != 0 {
-		cemuExe = processExePathByPID(p.pid)
+	if h := p.Handle(); h != 0 {
+		cemuExe = processExePath(h)
+	} else if pid := p.PID(); pid != 0 {
+		cemuExe = processExePathByPID(pid)
 	}
 	if cemuExe != "" {
 		cemuDir := filepath.Dir(cemuExe)
@@ -236,7 +236,9 @@ func cemuRWBlocks(h uintptr, minMB float64) []MemBlock {
 		size := mbi.RegionSize
 		p := mbi.Protect & 0xFF
 		if mbi.State == memCommit && (p == 0x02 || p == 0x04) && (mbi.Protect&pageGuard) == 0 {
-			out = append(out, MemBlock{mbi.BaseAddress, size})
+			// 必须使用 mbi.AllocationBase（Cemu 预留 4GB Wii U 空间的 memory_base，即 guest 0x00000000），
+			// 禁止改为 mbi.BaseAddress（MEM2 的 BaseAddress 相对 memory_base 偏了 +0x10000000，会导致固定偏移 0x1055300C 整体错位 256MB 无法取锁）。
+			out = append(out, MemBlock{mbi.AllocationBase, size})
 		}
 		nxt := mbi.BaseAddress + size
 		if nxt > addr {
@@ -275,7 +277,9 @@ func cemuLargestRWBlock(h uintptr) (uintptr, uintptr) {
 		if mbi.State == memCommit &&
 			((mbi.Protect&0xFF) == 0x02 || (mbi.Protect&0xFF) == 0x04) &&
 			(mbi.Protect&pageGuard) == 0 && size > bestSize {
-			best, bestSize = mbi.BaseAddress, size
+			// 必须使用 mbi.AllocationBase（Cemu 预留 4GB Wii U 空间的 memory_base，即 guest 0x00000000），
+			// 禁止改为 mbi.BaseAddress（MEM2 的 BaseAddress 相对 memory_base 偏了 +0x10000000）。
+			best, bestSize = mbi.AllocationBase, size
 		}
 		nxt := mbi.BaseAddress + size
 		if nxt > addr {

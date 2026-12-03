@@ -290,3 +290,23 @@ func TestUpdateFullFlow(t *testing.T) {
 		t.Fatalf("更新后不应再报可更新：%v", s5)
 	}
 }
+
+func TestCompareVersion(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"v4.0.0-rc2", "v4.0.0-rc3", -1},
+		{"v4.0.0-rc3", "v4.0.0-rc2", 1},
+		{"v4.0.0-rc3", "v4.0.0", -1},
+		{"v4.0.0", "v4.0.0-rc3", 1},
+		{"v4.0.0", "v4.0.1", -1},
+		{"v1.8.1", "v1.8.1", 0},
+		{"v4.0.0-beta1", "v4.0.0-rc1", -1},
+	}
+	for _, tc := range cases {
+		if got := compareVersion(tc.a, tc.b); got != tc.want {
+			t.Fatalf("compareVersion(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}

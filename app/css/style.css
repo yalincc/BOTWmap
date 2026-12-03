@@ -106,32 +106,53 @@ body {
 .tool.active { background: var(--gold-bg); border-color: var(--gold-dim); color: var(--gold); }
 .tool .ico { font-size: 15px; }
 
-/* ---------- 布局 ---------- */
-/* 侧栏 absolute 浮层后，#app 保持 column：顶栏在上，地图区占满剩余高度 */
+/* ---------- 布局（无顶栏，全屏地图 + 底部浮动工具栏） ---------- */
 #app { flex-direction: column; }
-#topbar { width: 100%; flex: none; }
 #sidebar {
   width: 300px; flex: none; background: var(--panel);
   border-right: 1px solid var(--border); display: flex; flex-direction: column;
-  position: absolute; top: 58px; left: 0; bottom: 0; z-index: 10;
+  position: absolute; top: 0; left: 0; bottom: 0; z-index: 15;
 }
 /* 窗帘模式：收起时整条侧栏滑出屏幕左侧，地图容器始终全宽、零 resize，开关不影响地图视图 */
 #sidebar.collapsed { transform: translateX(-100%); border-right-color: transparent; }
-/* 桌面端侧栏折叠把手：贴在地图区左缘、搜索行高度，文字按钮；展开时贴侧栏右缘，收起时贴屏幕左缘 */
+/* 侧栏折叠把手：全端可见（桌面/手机/小窗），贴左缘展开或收起 */
 #sideCollapse {
-  display: none;
-  position: absolute; left: 300px; top: 28px;
+  display: flex;
+  position: absolute; left: 300px; top: 14px;
   padding: 5px 9px; height: auto; width: auto;
   align-items: center; justify-content: center;
   background: var(--panel); border: 1px solid var(--border); border-left: none;
-  border-radius: 0 8px 8px 0; color: var(--text-dim); cursor: pointer; z-index: 11;
+  border-radius: 0 8px 8px 0; color: var(--text-dim); cursor: pointer; z-index: 25;
   font-size: 12px; line-height: 1; white-space: nowrap;
-}
-@media (min-width: 761px) {
-  #sideCollapse { display: flex; }
 }
 body.sidebar-collapsed #sideCollapse { left: 0; }
 #sideCollapse:hover { color: var(--gold-lite); }
+.side-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px 6px; border-bottom: 1px solid var(--border);
+}
+.side-head h1 { font-size: 15px; font-weight: 700; color: var(--gold); letter-spacing: .5px; margin: 0; }
+.side-head h1 em { color: var(--gold-lite); font-style: normal; }
+@media (min-width: 761px) {
+  .side-head #sideClose { display: none; }
+}
+
+/* 底部浮动工具栏（居中于地图可视区，对齐圆形小窗对称布局） */
+.bottom-bar {
+  position: absolute; bottom: 12px; left: calc(50% + 150px); transform: translateX(-50%); z-index: 12;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px;
+  border-radius: 999px; background: rgba(16, 18, 22, .82);
+  border: 1px solid var(--border); backdrop-filter: blur(6px); box-shadow: var(--shadow);
+}
+body.sidebar-collapsed .bottom-bar { left: 50%; }
+.bottom-bar .tool {
+  flex: none; white-space: nowrap;
+  border-radius: 999px; padding: 5px 11px; font-size: 12px; border: 1px solid transparent;
+  background: transparent; color: var(--text);
+}
+.bottom-bar .tool:hover { background: rgba(255,255,255,.08); border-color: var(--gold-dim); }
+.bottom-bar .tool.active { background: var(--gold-bg); border-color: var(--gold-dim); color: var(--gold); }
+.bottom-bar .tool .ico { font-size: 13px; }
 /* 侧栏图层分组：探索收集单列；设施/敌人/任务两列 */
 .lg-group .lrows { display: block; }
 /* v1.2.1：探索收集也改两列；minmax(0,1fr) 固定轨道不被长名字撑宽，与下组列对齐 */
@@ -167,7 +188,7 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
 .lg-group[data-group="宝箱"] .lrow .lprog {
   flex: 0 0 auto; min-width: 0; text-align: right; font-size: 11px;
 }
-#mapArea { flex: 1; position: relative; height: calc(100vh - 58px); overflow: hidden; }
+#mapArea { flex: 1; position: relative; height: 100vh; overflow: hidden; }
 #mapCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #mapCanvas.measuring, #mapCanvas.pinning { cursor: crosshair; }
 #mapCanvas.dragging { cursor: grabbing; }
@@ -227,7 +248,7 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
 
 /* ---------- 设置弹层（V1.6.6：行为开关 + 折叠的地名样式） ---------- */
 #settingsBox {
-  position: absolute; z-index: 26; width: 360px; max-width: calc(100vw - 24px); right: 12px; top: 66px;
+  position: absolute; z-index: 26; width: 360px; max-width: calc(100vw - 24px); right: 12px; top: 14px;
   background: var(--panel-solid); border: 1px solid var(--gold-dim);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px;
   /* 手机端：内容变长后必须可滚动，否则顶出屏幕外。
@@ -762,21 +783,15 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
 
 /* 滚动条（v1.1.9 细样式已在上面统一，此处不再重复定义） */
 
+@media (max-width: 720px) {
+  #btnMirror { display: none !important; }
+}
+
 @media (max-width: 760px) {
-  /* 椤舵爮绮剧畝锛氶殣钘忓壇鏍囬涓庡伐鍏锋枃瀛楋紝鍙暀鍥炬爣 */
-  #topbar { flex-wrap: wrap; padding: 6px 10px 4px; row-gap: 3px; }
-  .brand { flex: 1 1 100%; min-width: 0; white-space: nowrap; }
-  .brand .logo { font-size: 20px; }
-  .brand .sub { display: none; }
-  .brand h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tools { flex: 1 1 100%; justify-content: space-between; gap: 4px; }
-  .tool { flex: 1 1 0; justify-content: center; padding: 8px 2px; min-width: 0; }
-  .tool .label { display: inline; font-size: 11px; }
-  #btnSidebar { display: inline-flex; }
 
   /* 渚ф爮 鈫?鎶藉眽锛氶粯璁ゆ敹璧凤紝娴湪鍦板浘涓婃柟 */
   #app { position: relative; }
-  #mapArea { flex: 1 1 100%; min-width: 0; height: auto; }
+  #mapArea { flex: 1 1 100%; min-width: 0; height: 100vh; }
   #sidebar {
     position: absolute; left: 0; top: 0; bottom: 0;
     width: 264px; flex: none; height: auto;
@@ -786,8 +801,14 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
     box-shadow: var(--shadow);
   }
   #sidebar.open { transform: translateX(0); }
+  #sideCollapse { left: 0; top: 12px; z-index: 21; }
+  body.mobile-sidebar-open #sideCollapse { left: 264px; }
   .side-head { display: flex; }
   #sideMask:not(.hidden) { display: block; }
+
+  .bottom-bar { left: 50%; transform: translateX(-50%); bottom: 10px; gap: 3px; padding: 4px 6px; max-width: calc(100vw - 64px); }
+  .bottom-bar .tool { flex: none; white-space: nowrap; padding: 5px 9px; font-size: 11.5px; gap: 3px; }
+  .bottom-bar .tool .ico { font-size: 12px; }
 
   #infoCard {
     left: 50%; right: auto; top: 10px; bottom: auto; transform: translateX(-50%);
@@ -798,11 +819,11 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
   #shareBox { width: calc(100vw - 40px); max-width: 320px; }
   #pinForm { width: 190px; }
   #zoomControls { right: 10px; bottom: 14px; }
-  #coordReadout { left: 50%; transform: translateX(-50%); bottom: 34px; font-size: 11px; }
-  #liveStatus { left: 50%; transform: translateX(-50%); bottom: 8px; font-size: 10.5px; max-width: 56vw; }
+  #coordReadout { left: 50%; transform: translateX(-50%); bottom: 76px; font-size: 11px; }
+  #liveStatus { left: 50%; transform: translateX(-50%); bottom: 52px; font-size: 10.5px; max-width: calc(100vw - 64px); }
   #modeHint { font-size: 11.5px; padding: 5px 12px; }
   #toast { font-size: 12px; width: 86vw; text-align: center; }
-  #collectBar { font-size: 11px; bottom: 62px; max-width: 92vw; }
+  #collectBar { font-size: 11px; bottom: 102px; max-width: 92vw; }
   #mirrorPanel { right: 10px; bottom: 96px; width: min(240px, 86vw); }
 }
 
