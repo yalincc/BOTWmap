@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "generated": "2026-12-03T21:45:41+0800",
+  "generated": "2026-12-03T23:27:01+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc3",
-    "build": "39dc78c9",
+    "build": "c4b7c7bf",
     "notes": [
       "修复 Cemu `AllocationBase` 回退导致无法取锁定位的严重问题",
       "新增原生 WebView2 无边框小地图浮窗（方形/圆形、热键、鼠标穿透、全分类同步）",
@@ -13,21 +13,6 @@
       "修复更新器版本号防降级判断与更新卡片版本胶囊截断问题"
     ],
     "files": [
-      {
-        "p": "README.txt",
-        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
-        "s": 1866
-      },
-      {
-        "p": "START-CORE.bat",
-        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
-        "s": 216
-      },
-      {
-        "p": "TROUBLESHOOTING.md",
-        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
-        "s": 13030
-      },
       {
         "p": "data/progress_points.json",
         "h": "ad9239ca4af3e957e36e50591cbef75dcc34332e860c05baa1156ea0727825ec",
@@ -54,12 +39,12 @@
         "s": 13005824
       }
     ],
-    "count": 8,
-    "bytes": 21396400
+    "count": 5,
+    "bytes": 21381288
   },
   "map": {
     "version": "v1.8.2",
-    "build": "4cf63a1d",
+    "build": "6d08ac89",
     "notes": [
       "修复 80ms 轮询下走路/跑步箭头朝向卡死问题，并统一模拟器与 PC 视野扇形逻辑",
       "移除顶部通栏改为全屏地图 + 底部居中浮动工具栏（标记/语音/设置），全端统一左侧栏把手",
@@ -5239,8 +5224,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "1e349e05ab6dc9808c541e18a892bcc9a7fa395d4a9b90d2745f00b67faa4f99",
-        "s": 75012
+        "h": "84a1aa1c8bf78cea3b54cda0b4f6f6aa9f19f15cb8ea0f16f9b91153dbc3f633",
+        "s": 77492
       },
       {
         "p": "data/armors.js",
@@ -5319,8 +5304,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "a5c889f8315211e72920c45150ee88d54a800a269a7d1e37daf4b46c6ffe0405",
-        "s": 17499
+        "h": "e01bc064b6612bc6c47b94729fa6a418448bb445d9c6892b62874077e1675313",
+        "s": 17498
       },
       {
         "p": "data/marker_heights.js",
@@ -5379,8 +5364,8 @@
       },
       {
         "p": "index.html",
-        "h": "52cf5f0898bf2931c52c2f623d93d2804873c67723f98caf05d32d487f8f10a4",
-        "s": 29258
+        "h": "b3f6c6b2282e4554bf29e4f54f4210f8871b069ac96574360fba3d424ebe771d",
+        "s": 29375
       },
       {
         "p": "js/adv-settings.js",
@@ -5419,8 +5404,8 @@
       },
       {
         "p": "js/enemy-tiers.js",
-        "h": "2b6c9f779ad2cf1511b8fe852d4bdcb52fcdf1fe35832fdf4ae7e24edc5dee26",
-        "s": 14569
+        "h": "9ed83a5ce84f9aecb1ed29445bb6f521e7722ffe66f9daf3ef13040a6e2b6171",
+        "s": 21950
       },
       {
         "p": "js/equip.js",
@@ -5444,8 +5429,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "ff4bca21c12345f463aa381f0fa2d7f9c983bc41f4fafafba7481d39960494a5",
-        "s": 75933
+        "h": "e704cb2101668e758498fdae0f54bbe93506e5b64464e0224d88f59aabbab737",
+        "s": 76245
       },
       {
         "p": "js/main.js",
@@ -5519,8 +5504,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "cb7729a4a0e5bb46ec5e0eb01e3798015659a4183ca49cbe52fec75a5c24fabe",
-        "s": 109731
+        "h": "05ccfcbc23e3b642bcf2a2fd0b73536f0c428ecdafc2f56a9d053d03da49c033",
+        "s": 111544
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6254,7 +6239,7 @@
       }
     ],
     "count": 1237,
-    "bytes": 13138147,
+    "bytes": 13150249,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }
