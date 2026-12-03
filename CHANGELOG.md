@@ -19,6 +19,33 @@
 
 ---
 
+## [xnavi v4.0.0-rc3] - 2026-12-03 Cemu 定位修复、L1 配置单自学习与原生小地图浮窗
+
+> **摘要（Release 正文用这几条）**
+> - 修复 Cemu `AllocationBase` 回退导致无法取锁定位的严重问题
+> - 新增原生 WebView2 无边框小地图浮窗（方形/圆形、热键、鼠标穿透、全分类同步）
+> - 新增 Cemu L0 配置单同步与 L1 扫描自学习，兼容更多游戏版本与 MOD
+> - 统一「打开地图」与小窗地图来源（优先本地离线，无本地自动回退在线）
+> - 修复更新器版本号防降级判断与更新卡片版本胶囊截断问题
+
+- **Core 修复与升级**：`platform_cemu.go` 恢复 `mbi.AllocationBase` 块基址，修复 Cemu 2.x 下固定偏移错位 32MB/256MB 无法取锁；新增 `profile_cemu.go` 与 `watch_cemu.go` L0→L1 降级扫描（走动 3 次确认后自动生成 `profiles/local-cemu-*.json`）；新增 `ui_prefs.go`（`/ui-prefs`）与 `/deep-scan`，并在 `server.go` 修复 `/pos` `state.mu.RLock` 潜在递归读锁并广播 `uiPrefsGen`。
+- **GUI 与原生小窗**：移植 `overlay_types.go` / `overlay_windows.go` / `overlay_other.go` 实现原生 WebView2 置顶小地图浮窗（`F8/F9/ALT+M` 热键、方形/圆形、透明度、鼠标穿透、同步显示分类）；`profiles_l1.go` 支持云端配置单同步与 SHA-256 去重分享；`AdvancedView.vue` 移除置灰 mod 适配，替换为「L1 配置单」操作栏；`updater.go` 新增 `compareVersion` 禁止线上旧版触发降级提示；`app.css` 修复更新卡片版本胶囊截断与小窗设置浮层字号。
+
+---
+
+## [BOTWmap v1.8.2] - 2026-12-03 去顶栏改底栏、小窗纯净模式、全分类同步与箭头修复
+
+> **摘要（Release 正文用这几条）**
+> - 修复 80ms 轮询下走路/跑步箭头朝向卡死问题，并统一模拟器与 PC 视野扇形逻辑
+> - 移除顶部通栏改为全屏地图 + 底部居中浮动工具栏（标记/语音/设置），全端统一左侧栏把手
+> - 新增小地图浮窗纯净模式（`?mini=1`）与主浏览器全分类同步（含材料懒加载与宝箱/装备/营地子类）
+> - 新增隐藏界面眼睛按钮（底部居中显示实时三维坐标胶囊），统一 `<= 720px` 隐藏手机镜像
+
+- **定位与渲染**：`live.js` 将朝向计算改为独立 2.0px（1.0m）累积锚点，解决低速移动不转向；取消视野扇形平台分流，统一为真实相机角优先、无相机回退运动朝向。
+- **界面与同步**：`index.html` / `style.css` / `main.js` 去掉 `#topbar`、标题移入侧栏、底栏保留 3 按钮居中悬浮、`#sideCollapse` 全端可用；`ui.js` / `chest.js` / `equip.js` / `camp.js` / `map.js` 接入 `/ui-prefs` 全分类同步。
+
+---
+
 ## [xnavi v4.0.0-rc2] - 2026-12-02 稳定性与体验集中修复 + 离线地图自定义目录
 
 > **摘要（Release 正文用这几条）**
