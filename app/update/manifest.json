@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "generated": "2026-12-03T23:27:01+0800",
+  "generated": "2026-12-04T11:05:35+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc3",
-    "build": "c4b7c7bf",
+    "build": "f514af1a",
     "notes": [
       "修复 Cemu `AllocationBase` 回退导致无法取锁定位的严重问题",
       "新增原生 WebView2 无边框小地图浮窗（方形/圆形、热键、鼠标穿透、全分类同步）",
@@ -25,8 +25,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "f3c1484c95798756f4afaf9e3db769b7cc0e4870ea05270f05f2401543a9b0c8",
-        "s": 8191488
+        "h": "fa727867196ebf87e4dd804809c23332f1d8c6689c1ed966d9739c53251599ce",
+        "s": 8192000
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -40,11 +40,11 @@
       }
     ],
     "count": 5,
-    "bytes": 21381288
+    "bytes": 21381800
   },
   "map": {
     "version": "v1.8.2",
-    "build": "6d08ac89",
+    "build": "590f2446",
     "notes": [
       "修复 80ms 轮询下走路/跑步箭头朝向卡死问题，并统一模拟器与 PC 视野扇形逻辑",
       "移除顶部通栏改为全屏地图 + 底部居中浮动工具栏（标记/语音/设置），全端统一左侧栏把手",
@@ -5528,6 +5528,11 @@
         "s": 118278
       },
       {
+        "p": "profiles/index.json",
+        "h": "54c927153c38bcc055a6f4dc4e917cde4d1cf8de891c705beaa5a90bcfba3b1b",
+        "s": 246
+      },
+      {
         "p": "save-edit/README.md",
         "h": "7f227daa646d014e6097d1ba2a96f88d0308596d6709c4804531cf99c4d2b19e",
         "s": 9730
@@ -6238,8 +6243,8 @@
         "s": 14688
       }
     ],
-    "count": 1237,
-    "bytes": 13150249,
+    "count": 1238,
+    "bytes": 13150495,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }
