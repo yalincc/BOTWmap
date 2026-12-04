@@ -1,0 +1,15 @@
+{
+  "updated": "2026-12-04",
+  "profiles": [
+    {
+      "id": "cemu-2.6-botw-v208",
+      "platform": "cemu",
+      "emuVer": "2.6",
+      "offsets": [
+        "0x1055300C",
+        "0xC1F8BF4"
+      ],
+      "updated": "2026-12-04"
+    }
+  ]
+}

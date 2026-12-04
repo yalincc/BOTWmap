@@ -158,10 +158,33 @@ func (l *swLocator) tripleAt(addr uintptr) ([3]float32, bool) {
 	return [3]float32{x, y, z}, true
 }
 
-// selfRefOK 判断 obj+0x120 是否自指（intrusive list 头特征）。
+// selfRefOK 判断 obj+0x120 是否为合法双向循环链表头（sead::ListNode）：
+//   - 空链表：p0 == head && p1 == head（普通场景）
+//   - 非空链表：鼓隆城高温/状态效果等挂载节点时，p0/p1 指向 guest 堆节点，
+//     且无论字段顺序是 {prev,next} 还是 {next,prev}，必满足 *(p0+8)==head && *(p1+0)==head。
 func (l *swLocator) selfRefOK(obj uintptr) bool {
-	v, ok := l.ptrAt(obj + chainSelfRefOff)
-	return ok && v == obj+chainSelfRefOff
+	head := obj + chainSelfRefOff
+	b, ok := l.readSmall(head, 16)
+	if !ok {
+		return false
+	}
+	p0 := uintptr(binary.LittleEndian.Uint64(b[0:8]))
+	p1 := uintptr(binary.LittleEndian.Uint64(b[8:16]))
+	if p0 == head && p1 == head {
+		return true
+	}
+	if p0 < chainGuestBase || p0 >= chainGuestLimit || p1 < chainGuestBase || p1 >= chainGuestLimit {
+		return false
+	}
+	if (p0&7) != 0 || (p1&7) != 0 {
+		return false
+	}
+	back0, ok0 := l.ptrAt(p0 + 8)
+	if !ok0 || back0 != head {
+		return false
+	}
+	back1, ok1 := l.ptrAt(p1)
+	return ok1 && back1 == head
 }
 
 // staticPtrAt0 obj+0x00 是否指向静态区（类型/vtable）。

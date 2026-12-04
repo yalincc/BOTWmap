@@ -216,6 +216,9 @@ func (l *swLocator) acquireLock() bool {
 }
 
 func (l *swLocator) rememberLock(how string) {
+	if l.lock.SlotOff == 0 {
+		return
+	}
 	if l.fp == "" {
 		l.fp = gameFingerprint(getGameExePath())
 	}
