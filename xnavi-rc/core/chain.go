@@ -246,10 +246,10 @@ func (l *swLocator) resolveByStaticSlots() (chainLock, uintptr, string, bool) {
 			stage1 = append(stage1, tgt)
 		}
 	}
-	// 漏斗 ②：+0x120 自指
+	// 漏斗 ②：+0x120 自指 + +0x00 指向静态区
 	var stage2 []uintptr
 	for _, tgt := range stage1 {
-		if l.selfRefOK(tgt) {
+		if l.selfRefOK(tgt) && l.staticPtrAt0(tgt) {
 			stage2 = append(stage2, tgt)
 		}
 	}

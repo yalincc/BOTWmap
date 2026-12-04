@@ -27,8 +27,9 @@
 > - 新增 Cemu L0 配置单同步与 L1 扫描自学习，兼容更多游戏版本与 MOD
 > - 统一「打开地图」与小窗地图来源（优先本地离线，无本地自动回退在线）
 > - 修复更新器版本号防降级判断与更新卡片版本胶囊截断问题
+> - 修复 PC 版（Savage Wind）鼓隆城非空链表与神庙小坐标误判丢锁问题
 
-- **Core 修复与升级**：`platform_cemu.go` 恢复 `mbi.AllocationBase` 块基址，修复 Cemu 2.x 下固定偏移错位 32MB/256MB 无法取锁；新增 `profile_cemu.go` 与 `watch_cemu.go` L0→L1 降级扫描（走动 3 次确认后自动生成 `profiles/local-cemu-*.json`）；新增 `ui_prefs.go`（`/ui-prefs`）与 `/deep-scan`，并在 `server.go` 修复 `/pos` `state.mu.RLock` 潜在递归读锁并广播 `uiPrefsGen`。
+- **Core 修复与升级**：`platform_cemu.go` 恢复 `mbi.AllocationBase` 块基址，修复 Cemu 2.x 下固定偏移错位 32MB/256MB 无法取锁；新增 `profile_cemu.go` 与 `watch_cemu.go` L0→L1 降级扫描（走动 3 次确认后自动生成 `profiles/local-cemu-*.json`）；新增 `ui_prefs.go`（`/ui-prefs`）与 `/deep-scan`，并在 `server.go` 修复 `/pos` `state.mu.RLock` 潜在递归读锁并广播 `uiPrefsGen`；PC 版（Savage Wind）在 `chain.go` 支持 `+0x120` 非空双向链表头校验（修复鼓隆城高温等状态丢锁），在 `tracker_savagewind.go` 去掉 `<100` 原点盒子过滤并与 `staticPtrAt0` 对齐（修复神庙小坐标误判丢锁），并在 `locate_loop.go` 补齐神庙冷启动持锁处理。
 - **GUI 与原生小窗**：移植 `overlay_types.go` / `overlay_windows.go` / `overlay_other.go` 实现原生 WebView2 置顶小地图浮窗（`F8/F9/ALT+M` 热键、方形/圆形、透明度、鼠标穿透、同步显示分类）；`profiles_l1.go` 支持云端配置单同步与 SHA-256 去重分享；`AdvancedView.vue` 移除置灰 mod 适配，替换为「L1 配置单」操作栏；`updater.go` 新增 `compareVersion` 禁止线上旧版触发降级提示；`app.css` 修复更新卡片版本胶囊截断与小窗设置浮层字号。
 
 ---

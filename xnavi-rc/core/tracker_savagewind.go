@@ -76,7 +76,8 @@ func attachGame(name string) (uint32, syscall.Handle, int) {
 	return 0, 0, len(cands)
 }
 
-// validTriple 世界坐标合法性（与模拟器版 gameValidTriple 同口径）。
+// validTriple 校验坐标三元组物理合法性。
+// PC 版靠静态链结构自证，不做模拟器版的大世界原点盒子过滤，原生放行神庙/室内小坐标。
 func validTriple(x, alt, z float32) bool {
 	if x != x || alt != alt || z != z {
 		return false
@@ -84,20 +85,7 @@ func validTriple(x, alt, z float32) bool {
 	if x == 0 && alt == 0 && z == 0 {
 		return false
 	}
-	ax, az := math.Abs(float64(x)), math.Abs(float64(z))
-	if ax < 5 && az < 5 {
-		return false
-	}
-	if (ax < 5 && alt < 5) || (az < 5 && alt < 5) {
-		return false
-	}
-	if ax < 1e-20 || az < 1e-20 {
-		return false
-	}
 	if x <= -7000 || x >= 7000 || z <= -7000 || z >= 7000 || alt <= -600 || alt >= 5000 {
-		return false
-	}
-	if ax < 100 && az < 100 && alt < 100 {
 		return false
 	}
 	for _, v := range []float32{x, alt, z} {
@@ -157,7 +145,7 @@ func (l *swLocator) tryCachedLock() bool {
 	if _, ok := l.tripleAt(obj + posFieldDefault); !ok {
 		return false
 	}
-	if !l.selfRefOK(obj) {
+	if !l.selfRefOK(obj) || !l.staticPtrAt0(obj) {
 		return false
 	}
 	l.lock = chainLock{SlotOff: l.cache.SlotOff, Slot2Off: l.cache.Slot2Off, Field: posFieldDefault}

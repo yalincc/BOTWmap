@@ -113,10 +113,11 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 		pingPong   int
 		lastHealth time.Time
 		healthFail int
-		verified   = p.VerifyMode() == verifySkip
-		shrineMode bool
-		shrineEntr [3]float32
-		holdLogged bool
+		verified     = p.VerifyMode() == verifySkip
+		shrineMode   bool
+		shrineEntr   [3]float32
+		hasShrineEntr bool
+		holdLogged   bool
 		readFail   int
 		midJumpPos [3]float32
 		midJumpN   int
@@ -129,6 +130,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 		lockedAddr = 0
 		hasPrev = false
 		shrineMode = false
+		hasShrineEntr = false
 		holdLogged = false
 		readFail = 0
 		midJumpN = 0
@@ -180,19 +182,29 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 					logInfo("%s 尝试取锁（等待 3D 场景加载）/ acquiring lock (waiting for 3D world)…", name)
 				}
 				if addr, pos, copies, ok := p.Acquire(); ok {
-					lockedAddr, prev, hasPrev = addr, pos, true
-					shrineMode, holdLogged = false, false
+					lockedAddr = addr
 					motion.reset()
 					verified = p.VerifyMode() == verifySkip
 					setLock(addr, verified, copies, p.Source())
-					if verified {
-						logOK("%s 锁定成功 Addr: 0x%X (%.1f, %.1f, %.1f) [已完全锁定] / locked!",
-							name, addr, pos[0], pos[1], pos[2])
+					if isShrineScale(pos) {
+						hasPrev = false
+						shrineMode = true
+						hasShrineEntr = false
+						holdLogged = false
+						logOK("%s 已锁定 Addr: 0x%X，当前位于试炼场内（离开后自动恢复大世界追踪）/ locked inside shrine",
+							name, addr)
 					} else {
-						logOK("%s 捕获候选 Addr: 0x%X (%.1f, %.1f, %.1f) -> 【请在游戏内移动角色以完成验证】",
-							name, addr, pos[0], pos[1], pos[2])
+						prev, hasPrev = pos, true
+						shrineMode, hasShrineEntr, holdLogged = false, false, false
+						if verified {
+							logOK("%s 锁定成功 Addr: 0x%X (%.1f, %.1f, %.1f) [已完全锁定] / locked!",
+								name, addr, pos[0], pos[1], pos[2])
+						} else {
+							logOK("%s 捕获候选 Addr: 0x%X (%.1f, %.1f, %.1f) -> 【请在游戏内移动角色以完成验证】",
+								name, addr, pos[0], pos[1], pos[2])
+						}
+						publishState(true, pos[0], pos[1], pos[2], verified, copies, p.Source())
 					}
-					publishState(true, pos[0], pos[1], pos[2], verified, copies, p.Source())
 				}
 				continue
 			}
@@ -200,10 +212,12 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 			// 3. 已锁定：读坐标
 			d, ok := p.Read(lockedAddr)
 			if !ok {
-				// 神庙内黑屏 / 过图过渡：钉在入口；否则保持上一位置（连续失败 10s 自动失锁重扫）
+				// 神庙内黑屏 / 过图过渡：有入口坐标时钉在入口；否则保持上一位置（连续失败 10s 自动失锁重扫）
 				if shrineMode {
 					readFail = 0
-					publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
+					if hasShrineEntr {
+						publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
+					}
 					continue
 				}
 				readFail++
@@ -231,6 +245,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 			if shrineMode {
 				if !isShrineLocal {
 					shrineMode = false
+					hasShrineEntr = false
 					logInfo("%s 角色离开试炼场 -> 恢复大世界追踪 (%.1f, %.1f, %.1f) / left shrine",
 						name, cur[0], cur[1], cur[2])
 					publishState(true, cur[0], cur[1], cur[2], verified, 1, p.Source())
@@ -238,12 +253,15 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 					motion.reset()
 					continue
 				}
-				publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
+				if hasShrineEntr {
+					publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
+				}
 				continue
 			}
 			if isShrineLocal && hasPrev && !isShrineScale(prev) && dist3(cur, prev) > 100.0 {
 				shrineMode = true
 				shrineEntr = prev
+				hasShrineEntr = true
 				logInfo("%s 角色进入试炼场 -> 锚定神庙入口 (%.1f, %.1f, %.1f) / entered shrine",
 					name, shrineEntr[0], shrineEntr[1], shrineEntr[2])
 				publishState(true, shrineEntr[0], shrineEntr[1], shrineEntr[2], true, 0, "shrine")
