@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "generated": "2026-12-04T11:05:35+0800",
+  "generated": "2026-12-04T11:18:07+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0-rc3",
-    "build": "f514af1a",
+    "build": "44a7f801",
     "notes": [
       "修复 Cemu `AllocationBase` 回退导致无法取锁定位的严重问题",
       "新增原生 WebView2 无边框小地图浮窗（方形/圆形、热键、鼠标穿透、全分类同步）",
@@ -13,6 +13,21 @@
       "修复更新器版本号防降级判断与更新卡片版本胶囊截断问题"
     ],
     "files": [
+      {
+        "p": "README.txt",
+        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
+        "s": 1866
+      },
+      {
+        "p": "START-CORE.bat",
+        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
+        "s": 216
+      },
+      {
+        "p": "TROUBLESHOOTING.md",
+        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
+        "s": 13030
+      },
       {
         "p": "data/progress_points.json",
         "h": "ad9239ca4af3e957e36e50591cbef75dcc34332e860c05baa1156ea0727825ec",
@@ -39,8 +54,8 @@
         "s": 13005824
       }
     ],
-    "count": 5,
-    "bytes": 21381800
+    "count": 8,
+    "bytes": 21396912
   },
   "map": {
     "version": "v1.8.2",
