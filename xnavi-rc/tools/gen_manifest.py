@@ -77,6 +77,19 @@ def notes_from_changelog(path, program, version):
     return out
 
 
+def lint_notes(notes, label, quiet=False):
+    """门禁提示：防止面向玩家的更新公告写得又长又塞满代码术语（规范见 docs/spec/RELEASE-NOTES.md）。"""
+    if quiet or not notes:
+        return
+    if len(notes) > 5:
+        print(f"提示[{label}]：摘要共 {len(notes)} 条，建议精简到 ≤5 条", file=sys.stderr)
+    for i, line in enumerate(notes, 1):
+        if len(line) > 30:
+            print(f"提示[{label}]：第 {i} 条共 {len(line)} 字（建议 ≤25 字）：{line}", file=sys.stderr)
+        if "`" in line:
+            print(f"提示[{label}]：第 {i} 条包含代码反引号，面向玩家请改成人话：{line}", file=sys.stderr)
+
+
 def sha256_of(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -193,9 +206,11 @@ def main():
         nav_notes = notes_from_changelog(a.nav_notes_from_changelog, a.nav_program, a.nav_version)
         if not a.quiet and not nav_notes:
             print(f"警告：CHANGELOG 里没找到 {a.nav_program} {a.nav_version} 的摘要块", file=sys.stderr)
+    lint_notes(nav_notes, f"{a.nav_program} {a.nav_version}", a.quiet)
     map_notes = read_notes(a.map_notes_file)
     if not map_notes and a.map_notes_from_changelog:
         map_notes = notes_from_changelog(a.map_notes_from_changelog, a.map_program, a.map_version)
+    lint_notes(map_notes, f"{a.map_program} {a.map_version}", a.quiet)
 
     if a.nav_dir:
         man["nav"], n = build_section(a.nav_dir, a.nav_version or "unknown",

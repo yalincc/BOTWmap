@@ -13,15 +13,15 @@
   /* ---------- 数据 ---------- */
   var QUESTS = (typeof BOTW_QUESTS !== 'undefined' && BOTW_QUESTS.quests) ? BOTW_QUESTS.quests : [];
   var CAT_NAME = { main: '主线挑战', side: '支线任务', shrine: '神庙挑战', dlc: 'DLC 任务' };
-  /* V1.6.1：dlc 档用暗紫（与主线金/支线绿/神庙蓝区分） */
-  var CAT_COLOR = { main: '#eac27e', side: '#7ec8a9', shrine: '#6fb3e0', dlc: '#c58fe0' };
+  /* DLC 统一橙色（全站黄→橙→红难度渐进规范：普通黄 / DLC 橙 / 大师红） */
+  var CAT_COLOR = { main: '#eac27e', side: '#7ec8a9', shrine: '#6fb3e0', dlc: '#f97316' };
   var CAT_ORDER = ['main', 'side', 'shrine', 'dlc'];
   /* V1.6.2：任务分类图标（用户自制卡通图标，地图 + 侧栏统一用） */
   var CAT_ICON = {
     main: 'assets/icons/quest_main.png',
     side: 'assets/icons/quest_side.png',
     shrine: 'assets/icons/quest_shrine.png',
-    dlc: 'assets/icons/quest_dlc.png'
+    dlc: 'assets/icons/quest_dlc.png?v=2'
   };
   var ICONS = {};
   CAT_ORDER.forEach(function (c) {

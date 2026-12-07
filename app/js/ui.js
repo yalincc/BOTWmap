@@ -317,10 +317,14 @@ const UI = (() => {
   };
 
   /* ---------- 图层列表 ---------- */
+  const VIRTUAL_CATS = {
+    shrine_dlc: { key: 'shrine_dlc', cn: 'DLC 神庙', en: 'DLC Shrines' }
+  };
+
   function buildLayerList() {
     const wrap = $('layerList');
     wrap.innerHTML = '';
-    const byKey = {};
+    const byKey = Object.assign({}, VIRTUAL_CATS);
     map.data.categories.forEach(c => byKey[c.key] = c);
     for (const [group, keys] of Object.entries(CAT_GROUP)) {
       const grp = document.createElement('div');
@@ -504,6 +508,7 @@ const UI = (() => {
   function setAllLayers(on) {
     if (on) {
       map.data.categories.forEach(c => map.enabled.add(c.key));
+      Object.keys(VIRTUAL_CATS).forEach(k => map.enabled.add(k));
       ensureKoroksLoaded();
     }
     else map.enabled.clear();
@@ -551,7 +556,8 @@ const UI = (() => {
     const isEn = window.I18N && window.I18N.getLang() === 'en';
     // V1.6.6：dragon 已从敌人组移出（无点位、改由设置开关控制），计数同步排除，避免"面板没有但计数里有"
     let shown = 0, total = 0;
-    map.data.categories.forEach(c => {
+    const allCats = map.data.categories.concat(Object.values(VIRTUAL_CATS));
+    allCats.forEach(c => {
       if (c.key === 'dragon') return;
       total++;
       if (map.enabled.has(c.key)) shown++;
@@ -559,7 +565,7 @@ const UI = (() => {
     $('layerCount').textContent = shown + '/' + total + (isEn ? ' Layers' : ' 图层');
     // 分组按钮状态
     const wrap = $('layerList');
-    const byKey = {};
+    const byKey = Object.assign({}, VIRTUAL_CATS);
     map.data.categories.forEach(c => byKey[c.key] = c);
 
     wrap.querySelectorAll('.lg-group[data-group]').forEach(grp => {
@@ -595,12 +601,16 @@ const UI = (() => {
       }
     });
     // 进度
-    for (const cat of map.data.categories) {
+    for (const cat of allCats) {
       const el = $('prog_' + cat.key);
       if (!el) continue;
       // v1.2.1：只显示地图标注总数，完成度看探索度卡片（gamesir 风格）
-      const [, total] = cat.key === 'memory' ? memoryDoneTotal() : catCount(cat.key);
-      el.textContent = total;
+      let cnt;
+      if (cat.key === 'memory') cnt = memoryDoneTotal()[1];
+      else if (cat.key === 'shrine') cnt = shrineLayerCount(false)[1];
+      else if (cat.key === 'shrine_dlc') cnt = shrineLayerCount(true)[1];
+      else cnt = catCount(cat.key)[1];
+      el.textContent = cnt;
       el.style.color = 'var(--text-dim)';
     }
     syncExtGroupBtns();
@@ -630,6 +640,17 @@ const UI = (() => {
   // 复苏神庙：剧情地点，无存档 flag，不计入神庙收集统计
   function isResurrection(mk) {
     return mk.cat === 'shrine' && mk.extra && mk.extra.icon === 'shrine_resurrection.png';
+  }
+  // 神庙分图层计数（isDlc=false 本篇 120 / isDlc=true DLC 16）
+  function shrineLayerCount(isDlc) {
+    let t = 0, d = 0;
+    for (const mk of map.data.markers) {
+      if (mk.cat !== 'shrine' || isResurrection(mk)) continue;
+      if (!!(mk.extra && mk.extra.is_dlc) !== isDlc) continue;
+      t++;
+      if (map._mkDone(mk)) d++;
+    }
+    return [d, t];
   }
   // 某类别的 [已完成, 总数]（已完成 = 本地标记 ∪ 存档进度，与地图标点判定一致）
   function catCount(key) {
@@ -772,9 +793,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.3';
+  const APP_VERSION = '1.8.4';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.4',
+      date: '2026-12-07',
+      zh: [
+        '新增 DLC 神庙橙色图标与独立显示开关',
+        '统一 DLC 橙色、大师模式红色与普通黄色渐进配色',
+        '更新公告弹窗精简为仅展示最新 3 个版本'
+      ],
+      en: [
+        'Added orange DLC Shrine icon and independent filter toggle',
+        'Unified color progression: Yellow (Normal), Orange (DLC), Red (Master)',
+        'Trimmed changelog popup to show only the latest 3 versions'
+      ]
+    },
     {
       ver: 'v1.8.3',
       date: '2026-12-07',
@@ -806,51 +841,6 @@ const UI = (() => {
         'Added mini-map overlay clean mode and full category sync (including materials, chests, gear, camps)',
         'Updated World Level score to community Hidden Score (÷5) with official per-enemy caps'
       ]
-    },
-    {
-      ver: 'v1.8.1',
-      date: '2026-12-02',
-      zh: [
-        '优化手机端上半屏浮卡与上 6 下 4 定位布局、新增重叠标点列表',
-        '新增装备与宝箱单点联动、Y 高度标注与不可达 Bug 宝箱提示',
-        '接入 xnavi v4.0 离线地图增量更新清单（按文件哈希增量同步）'
-      ],
-      en: [
-        'Optimized mobile upper-half card & 6:4 focus layout, added overlapping markers list',
-        'Added gear-chest point linking, Y altitude display, and unreachable bug chest hints',
-        'Integrated xnavi v4.0 offline incremental map update manifest'
-      ]
-    },
-    {
-      ver: 'v1.8.0',
-      date: '2026-11-27',
-      zh: [
-        '新增 60Hz 游戏同步视野和定位，可在新增「高级设置」里设置',
-        '新增「名称显示」（探索收集 / 宝箱装备 / 任务名称 / 地区名称）与独立缩放阈值',
-        '新增宝箱卡片自动收集模式',
-        '优化图标显示逻辑、页面UI和存档修改页'
-      ],
-      en: [
-        'Added 60Hz live follow & player FOV cone, configurable in Advanced Settings',
-        'Added Name Display filters (Explore / Chests & Gear / Quests / Regions) with zoom thresholds',
-        'Added Auto Collect mode to Chest cards',
-        'Improved map icon display, UI layout, and Save Editor workflow'
-      ]
-    },
-    {
-      ver: 'v1.7.9',
-      date: '2026-11-22',
-      zh: [
-        '新增独立网页实时语音导航（塞尔达 / 御姐双高清离线语音包）',
-        '新增 3D 海拔高度差播报，高崖正下方不再误报到达',
-        '97 个追花/树桩克洛格支持起点→终点二段自动接力导航',
-        '宝箱 / 装备 / 营地卡片新增独立「导航」按钮，完成自动停导'
-      ],
-      en: [
-        'Offline web voice navigation with 3D altitude difference alerts',
-        'Two-stage relay navigation for 97 Korok flower/race paths',
-        'Dedicated Navigate button on Chest / Equipment / Camp cards'
-      ]
     }
   ];
   let syncAnnouncementFn = null;
@@ -871,7 +861,7 @@ const UI = (() => {
         openBtn.textContent = isEn ? '📢 Changelog' : '📢 更新公告';
         openBtn.title = isEn ? 'View version changelog' : '查看版本更新公告';
       }
-      body.innerHTML = ANNOUNCEMENTS.map(a => {
+      body.innerHTML = ANNOUNCEMENTS.slice(0, 3).map(a => {
         const items = (isEn ? a.en : a.zh).map(t => `<li>${esc(t)}</li>`).join('');
         return `<div class="cl-ver"><div class="cl-ver-head"><span class="cl-ver-tag">${esc(a.ver)}</span><span class="cl-ver-date">${esc(a.date)}</span></div><ul class="cl-list">${items}</ul></div>`;
       }).join('');
@@ -1452,7 +1442,7 @@ const UI = (() => {
       extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.pos', '位置') : '位置') + '</span><span class="fd-v">' + esc(dispLoc) + '</span></div>';
     }
     if (mk.cat === 'shrine') {
-      if (ex.is_dlc) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.type', '类型') : '类型') + '</span><span class="fd-v fd-v-blue">' + (window.I18N ? window.I18N.t('card.dlcShrine', '英杰之诗 DLC 神庙') : '英杰之诗 DLC 神庙') + '</span></div>';
+      if (ex.is_dlc) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.type', '类型') : '类型') + '</span><span class="fd-v"><span class="q-badge-hard" style="background:rgba(249,115,22,.16);border-color:#f97316;color:#fb923c">' + (window.I18N ? window.I18N.t('card.dlcShrine', '英杰之诗 DLC 神庙') : '英杰之诗 DLC 神庙') + '</span></span></div>';
       if (ex.icon === 'shrine_resurrection.png') extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.type', '类型') : '类型') + '</span><span class="fd-v fd-v-blue">' + (window.I18N ? window.I18N.t('card.resurrectionShrine', '复苏神庙') : '复苏神庙') + '</span></div>';
       if (ex.type) {
         const dispTrial = isEn && window.I18N ? window.I18N.trialOf(ex.type, mk.en) : ex.type;
@@ -1891,16 +1881,27 @@ const UI = (() => {
     try {
       map.customMarkers = JSON.parse(localStorage.getItem(K_CUSTOM) || '[]');
     } catch (e) { map.customMarkers = []; }
-    const def = ['shrine', 'tower', 'dragon'];  // V1.4.3b：龙特殊怪分类默认勾选（显示龙轨迹）
+    const def = ['shrine', 'shrine_dlc', 'tower', 'dragon'];  // V1.4.3b：龙特殊怪分类默认勾选；DLC 神庙独立开关默认勾选
     try {
       const l = JSON.parse(localStorage.getItem(K_LAYERS) || 'null');
       if (Array.isArray(l) && l.length) {
         l.forEach(k => { if (CAT_CFG[k]) map.enabled.add(k); });
+        let migrated = false;
         // V1.4.3b 一次性迁移：老缓存无 dragon 时自动补上并保存（保证龙轨迹默认可见）
         if (CAT_CFG.dragon && !map.enabled.has('dragon')) {
           map.enabled.add('dragon');
-          saveLayers();
+          migrated = true;
         }
+        // DLC 神庙独立开关一次性迁移：老缓存已开启神庙且未迁移过时自动补启 shrine_dlc
+        const K_MIGR_SDLC = 'botwmap.migr.shrineDlc.v1';
+        if (CAT_CFG.shrine_dlc && !localStorage.getItem(K_MIGR_SDLC)) {
+          if (map.enabled.has('shrine') && !map.enabled.has('shrine_dlc')) {
+            map.enabled.add('shrine_dlc');
+            migrated = true;
+          }
+          try { localStorage.setItem(K_MIGR_SDLC, '1'); } catch (e) {}
+        }
+        if (migrated) saveLayers();
       } else def.forEach(k => map.enabled.add(k));
     } catch (e) { def.forEach(k => map.enabled.add(k)); }
     if (map.enabled.has('seed')) ensureKoroksLoaded();

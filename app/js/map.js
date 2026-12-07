@@ -22,6 +22,7 @@ window.loadScriptOnce = window.loadScriptOnce || (function () {
 const CAT_CFG = {
   tower:      { color:'#3d8bff', shape:'tower',     order:3, lz:0.5,  icon:'icons_01.png', isz:[28,39] },
   shrine:     { color:'#2ec4b6', shape:'shrine',    order:3, lz:0.55, icon:'icons_03.png', isz:[26,28] },
+  shrine_dlc: { color:'#f97316', shape:'shrine',    order:3, lz:0.55, icon:'shrine_dlc.png', isz:[26,28] },
   beast:      { color:'#b18cff', shape:'beast',     order:3, lz:0.5,  icon:'icons_31.png', isz:[50,30] },
   lab:        { color:'#7fd4ff', shape:'lab',       order:0, lz:0.5,  icon:'icons_05.png', isz:[31,28] },
   seed:       { color:'#9adc5c', shape:'dot',       order:4, lz:0.85, icon:'icons_04.png', isz:[30,28] },
@@ -61,7 +62,7 @@ const CAT_CFG = {
   objective:  { color:'#ffe066', shape:'excl',      order:1, lz:0.7,  icon:'icons_32.png', isz:[20,20] },
 };
 const CAT_GROUP = {
-  '探索收集': ['shrine','tower','beast','lab','seed','memory','treasure'],
+  '探索收集': ['shrine','shrine_dlc','tower','beast','lab','seed','memory','treasure'],
   '设施地点': ['village','stable','inn','store','armor','dye','jewelry','fountain','statue','pot','settlement'],
   // V1.6.6：dragon 无点位、只画飞行轨迹，不属于「怪」，移出敌人组 → 改由设置面板「龙飞行轨迹」开关控制
   '敌人':     ['lynel','hinox','talus','molduga','guardian','bokoblin','moblin','lizalfos','keese','chuchu','octorok','wizzrobe','yiga','pebblit'],
@@ -488,7 +489,7 @@ class BotwMap {
         const cell = this.grid[cy * cols + cx];
         if (cell) for (const idx of cell) {
           const mk = this.markers[idx];
-        if (!this.enabled.has(mk.cat)) continue;
+        if (!this.enabled.has(this._layerKey(mk))) continue;
         // V1.6.1：旧 treasure 标记（data.js 1315 点）停用，统一由 chest.js 三组
         // （普通 1167 / DLC 27 / 大师模式 118）绘制与命中；此处一处跳过同时停绘制+命中拦截
         if (mk.cat === 'treasure') continue;
@@ -1306,9 +1307,14 @@ class BotwMap {
     return best;
   }
 
+  /* 逻辑图层键：16 个 DLC 神庙拆到独立开关 shrine_dlc（数据仍保持 mk.cat='shrine'，零破坏存档/搜索/统计） */
+  _layerKey(mk) {
+    return (mk.cat === 'shrine' && mk.extra && mk.extra.is_dlc) ? 'shrine_dlc' : mk.cat;
+  }
+
   /* 标记图形：优先绘制游戏内图标，缺失时回退矢量 */
   _glyph(ctx, mk, x, y, size, done) {
-    const cfg = CAT_CFG[mk.cat] || CAT_CFG.sidequest;
+    const cfg = CAT_CFG[this._layerKey(mk)] || CAT_CFG[mk.cat] || CAT_CFG.sidequest;
     const isFinalMem = mk.cat === 'memory' && mk.extra && mk.extra.tier === 'final';
     const img = (cfg.icon && !isFinalMem) ? this._getIcon(cfg.icon) : null;
     // 敌人图标分级（v1.4.3）：全图/省区用色点，放大后逐步显示全尺寸图标，避免密集重叠
@@ -1600,7 +1606,7 @@ class BotwMap {
     // 屏幕距离优先，同屏距离内选优先级最高的类别
     let best = null, bestOrder = -1, bestDist = 1e18;
     for (const mk of vis) {
-      if (!this.enabled.has(mk.cat)) continue;
+      if (!this.enabled.has(this._layerKey(mk))) continue;
       const dx = mk.px[0] - mx, dy = mk.px[1] - my;
       const scrD = Math.hypot(dx, dy) * this.view.scale;
       const size = this._markerScreenSize(mk);
@@ -1638,7 +1644,7 @@ class BotwMap {
     }
     const vis = this._visibleMarkers(50);
     for (const mk of vis) {
-      if (!this.enabled.has(mk.cat)) continue;
+      if (!this.enabled.has(this._layerKey(mk))) continue;
       const dx = mk.px[0] - mx, dy = mk.px[1] - my;
       const scrD = Math.hypot(dx, dy) * this.view.scale;
       const size = this._markerScreenSize(mk);

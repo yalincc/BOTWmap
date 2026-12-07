@@ -399,11 +399,10 @@
     /* 头部：分类徽章 + 完成勾 + 上/下导航 + 关闭 */
     h += '<div class="tk-grip">';
     h += '<span class="tk-chip ' + chipCls + '">' + catDisplay + '</span>';
-    /* V1.6.1：DLC 徽章（仿 q-badge-hard 胶囊；DLC1 紫 / DLC2 暗金 / 联动 青绿） */
+    /* DLC 徽章（全站统一橙色；DLC1/DLC2 靠文字区分，联动保留青绿） */
     var dlg = D.dlcBadgeOf(q);
     var dlgText = dlg === '联动' ? (isEn ? 'Collab' : '联动') : dlg;
-    if (dlg === 'DLC1') h += '<span class="q-badge-hard" style="background:rgba(139,92,246,.16);border-color:#8a5cf6;color:#b18cff">DLC1</span>';
-    else if (dlg === 'DLC2') h += '<span class="q-badge-hard" style="background:rgba(216,178,92,.16);border-color:#c9a04e;color:#eac27e">DLC2</span>';
+    if (dlg === 'DLC1' || dlg === 'DLC2') h += '<span class="q-badge-hard" style="background:rgba(249,115,22,.16);border-color:#f97316;color:#fb923c">' + dlg + '</span>';
     else if (dlg === '联动') h += '<span class="q-badge-hard" style="background:rgba(126,200,169,.16);border-color:#4e9c7c;color:#7ec8a9">' + dlgText + '</span>';
     var doneTickTitle = src === 'save'
       ? (isEn ? 'Completed (from save)' : '已完成（来自存档）')

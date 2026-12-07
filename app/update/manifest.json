@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "generated": "2026-12-07T13:18:24+0800",
+  "generated": "2026-12-07T14:05:09+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0",
     "build": "c1e8de14",
     "notes": [
-      "修复手机镜像在 Clash TUN / 虚拟网卡环境下选错 IP 问题，并支持 `/pos` 20 秒懒刷新",
-      "优化应用内更新体验：仅线上严格新版触发提示、去括号指纹展示、更新公告弹窗防溢出滚动",
-      "加固诊断与反馈：回环自检绕过系统代理、上报补齐平台元信息、反馈增加 15 秒防连点冷却",
-      "修复 Ryujinx 大师档被高时长普通档压死的问题，加固 Savage Wind 缓存防假锁机制",
-      "接通「自动同步存档」开关与「当前存档 → 打开目录」Wails 原生绑定，小窗端口探测校验应用指纹"
+      "修复开代理时手机镜像连接异常的问题",
+      "优化应用内更新提示与公告弹窗滚动体验",
+      "修复 Ryujinx 大师模式存档识别与 PC 版定位防假锁",
+      "新增一键打开存档目录，接通自动同步存档开关",
+      "优化问题诊断与反馈提交体验"
     ],
     "files": [
       {
@@ -58,13 +58,12 @@
     "bytes": 21417904
   },
   "map": {
-    "version": "v1.8.3",
-    "build": "d7adfefe",
+    "version": "v1.8.4",
+    "build": "85aa3fc8",
     "notes": [
-      "存档修改器支持自动发现 8766~8770 端口的 xnavi，8766 被占用时不再断连",
-      "补齐公告弹窗、隐藏界面与小窗展开按钮的英文双语本地化",
-      "存档上传指引补充大师模式 6/7 号槽位说明",
-      "装备卡片反查营地刷点优先对齐档位数据源 `BOTW_TIER_CAMPS`"
+      "新增 DLC 神庙橙色图标与独立显示开关",
+      "统一 DLC 橙色、大师模式红色与普通黄色渐进配色",
+      "更新公告弹窗精简为仅展示最新 3 个版本"
     ],
     "files": [
       {
@@ -74,13 +73,13 @@
       },
       {
         "p": "assets/icons/chest_dlc.png",
-        "h": "1bc33f989245a774e95da37d176bfb4fe84bb8d85b0681b94f36e6657970c5f4",
-        "s": 15403
+        "h": "f47697518423b90d6d24d178e668cac5a21862b7a8bf915361e84c704429d64d",
+        "s": 32690
       },
       {
         "p": "assets/icons/chest_hard.png",
-        "h": "ac7e6ab7765de83801616802e2a16222e4f818b1a6661ee8265476e6a5180cce",
-        "s": 11743
+        "h": "672c8c6f1fe6a398ee8e501b4b98e5f64edb2d91bdc81988d9022553825bc134",
+        "s": 25098
       },
       {
         "p": "assets/icons/chest_normal.png",
@@ -349,8 +348,8 @@
       },
       {
         "p": "assets/icons/quest_dlc.png",
-        "h": "881caa0b5042c20f9aefc2d903d75f55438c2190a9610c9b1c8688771da12d9d",
-        "s": 16911
+        "h": "df562152f3972dcc5e53f0abc265cd8f3439b46c448a1713ca32dc9c53d0e982",
+        "s": 38639
       },
       {
         "p": "assets/icons/quest_main.png",
@@ -366,6 +365,11 @@
         "p": "assets/icons/quest_side.png",
         "h": "64c0ad6b7f80f7a14c254eaa4919661e93c8dd9ee216016cc179afcbb7decbc7",
         "s": 11335
+      },
+      {
+        "p": "assets/icons/shrine_dlc.png",
+        "h": "e3e0bd385027cbc882ce0eeeef088b4685fb13dac30f00b9bf8d31cc3063559b",
+        "s": 1520
       },
       {
         "p": "assets/korok/Korok001.jpg",
@@ -5239,8 +5243,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "84a1aa1c8bf78cea3b54cda0b4f6f6aa9f19f15cb8ea0f16f9b91153dbc3f633",
-        "s": 77492
+        "h": "09c978604725eaa6f38208c0df1533afcc9f3dd84919111eb6edb2b559120ee5",
+        "s": 77488
       },
       {
         "p": "data/armors.js",
@@ -5379,8 +5383,8 @@
       },
       {
         "p": "index.html",
-        "h": "15e4dcaf5e7c560403608d3680f819c39ee0ec87cb54ef5ddfa8aac6fbb6d984",
-        "s": 29772
+        "h": "9da56d757dce04ebb02a063d03017310dab65e73d626b545ccb17e520dfc090e",
+        "s": 29773
       },
       {
         "p": "js/adv-settings.js",
@@ -5399,8 +5403,8 @@
       },
       {
         "p": "js/chest.js",
-        "h": "0059c723166baa0862365b87dcf729a7bdf9280b71372c1c55b0444e649cef06",
-        "s": 47184
+        "h": "7eadf56e89029f1856c8ecac3184a4a2f9f88418e77113861f1923921baaed57",
+        "s": 47048
       },
       {
         "p": "js/data.js",
@@ -5454,8 +5458,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "83e474b2083ad226f5d4017e1035e381a89439825b1e2daa6556d2ac6a915cd7",
-        "s": 102172
+        "h": "75b5e9e30f5a8462a4db5d4d0092ef5ff94b771f14bb5a43561dd48f590e07f9",
+        "s": 102614
       },
       {
         "p": "js/materials.js",
@@ -5474,13 +5478,13 @@
       },
       {
         "p": "js/quest/quest-card.js",
-        "h": "11d331b2e7e6b3ec16edc861177a3d7c04ab04cdc460bc734044277fc435560d",
-        "s": 39443
+        "h": "03b4d7d38e46a6968c680ffabef7f4722ae793e048ba871f730b371fa43a1e0c",
+        "s": 39311
       },
       {
         "p": "js/quest/quest-data.js",
-        "h": "c7896436b19f82c0774e6e187b989484e67076265befe1e36cbf3dff2cf099c3",
-        "s": 4341
+        "h": "a445b94ff54ca8f27f4874fd159d51d6fe9d66b95abffa01eb154f1e24affe9b",
+        "s": 4371
       },
       {
         "p": "js/quest/quest-done.js",
@@ -5519,8 +5523,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "0c2856e9db0fd54d0ca5e104d79b5af2ee40ab0489764b77c4a258fc50f44c9c",
-        "s": 112278
+        "h": "241ad02bf77a0ad2d328d86a89e284b1d04f7bedab8247c4beb41f25fd059622",
+        "s": 112280
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6258,8 +6262,8 @@
         "s": 14688
       }
     ],
-    "count": 1238,
-    "bytes": 13154119,
+    "count": 1239,
+    "bytes": 13208212,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

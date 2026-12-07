@@ -20,13 +20,26 @@
 
 ---
 
+## [BOTWmap v1.8.4] - 2026-12-07 DLC 橙色与大师模式红色渐进配色、DLC 神庙独立开关与公告精简
+
+> **摘要（Release 正文用这几条）**
+> - 新增 DLC 神庙橙色图标与独立显示开关
+> - 统一 DLC 橙色、大师模式红色与普通黄色渐进配色
+> - 更新公告弹窗精简为仅展示最新 3 个版本
+
+- **图标与渐进配色**：新增 `app/assets/icons/shrine_dlc.png`（亮橙），重调色 `chest_dlc.png` / `quest_dlc.png` 为亮橙（`#f97316`）、`chest_hard.png` 为绯红（`#ef4444`），与普通宝箱金黄（`#f4b942`）形成黄→橙→红难度渐进；`chest.js` / `quest-data.js` / `quest-card.js` / `style.css` / `ui.js` 全站徽章与装备卡大师芯片同步闭环，图标加 `?v=2` 破缓存。
+- **DLC 神庙独立开关**：`map.js` 新增 `shrine_dlc` 图层配置与 `_layerKey()` 路由（零改动 `data.js` 原 `cat`）；`ui.js` 探索收集组拆出本篇神庙（120）与 DLC 神庙（16）两行，带老缓存一次性自动迁移（`botwmap.migr.shrineDlc.v1`）。
+- **公告与发布门禁**：`ui.js` 公告弹窗限制 `.slice(0, 3)` 仅展示最新 3 版；`xnavi-rc/tools/gen_manifest.py` 新增 `lint_notes()` 摘要块字数与反引号提示；`index.html` 静态资源 `?v=` 已 bump。
+
+---
+
 ## [BOTWmap v1.8.3] - 2026-12-07 存档修改器多端口发现、英文界面补齐与数据源对齐
 
 > **摘要（Release 正文用这几条）**
-> - 存档修改器支持自动发现 8766~8770 端口的 xnavi，8766 被占用时不再断连
-> - 补齐公告弹窗、隐藏界面与小窗展开按钮的英文双语本地化
+> - 存档修改器支持自动发现导航端口，端口被占用时不再断连
+> - 补齐更新公告、隐藏界面与小窗展开按钮的英文界面翻译
 > - 存档上传指引补充大师模式 6/7 号槽位说明
-> - 装备卡片反查营地刷点优先对齐档位数据源 `BOTW_TIER_CAMPS`
+> - 装备卡片定位营地刷点与当前世界档位保持同步
 
 - **多端口发现与数据源**：`app/save-edit/botw-ui.js` 新增 `resolveNaviSaveUrl()` 并发探测 `8766~8770` `/pos?who=save-edit` 并校验 `app=="xnavi"`；`app/js/equip.js` `locateCampPt()` 优先查 `window.BOTW_TIER_CAMPS` 并回退 `CAMP_WEAPONS`。
 - **双语与指引**：`app/data/i18n/zh.js` / `en.js`、`app/index.html`、`app/js/live.js` 补齐 `foot.changelog`、`cl.*`、`map.cleanMode` / `map.cleanRestore` / `map.unlocated`、`side.expand` 与 `save.tip.master`（闭环 `F-017`）；`index.html` 与 `save-edit/editor.html` 静态资源 `?v=` 已 bump。
@@ -36,11 +49,11 @@
 ## [xnavi v4.0.0] - 2026-12-07 四平台合并正式版：局域网镜像抗代理、纯版本号更新判定与定位/存档加固
 
 > **摘要（Release 正文用这几条）**
-> - 修复手机镜像在 Clash TUN / 虚拟网卡环境下选错 IP 问题，并支持 `/pos` 20 秒懒刷新
-> - 优化应用内更新体验：仅线上严格新版触发提示、去括号指纹展示、更新公告弹窗防溢出滚动
-> - 加固诊断与反馈：回环自检绕过系统代理、上报补齐平台元信息、反馈增加 15 秒防连点冷却
-> - 修复 Ryujinx 大师档被高时长普通档压死的问题，加固 Savage Wind 缓存防假锁机制
-> - 接通「自动同步存档」开关与「当前存档 → 打开目录」Wails 原生绑定，小窗端口探测校验应用指纹
+> - 修复开代理时手机镜像连接异常的问题
+> - 优化应用内更新提示与公告弹窗滚动体验
+> - 修复 Ryujinx 大师模式存档识别与 PC 版定位防假锁
+> - 新增一键打开存档目录，接通自动同步存档开关
+> - 优化问题诊断与反馈提交体验
 
 - **Core 与定位加固**：`core/main.go` / `core/server.go` 复刻 `isVirtualIfaceName` / `isUsableLanIPv4` / `pickBestLanIPv4` / `currentLanURL`（跳过 Clash TUN `198.18.0.0/15`、CGNAT `100.64.0.0/10` 与虚拟网卡，20s 懒刷新，新增 `core/lan_test.go`）；`core/game_botw.go` 将 Ryujinx 并入 `mtime` 降序 + 空档过滤选档；`core/chain.go` / `tracker_savagewind.go` / `locate_loop.go` 增加 `chainCache.Verified`（确认真实移动 ≥1.5m 后落盘）与 `OnLockDropped()` 失锁清缓存；`core/control.go` / `progress.go` 接通 `POST /control {"target":"save","action":"start|stop"}` 控制后台 2s 轮询。
 - **GUI 与前端打磨**：`app.go` 新增 `OpenSaveDir` Wails 绑定（同步 `useCore.js` / `AdvancedView.vue`）；`diagnostics.go` 回环探测加 `Transport: &http.Transport{Proxy: nil}`、同步物理网卡过滤、上报补顶层 `game`/`edition`/`emulator`；`FeedbackModal.vue` 加 15s 冷却；`updater.go` 严格按 `compareVersion(remote, local) > 0` 触发更新并补 `appVersion > navLocal` 手动覆盖保护，`AdvancedView.vue` 移除 build 括号指纹；`app.css` 为 `.ver-ul` 补 `max-height: 170px; overflow-y: auto`；`overlay_types.go` `probeCorePort()` 绕代理并校验 `app == "xnavi"`；`App.vue` / `NormalView.vue` 清理死字段 `preferLocal` 并接通 `autoSave` 同步。

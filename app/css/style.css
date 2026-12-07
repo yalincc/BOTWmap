@@ -1051,12 +1051,12 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 .flow-pts .fp.fp-t-npc .num { color: var(--fd-gold); }
 .flow-pts .fp.fp-t-other .num { color: #9fc6ff; }
 
-/* 装备卡片：获取点点击高亮 + 大师模式宝箱（紫） + 野外刷新（绿） */
+/* 装备卡片：获取点点击高亮 + 大师模式宝箱（红） + 野外刷新（绿） */
 .flow-pts .fp.is-cur { border-color: var(--fd-gold); background: rgba(242,201,76,.14); }
-.flow-pts .fp.fp-hard { border-color: rgba(139,92,246,.5); }
-.flow-pts .fp.fp-hard .num { color: #b18cff; }
-.flow-pts .fp.fp-hard.is-cur { border-color: #8a5cf6; background: rgba(139,92,246,.16); }
-.eq-obtain-h.fp-hard-h { color: #b18cff; }
+.flow-pts .fp.fp-hard { border-color: rgba(239,68,68,.5); }
+.flow-pts .fp.fp-hard .num { color: #f87171; }
+.flow-pts .fp.fp-hard.is-cur { border-color: #ef4444; background: rgba(239,68,68,.16); }
+.eq-obtain-h.fp-hard-h { color: #f87171; }
 .flow-pts .fp.fp-field { border-color: rgba(52,211,153,.5); }
 .flow-pts .fp.fp-field .num { color: #34d399; }
 .flow-pts .fp.fp-field.is-cur { border-color: #10b981; background: rgba(52,211,153,.16); }
@@ -1103,7 +1103,7 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 .qcard-en { font-size: 12px; color: var(--fd-text-3); margin-bottom: 10px; word-break: break-all; }
 .q-badge-hard {
   display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: var(--fd-r-pill);
-  font-size: 10.5px; background: rgba(192,132,217,.14); border: 1px solid #8a5aa8; color: #c084d9;
+  font-size: 10.5px; background: rgba(239,68,68,.14); border: 1px solid #ef4444; color: #f87171;
 }
 .qcard-src {
   margin-top: 10px; font-size: 11px; color: var(--fd-text-4);

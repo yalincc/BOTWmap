@@ -150,7 +150,7 @@
   var SUB = { normal: normalList, dlc: dlcList, hard: hardList };
   var SUB_ORDER = ['normal', 'dlc', 'hard'];
   var SUB_NAME = { normal: '普通宝箱', dlc: 'DLC 宝箱', hard: '大师模式宝箱' };
-  var SUB_COLOR = { normal: '#f4b942', dlc: '#8a5cf6', hard: '#c084d9' };
+  var SUB_COLOR = { normal: '#f4b942', dlc: '#f97316', hard: '#ef4444' };
   var CHEST_BY_CODE = {};
   var CHEST_BY_PT = {};
   var CHEST_SEARCH = [];
@@ -258,8 +258,8 @@
   /* V1.6.2：三个子类图标（用户自制卡通图标，地图 + 侧栏统一） */
   var CHEST_ICON = {
     normal: 'assets/icons/chest_normal.png',
-    dlc: 'assets/icons/chest_dlc.png',
-    hard: 'assets/icons/chest_hard.png'
+    dlc: 'assets/icons/chest_dlc.png?v=2',
+    hard: 'assets/icons/chest_hard.png?v=2'
   };
   var chestImgs = {};
   SUB_ORDER.forEach(function (s) { var im = new Image(); im.src = CHEST_ICON[s]; chestImgs[s] = im; });
@@ -596,11 +596,9 @@
     var attr = attrOf(it.content);
     var badgeHtml = '';
     if (entry.hard) {
-      badgeHtml = '<span class="q-badge-hard" style="background:rgba(192,132,217,.16);border-color:#8a5aa8;color:#c084d9">' + (isEn ? 'Master Mode · Sky Island' : '大师模式·浮岛平台') + '</span>';
-    } else if (attr === 'DLC1') {
-      badgeHtml = '<span class="q-badge-hard" style="background:rgba(139,92,246,.16);border-color:#8a5cf6;color:#b18cff">DLC1</span>';
-    } else if (attr === 'DLC2') {
-      badgeHtml = '<span class="q-badge-hard" style="background:rgba(216,178,92,.16);border-color:#c9a04e;color:#eac27e">DLC2</span>';
+      badgeHtml = '<span class="q-badge-hard" style="background:rgba(239,68,68,.16);border-color:#ef4444;color:#f87171">' + (isEn ? 'Master Mode · Sky Island' : '大师模式·浮岛平台') + '</span>';
+    } else if (attr === 'DLC1' || attr === 'DLC2') {
+      badgeHtml = '<span class="q-badge-hard" style="background:rgba(249,115,22,.16);border-color:#f97316;color:#fb923c">' + attr + '</span>';
     } else if (attr === '联动') {
       badgeHtml = '<span class="q-badge-hard" style="background:rgba(126,200,169,.16);border-color:#4e9c7c;color:#7ec8a9">' + (isEn ? 'Collab' : '联动') + '</span>';
     } else if (attr === '特典') {

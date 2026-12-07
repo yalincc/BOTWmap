@@ -65,7 +65,7 @@
 
 ## 版本
 
-网页版 **v1.8.3**；导航程序 xnavi 版本独立（Latest：`xnavi-v4.0.0`，见 [Releases](https://github.com/yalincc/BOTWmap/releases)）。更新明细见 [CHANGELOG.md](CHANGELOG.md)。
+网页版 **v1.8.4**；导航程序 xnavi 版本独立（Latest：`xnavi-v4.0.0`，见 [Releases](https://github.com/yalincc/BOTWmap/releases)）。更新明细见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 免责声明
 
