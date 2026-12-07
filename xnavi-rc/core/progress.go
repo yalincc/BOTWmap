@@ -295,6 +295,9 @@ func (w *progressWatcher) loop() {
 	var lastScanModT time.Time
 	for {
 		time.Sleep(2 * time.Second)
+		if !saveEnabled.Load() {
+			continue
+		}
 		plat := activeSavePlatform()
 		if plat == nil {
 			continue

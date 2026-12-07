@@ -79,7 +79,7 @@ const LIVE = (() => {
       const sc = document.getElementById('sideCollapse');
       if (sb) { sb.classList.add('collapsed'); sb.classList.remove('open'); }
       document.body.classList.add('sidebar-collapsed');
-      if (sc) sc.textContent = '展开 ›';
+      if (sc) sc.textContent = (window.I18N && window.I18N.t('side.expand')) || '展开 ›';
       const st = document.createElement('style');
       st.textContent = [
         'body.botw-mini-mode #infoCard,body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
@@ -127,12 +127,12 @@ const LIVE = (() => {
       dock.id = 'cleanBottomDock';
       cleanCoordEl = document.createElement('span');
       cleanCoordEl.id = 'cleanCoordBar';
-      cleanCoordEl.textContent = '未定位';
+      cleanCoordEl.textContent = (window.I18N && window.I18N.t('map.unlocated')) || '未定位';
       rbtn = document.createElement('button');
       rbtn.id = 'cleanRestoreBtn';
       rbtn.type = 'button';
       rbtn.textContent = '👁';
-      rbtn.title = '恢复界面';
+      rbtn.title = (window.I18N && window.I18N.t('map.cleanRestore')) || '恢复界面';
       dock.appendChild(cleanCoordEl);
       dock.appendChild(rbtn);
       document.body.appendChild(dock);
@@ -149,7 +149,7 @@ const LIVE = (() => {
     const el = document.getElementById('cleanCoordBar');
     if (!el) return;
     if (!L || !L.online || L.gx == null) {
-      el.textContent = '未定位';
+      el.textContent = (window.I18N && window.I18N.t('map.unlocated')) || '未定位';
       return;
     }
     el.textContent = `${Math.round(L.gx)}, ${Math.round(L.gy)}, ${Math.round(L.gz)}`;

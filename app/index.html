@@ -78,7 +78,7 @@
         <button id="btnSaveLoad" type="button" title="读取本机 Ryujinx/Cemu 的 game_data.sav，解析收集进度（文件仅在本机内存处理）" data-i18n="save.loadBtn" data-i18n-title="save.loadBtn.title">📂 加载存档</button>
         <!-- V1.7.2 存档区精简：修改存档由独立整行收为 18px 圆形小图标，位于「加载存档」与「?」之间；悬停出提示气泡 -->
         <span class="su-edit-wrap">
-          <button id="btnSaveEdit" type="button" class="su-edit" aria-label="修改本地存档" title="修改本地存档" data-i18n-aria="save.editBtn" data-i18n-title="save.editBtn" onclick="window.open('save-edit/editor.html?v=12','_blank')">🛠</button>
+          <button id="btnSaveEdit" type="button" class="su-edit" aria-label="修改本地存档" title="修改本地存档" data-i18n-aria="save.editBtn" data-i18n-title="save.editBtn" onclick="window.open('save-edit/editor.html?v=13','_blank')">🛠</button>
           <span class="su-edit-tip" id="suEditTip" data-i18n="save.editBtn">修改本地存档</span>
         </span>
         <span class="su-help" id="suHelp" tabindex="0" role="button" aria-label="存档在哪里" data-i18n-aria="save.help">?</span>
@@ -89,12 +89,13 @@
         <div class="su-tip-sub" data-i18n-html="save.tip.ryuSub">进入游戏 ID 目录 <code>0000000000000008\0</code> 后还有一层存档槽文件夹（0、1、2…），挑文件修改时间最新的 <code>game_data.sav</code>；找不到时 Win+R 输入 <code>%APPDATA%\Ryujinx\bis\user\save</code> 逐步进入。</div>
         <div data-i18n-html="save.tip.cemu">Cemu（Wii U）：<br><code>%APPDATA%\Cemu\mlc01\usr\save\00050000\101c9300\user\80000001\1\game_data.sav</code></div>
         <div class="su-tip-sub" data-i18n-html="save.tip.cemuSub">同样先进入存档槽文件夹（0、1、2…）再挑 <code>game_data.sav</code>；<code>101c9300</code> 为日版（中文补丁一般基于日版 rom），美版 <code>101c9400</code>、欧版 <code>101c9500</code>。文件只在浏览器内解析，不会上传。</div>
+        <div class="su-tip-sub" data-i18n-html="save.tip.master">大师模式存档位于 <code>6</code>、<code>7</code> 号槽文件夹（普通模式为 <code>0</code>~<code>5</code> 号槽）。</div>
       </div>
       <input type="file" id="saveFile" accept=".sav" hidden>
     </div>
 
     <footer class="side-foot">
-      <p class="foot-version"><span>BOTWMAP 1.8.2 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告">📢 更新公告</button></p>
+      <p class="foot-version"><span>BOTWMAP 1.8.3 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告" data-i18n="foot.changelog" data-i18n-title="foot.changelog.title">📢 更新公告</button></p>
       <p>GitHub <a href="https://github.com/yalincc/BOTWmap" target="_blank" rel="noopener">https://github.com/yalincc/BOTWmap</a></p>
     </footer>
   </aside>
@@ -116,7 +117,7 @@
       <button id="zoomFit" title="重置视图" data-i18n-title="map.zoomFit">⌂</button>
       <button id="btnFollow" class="live-follow" title="开启后视图跟随玩家位置" data-i18n-title="map.follow">🎯</button>
       <button id="btnMirror" class="live-follow" title="手机镜像：同一 WiFi 下扫码，手机/iPad 打开同一地图" data-i18n-title="map.mirror">📱</button>
-      <button id="btnClean" class="live-follow" title="隐藏界面（只留地图）">👁</button>
+      <button id="btnClean" class="live-follow" title="隐藏界面（只留地图）" data-i18n-title="map.cleanMode">👁</button>
     </div>
 
     <!-- 底部浮动工具栏（靠左贴侧栏，对齐 TOTKmap） -->
@@ -374,18 +375,18 @@
 <div id="changelogModal" class="cl-modal hidden" role="dialog" aria-modal="true" aria-labelledby="clTitle">
   <div class="cl-card">
     <div class="cl-head">
-      <h3 id="clTitle">🎉 版本更新公告</h3>
-      <button type="button" id="clClose" class="cl-close" aria-label="关闭" title="关闭">×</button>
+      <h3 id="clTitle" data-i18n="cl.title">🎉 版本更新公告</h3>
+      <button type="button" id="clClose" class="cl-close" aria-label="关闭" title="关闭" data-i18n-aria="cl.close" data-i18n-title="cl.close">×</button>
     </div>
     <div id="changelogBody" class="cl-body"></div>
     <div class="cl-foot">
-      <button type="button" id="clAck" class="cl-ack">我知道了</button>
+      <button type="button" id="clAck" class="cl-ack" data-i18n="cl.ack">我知道了</button>
     </div>
   </div>
 </div>
 
-<script src="data/i18n/zh.js?v=15&b=20261203"></script>
-<script src="data/i18n/en.js?v=15&b=20261127"></script>
+<script src="data/i18n/zh.js?v=16&b=20261207"></script>
+<script src="data/i18n/en.js?v=16&b=20261207"></script>
 <script src="data/i18n/quests_en.js?v=1&b=1641016"></script>
 <script src="js/i18n.js?v=4&b=1641016"></script>
 <script src="js/data.js?v=6&b=1641016"></script>
@@ -406,12 +407,12 @@
 <script src="js/map.js?v=63&b=20261203"></script>
 <script src="js/card-layout.js?v=10&b=20261201"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
-<script src="js/ui.js?v=99&b=20261203"></script>
+<script src="js/ui.js?v=100&b=20261207"></script>
 <script src="js/main.js?v=13&b=20261203"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=1&b=20261122"></script>
 <script src="voice/voice-nav.js?v=5&b=20261122"></script>
-<script src="js/live.js?v=47&b=20261203"></script>
+<script src="js/live.js?v=48&b=20261207"></script>
 <script src="data/quest_save.js?v=2&b=1641016"></script>
 <!-- P4b：武器收集查找表（IsGet_Weapon 190 条，save_upload.js 反查；其余大表按需加载） -->
 <script src="data/weapon_collect_save.js?v=2&b=1641016"></script>
@@ -430,7 +431,7 @@
 <script src="data/weapons.js?v=1&b=1641016"></script>
 <script src="data/armors.js?v=1&b=1641016"></script>
 <script src="data/camp_weapons.js?v=1&b=1641016"></script>
-<script src="js/equip.js?v=44&b=20261203"></script>
+<script src="js/equip.js?v=45&b=20261207"></script>
 <!-- V1.6.1：DLC / 大师模式宝箱层（数据在前，模块在后） -->
 <script src="data/chests.js?v=4&b=1641016"></script>
 <!-- 触发型宝箱查表（狗狗/DLC埋藏/联动/大树，非常驻；生成器 source/build_chest_trigger.js） -->

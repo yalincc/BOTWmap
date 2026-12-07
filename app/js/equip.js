@@ -345,12 +345,13 @@
     }
   }
 
-  /* P4a：装备卡片营地条目 → CAMP_WEAPONS 反查该 (actor, 武器) 的首个刷点像素坐标。
-     CAMP_WEAPONS.all 每条 = {i, m, w(武器key数组), loc(像素坐标), f, t, a(actor), hot?} */
+  /* P4a：装备卡片营地条目 → 优先查 BOTW_TIER_CAMPS（对齐档位体系），回退 CAMP_WEAPONS 反查首个刷点像素坐标。 */
   function locateCampPt(it, idx) {
     var c = it.camps && it.camps[idx];
     if (!c || !c.a) return null;
-    var CW = (typeof CAMP_WEAPONS !== 'undefined') ? CAMP_WEAPONS : null;
+    var CW = (typeof window !== 'undefined' && window.BOTW_TIER_CAMPS && window.BOTW_TIER_CAMPS.all && window.BOTW_TIER_CAMPS.all.length)
+      ? window.BOTW_TIER_CAMPS
+      : ((typeof CAMP_WEAPONS !== 'undefined') ? CAMP_WEAPONS : null);
     if (!CW || !CW.all) return null;
     for (var i = 0; i < CW.all.length; i++) {
       var camp = CW.all[i];

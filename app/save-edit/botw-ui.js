@@ -1314,11 +1314,34 @@
   }
 
   /* ================= xnavi 最新存档 ================= */
-  function naviSaveUrl() {
-    if (location.protocol === 'file:') return null;
+  var NAVI_PORTS = [8766, 8767, 8768, 8769, 8770];
+
+  function resolveNaviSaveUrl() {
+    if (location.protocol === 'file:') return Promise.resolve(null);
     // 由 xnavi 自己托管 /botw/ 时，同源 /save 最稳（端口被顺延也能用）
-    if (location.pathname.indexOf('/botw/') === 0 || location.port === '8766') return '/save';
-    return 'http://127.0.0.1:8766/save';
+    if (location.pathname.indexOf('/botw/') === 0 || NAVI_PORTS.indexOf(Number(location.port)) >= 0) {
+      return Promise.resolve('/save');
+    }
+    // 在线版打开时：并发探测 8766~8770，按 app=="xnavi" 指纹找到真实端口
+    var probes = NAVI_PORTS.map(function (port) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 1200) : null;
+      return fetch('http://127.0.0.1:' + port + '/pos?who=save-edit', {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) {
+        if (!r.ok) return null;
+        return r.json().then(function (j) {
+          return (j && (!j.app || j.app === 'xnavi')) ? ('http://127.0.0.1:' + port + '/save') : null;
+        });
+      }).catch(function () { return null; }).finally(function () { if (t) clearTimeout(t); });
+    });
+    return Promise.all(probes).then(function (urls) {
+      for (var i = 0; i < urls.length; i++) {
+        if (urls[i]) return urls[i];
+      }
+      return 'http://127.0.0.1:8766/save';
+    });
   }
 
   function setNaviBusy(on) {
@@ -1331,9 +1354,8 @@
   }
 
   function loadFromNavi() {
-    var url = naviSaveUrl();
     var notice = $('naviNotice');
-    if (!url) {
+    if (location.protocol === 'file:') {
       if (notice) notice.classList.remove('hidden');
       toast('当前是 file://，不能连本机 xnavi；请用 http://127.0.0.1:8766/botw/save-edit/editor.html 打开。', true, 6500);
       return;
@@ -1341,9 +1363,12 @@
     if (notice) notice.classList.add('hidden');
     setNaviBusy(true);
     toast('正在向 xnavi 要最新存档…', false, 4000);
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
-    fetch(url + '?t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+    var timer = null;
+    resolveNaviSaveUrl().then(function (url) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
+      return fetch(url + '?t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+    })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         var path = '';

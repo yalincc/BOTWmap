@@ -64,6 +64,12 @@ if (-not $SkipBuild) {
         if ($LASTEXITCODE -ne 0) { throw "gui 单测失败" }
         & wails build -skipbindings
         if ($LASTEXITCODE -ne 0) { throw "wails build 失败（禁止用 go build 替代）" }
+        $iconCheck = Join-Path $repoDir "tools\check-exe-icon.py"
+        $icoFile   = Join-Path $rcDir "build\windows\icon.ico"
+        if ((Test-Path $iconCheck) -and (Test-Path $icoFile)) {
+            & python $iconCheck (Join-Path $rcDir "build\bin\xnavi.exe") $icoFile
+            if ($LASTEXITCODE -ne 0) { throw "xnavi.exe 图标校验失败！" }
+        }
     } finally { Pop-Location }
 } else {
     Write-Host "=== [2/6] 跳过编译（-SkipBuild） ===" -ForegroundColor Yellow
@@ -159,7 +165,7 @@ if with_map:
 "@
 
 $withMapFlag = if ($WithMap) { "1" } else { "0" }
-& python -c $packScript $stageDir $navZip $pkgZip (Join-Path $repoDir "app") $withMapFlag
+$packScript | & python - $stageDir $navZip $pkgZip (Join-Path $repoDir "app") $withMapFlag
 if ($LASTEXITCODE -ne 0) { throw "打包 ZIP 失败" }
 
 Write-Host "=== [5/6] 生成更新清单（自动提取 CHANGELOG 摘要 + build 指纹） ===" -ForegroundColor Cyan
@@ -185,14 +191,52 @@ if ($MapVersion) {
 if ($LASTEXITCODE -ne 0) { throw "生成清单失败" }
 
 if ($SyncSite) {
-    Write-Host "=== 同步清单与 blob 到 app/update/ ===" -ForegroundColor Cyan
+    Write-Host "=== 同步清单与 blob 到 app/update/（保留未更新段 + 清理孤儿 blob） ===" -ForegroundColor Cyan
     $siteUpd   = Join-Path $repoDir "app\update"
     $siteFiles = Join-Path $siteUpd "files"
     New-Item -ItemType Directory -Path $siteFiles -Force | Out-Null
-    Copy-Item (Join-Path $updOut "manifest.json") (Join-Path $siteUpd "manifest.json") -Force
-    Get-ChildItem (Join-Path $updOut "files") -File | ForEach-Object {
-        Copy-Item $_.FullName (Join-Path $siteFiles $_.Name) -Force
-    }
+    $syncScript = @"
+import json, os, shutil, sys
+
+upd_out, site_upd = sys.argv[1:3]
+src_man = os.path.join(upd_out, "manifest.json")
+dst_man = os.path.join(site_upd, "manifest.json")
+src_files = os.path.join(upd_out, "files")
+dst_files = os.path.join(site_upd, "files")
+
+new_man = json.load(open(src_man, encoding="utf-8"))
+if os.path.isfile(dst_man):
+    old_man = json.load(open(dst_man, encoding="utf-8"))
+    for sec in ("map", "tiles"):
+        if sec not in new_man and sec in old_man:
+            new_man[sec] = old_man[sec]
+            print(f"[preserve] kept existing '{sec}' section from site manifest")
+
+with open(dst_man, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(new_man, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+
+if os.path.isdir(src_files):
+    for fn in os.listdir(src_files):
+        sp = os.path.join(src_files, fn)
+        if os.path.isfile(sp):
+            shutil.copy2(sp, os.path.join(dst_files, fn))
+
+keep = {e["h"] for sec in ("nav", "map") if sec in new_man for e in new_man[sec].get("files", []) if "h" in e}
+keep.add(".gitattributes")
+removed = 0
+removed_bytes = 0
+for fn in os.listdir(dst_files):
+    fp = os.path.join(dst_files, fn)
+    if os.path.isfile(fp) and fn not in keep:
+        removed_bytes += os.path.getsize(fp)
+        os.remove(fp)
+        removed += 1
+if removed:
+    print(f"[cleanup] removed {removed} orphan blob(s) ({removed_bytes/1048576:.2f} MB)")
+"@
+    $syncScript | & python - $updOut $siteUpd
+    if ($LASTEXITCODE -ne 0) { throw "同步站点清单失败" }
 }
 
 Write-Host "=== [6/6] 自动自检（ZIP 完整性 + 禁止运行期垃圾 + 清单/blob/exe 哈希一致） ===" -ForegroundColor Cyan
@@ -201,7 +245,8 @@ import hashlib, json, os, sys, zipfile
 
 upd_dir, stage_dir, nav_zip, pkg_zip, with_map = sys.argv[1:6]
 with_map = (with_map == "1")
-FORBIDDEN = ("status.json", "chain_cache", ".log", ".update/", "app/update/")
+FORBIDDEN = ("status.json", "chain_cache", "known_", "overlay_config.json", "ui_prefs.json", ".shared_l1_hash", ".log", ".update/", "app/update/")
+FORBIDDEN_PREFIX = ("profiles/",)
 
 def check_zip(zp):
     with zipfile.ZipFile(zp, "r") as z:
@@ -213,6 +258,9 @@ def check_zip(zp):
             for pat in FORBIDDEN:
                 if pat in low:
                     raise SystemExit(f"ZIP 混入禁止文件: {zp} -> {name}")
+            for pre in FORBIDDEN_PREFIX:
+                if low.startswith(pre):
+                    raise SystemExit(f"ZIP 混入禁止目录: {zp} -> {name}")
     print(f"ZIP OK: {os.path.basename(zp)}")
 
 check_zip(nav_zip)
@@ -233,7 +281,7 @@ for e in man["nav"]["files"]:
 print(f"MANIFEST OK: nav={man['nav']['version']} build={man['nav'].get('build')} files={man['nav']['count']} notes={len(man['nav'].get('notes', []))}")
 "@
 
-& python -c $verifyScript $updOut $stageDir $navZip $pkgZip $withMapFlag
+$verifyScript | & python - $updOut $stageDir $navZip $pkgZip $withMapFlag
 if ($LASTEXITCODE -ne 0) { throw "发布产物自检未通过！" }
 
 Write-Host "`n全部完成！产物位于 $relDir，清单位于 $updOut" -ForegroundColor Green

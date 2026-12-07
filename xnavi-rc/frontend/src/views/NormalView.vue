@@ -5,7 +5,7 @@ import { EDITION, stateDef, regionOf } from '../composables/states'
 import * as core from '../composables/useCore'
 
 const emit = defineEmits(['open-logs'])
-const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true,"tipsRotate":true}'))
+const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"autoUpdate":true,"tipsRotate":true}'))
 
 const fam = computed(() => core.family.value || 'emu')
 const def = computed(() => stateDef(core.phase.value, fam.value))

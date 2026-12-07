@@ -772,9 +772,25 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.2';
+  const APP_VERSION = '1.8.3';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.3',
+      date: '2026-12-07',
+      zh: [
+        '存档修改器支持自动发现导航端口，端口被占用时不再断连',
+        '补齐更新公告、隐藏界面与小窗展开按钮的英文界面翻译',
+        '存档上传指引补充大师模式 6/7 号槽位说明',
+        '装备卡片定位营地刷点与当前世界档位保持同步'
+      ],
+      en: [
+        'Save Editor now auto-discovers xnavi ports when port 8766 is busy',
+        'Completed English localization for Changelog, Clean UI, and mini-map controls',
+        'Added Master Mode slot 6/7 tip in the save upload guide',
+        'Equipment card camp lookup now aligns with active world-tier camp data'
+      ]
+    },
     {
       ver: 'v1.8.2',
       date: '2026-12-03',

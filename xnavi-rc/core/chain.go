@@ -61,13 +61,14 @@ type chainLock struct {
 func (c chainLock) absSlot() uintptr  { return chainGuestBase + c.SlotOff }
 func (c chainLock) absSlot2() uintptr { return chainGuestBase + c.Slot2Off }
 
-// chainCache 落盘的定位缓存。指纹一致时可直接秒锁，不必重扫。
+// chainCache 落盘的定位缓存。指纹一致且经真实移动验证后可直接秒锁，不必重扫。
 type chainCache struct {
 	Fingerprint string  `json:"fingerprint"`
 	SlotOff     uintptr `json:"slotOff"`
 	Slot2Off    uintptr `json:"slot2Off"`
 	Field       uintptr `json:"field"`
 	ObjHint     uintptr `json:"objHint"`
+	Verified    bool    `json:"verified"` // 仅在确认玩家真实移动后才置 true 并落盘，防假锁写死缓存
 	SavedAt     string  `json:"savedAt"`
 	Note        string  `json:"note"`
 }

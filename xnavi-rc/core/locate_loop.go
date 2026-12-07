@@ -138,6 +138,9 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 		verified = p.VerifyMode() == verifySkip
 		pingPong, hasPrev2 = 0, false
 		healthFail = 0
+		if ld, ok := p.(interface{ OnLockDropped() }); ok {
+			ld.OnLockDropped()
+		}
 		goUnlocked(reason)
 	}
 

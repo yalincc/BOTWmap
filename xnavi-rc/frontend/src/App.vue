@@ -69,10 +69,13 @@ function applyCustom() {
 }
 
 // ---------- 开关（即时生效，先落本地） ----------
-const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"preferLocal":true,"autoUpdate":true,"tipsRotate":true}'))
+const opts = ref(JSON.parse(localStorage.getItem('xnavi.opts') || '{"autoMap":true,"autoSave":true,"autoUpdate":true,"tipsRotate":true}'))
 function setOpt(k) {
   localStorage.setItem('xnavi.opts', JSON.stringify(opts.value))
   window.dispatchEvent(new CustomEvent('xnavi-opts'))
+  if (k === 'autoSave') {
+    core.setSaveSync(opts.value.autoSave !== false)
+  }
   showToast('已保存')
 }
 

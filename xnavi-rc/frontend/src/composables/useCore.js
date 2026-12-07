@@ -213,15 +213,41 @@ export async function ensureFreshStart() {
   mapArmed = false
 }
 
+// syncAutoSaveOpt 把本地保存的「自动同步存档」开关同步给 core 的 /control。
+async function syncAutoSaveOpt() {
+  let enabled = true
+  try {
+    const o = JSON.parse(localStorage.getItem('xnavi.opts') || '{}')
+    enabled = o.autoSave !== false
+  } catch (e) { /* 忽略 */ }
+  await setSaveSync(enabled)
+}
+
+export async function setSaveSync(enabled) {
+  if (!api.value && !(await discover())) return false
+  try {
+    await jpost('/control', { target: 'save', action: enabled ? 'start' : 'stop' })
+    return true
+  } catch (e) {
+    return false
+  }
+}
+
 // startCore 拉起 core 并等它就绪。GUI 启动时不调用，只有用户点定位才走这里。
 async function startCore() {
-  if (api.value && await discover()) return true
+  if (api.value && await discover()) {
+    await syncAutoSaveOpt()
+    return true
+  }
   const w = window
   if (!w.go?.main?.App?.StartCore) return false   // 浏览器调试态没有 core，直接失败
   try { await w.go.main.App.StartCore() } catch (e) { /* 下面重试兜底 */ }
   for (let i = 0; i < 24; i++) {
     await new Promise(r => setTimeout(r, 250))
-    if (await discover()) return true
+    if (await discover()) {
+      await syncAutoSaveOpt()
+      return true
+    }
   }
   return false
 }
@@ -300,7 +326,14 @@ export async function rescan(x, z) {
 }
 
 export async function openSaveDir() {
-  if (api.value) await fetch(api.value + '/open-save', { cache: 'no-store' })
+  if (window.go?.main?.App?.OpenSaveDir) {
+    try { return await window.go.main.App.OpenSaveDir(saveInfo.save || '') } catch (e) { /* 回退 HTTP */ }
+  }
+  if (api.value) {
+    await fetch(api.value + '/open-save', { cache: 'no-store' })
+    return ''
+  }
+  return '未检测到存档'
 }
 
 // ---- 日志：Wails 环境才有 Go 绑定；浏览器调试时为空 ----

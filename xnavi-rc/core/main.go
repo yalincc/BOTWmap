@@ -226,7 +226,11 @@ func main() {
 			logInfo("owned ports: %s", joinPorts(owned))
 		}
 	}
+	lanURLMu.Lock()
+	lanURLTLS = tlsMode
 	lanURL = makeLanURL(port, currentGame.Name(), tlsMode) // 手机镜像 URL（/pos.lanUrl 供网页二维码面板读取）
+	lanURLUpdatedAt = time.Now()
+	lanURLMu.Unlock()
 
 	// 单一状态机：唯一写 lock.addr 的 goroutine
 	go stateMachine()
@@ -407,12 +411,7 @@ func defaultRouteIPv4() string {
 // makeLanURL 构造移动端镜像 URL：http(s)://<IP>:<port>/botw/?follow=1&game=<game>
 // v3.1.0：tlsMode 时输出 https（手机镜像页 secure context，wakeLock 防息屏生效）。
 func makeLanURL(port int, game string, tlsMode bool) string {
-	ip := defaultRouteIPv4()
-	if ip == "" {
-		if ips := lanIPv4s(); len(ips) > 0 {
-			ip = ips[0]
-		}
-	}
+	ip := pickBestLanIPv4()
 	if ip == "" {
 		return ""
 	}
@@ -423,7 +422,141 @@ func makeLanURL(port int, game string, tlsMode bool) string {
 	return fmt.Sprintf("%s://%s:%d/botw/?follow=1&game=%s", scheme, ip, port, game)
 }
 
-// lanIPv4s 列出本机非回环 IPv4 地址（移动端局域网镜像 URL 用）
+type lanCandidate struct {
+	iface string
+	ip    net.IP
+}
+
+// isVirtualIfaceName 过滤 Clash TUN / WSL / Docker / 虚拟机 / VPN 等常见虚拟网卡。
+func isVirtualIfaceName(name string) bool {
+	low := strings.ToLower(strings.TrimSpace(name))
+	if low == "" {
+		return false
+	}
+	keywords := []string{
+		"clash", "mihomo", "flclash", "sing-box", "nekobox", "meta",
+		"wintun", "utun", "tun", "tap", "wireguard", "tailscale", "zerotier",
+		"vethernet", "hyper-v", "wsl", "docker", "vmware", "vmnet",
+		"virtualbox", "vbox", "loopback", "hamachi", "radmin", "npcap",
+		"bluetooth", "isatap", "teredo", "vpn", "nordlynx", "clashmeta",
+	}
+	for _, kw := range keywords {
+		if strings.Contains(low, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+// isUsableLanIPv4 判断 IPv4 是否适合作为局域网镜像地址（排除回环、链路本地、Clash TUN 198.18/15、CGNAT 100.64/10）。
+func isUsableLanIPv4(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	v4 := ip.To4()
+	if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() || v4.IsLinkLocalMulticast() || v4.IsUnspecified() {
+		return false
+	}
+	// Clash / Mihomo TUN 默认网段 198.18.0.0/15
+	if v4[0] == 198 && (v4[1] == 18 || v4[1] == 19) {
+		return false
+	}
+	// Tailscale / 运营商 CGNAT 100.64.0.0/10
+	if v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
+		return false
+	}
+	return true
+}
+
+// lanCandidateScore 数值越小越优先：真实私网（192.168 > 172.16/12 > 10/8）且 WLAN/以太网优先。
+func lanCandidateScore(c lanCandidate) int {
+	v4 := c.ip.To4()
+	score := 100
+	if v4 != nil {
+		switch {
+		case v4[0] == 192 && v4[1] == 168:
+			score = 10
+		case v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31:
+			score = 20
+		case v4[0] == 10:
+			score = 30
+		default:
+			score = 50
+		}
+	}
+	low := strings.ToLower(c.iface)
+	if strings.Contains(low, "wi-fi") || strings.Contains(low, "wifi") || strings.Contains(low, "wlan") || strings.Contains(low, "无线") {
+		score -= 5
+	} else if strings.Contains(low, "ethernet") || strings.Contains(low, "以太网") || strings.Contains(low, "本地连接") {
+		score -= 3
+	}
+	return score
+}
+
+func selectBestLanIP(cands []lanCandidate, defIP string) string {
+	if defIP != "" {
+		for _, c := range cands {
+			if c.ip.String() == defIP {
+				return defIP
+			}
+		}
+	}
+	if len(cands) == 0 {
+		return ""
+	}
+	best := cands[0]
+	bestScore := lanCandidateScore(best)
+	for _, c := range cands[1:] {
+		if sc := lanCandidateScore(c); sc < bestScore {
+			best = c
+			bestScore = sc
+		}
+	}
+	return best.ip.String()
+}
+
+// pickBestLanIPv4 优先选真实物理网卡的局域网 IPv4，跳过 Clash TUN / 虚拟机等虚拟网卡。
+func pickBestLanIPv4() string {
+	defIP := defaultRouteIPv4()
+	ifas, err := net.Interfaces()
+	if err == nil {
+		var cands []lanCandidate
+		for _, ifa := range ifas {
+			if ifa.Flags&net.FlagUp == 0 || ifa.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			if isVirtualIfaceName(ifa.Name) {
+				continue
+			}
+			addrs, err := ifa.Addrs()
+			if err != nil {
+				continue
+			}
+			for _, a := range addrs {
+				var ip net.IP
+				switch v := a.(type) {
+				case *net.IPNet:
+					ip = v.IP
+				case *net.IPAddr:
+					ip = v.IP
+				}
+				if !isUsableLanIPv4(ip) {
+					continue
+				}
+				cands = append(cands, lanCandidate{iface: ifa.Name, ip: ip.To4()})
+			}
+		}
+		if picked := selectBestLanIP(cands, defIP); picked != "" {
+			return picked
+		}
+	}
+	if parsed := net.ParseIP(defIP); isUsableLanIPv4(parsed) {
+		return defIP
+	}
+	return ""
+}
+
+// lanIPv4s 列出本机可用的物理局域网 IPv4 地址（移动端局域网镜像 URL 用）
 func lanIPv4s() []string {
 	var out []string
 	ifas, err := net.Interfaces()
@@ -432,6 +565,9 @@ func lanIPv4s() []string {
 	}
 	for _, ifa := range ifas {
 		if ifa.Flags&net.FlagUp == 0 || ifa.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		if isVirtualIfaceName(ifa.Name) {
 			continue
 		}
 		addrs, err := ifa.Addrs()
@@ -446,10 +582,10 @@ func lanIPv4s() []string {
 			case *net.IPAddr:
 				ip = v.IP
 			}
-			if ip == nil || ip.IsLoopback() || ip.To4() == nil {
+			if !isUsableLanIPv4(ip) {
 				continue
 			}
-			out = append(out, ip.String())
+			out = append(out, ip.To4().String())
 		}
 	}
 	return out

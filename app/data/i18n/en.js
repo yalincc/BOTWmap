@@ -355,6 +355,18 @@ window.BOTW_I18N.en = {
   "voice.resetBtn": "Reset",
   "voice.resetToast": "Voice settings reset to default",
   "voice.toastOff": "Voice navigation OFF",
-  "voice.autoplayHint": "Browser blocked auto audio — click anywhere on the map to unlock"
+  "voice.autoplayHint": "Browser blocked auto audio — click anywhere on the map to unlock",
+
+  // Changelog / Clean UI / Master Mode Tip
+  "foot.changelog": "📢 Changelog",
+  "foot.changelog.title": "View release notes",
+  "cl.title": "🎉 Release Notes",
+  "cl.close": "Close",
+  "cl.ack": "Got it",
+  "map.cleanMode": "Hide UI (map only)",
+  "map.cleanRestore": "Restore UI",
+  "map.unlocated": "No fix",
+  "side.expand": "Expand ›",
+  "save.tip.master": "Master Mode saves are stored in slot folders <code>6</code> and <code>7</code> (Normal Mode uses slots <code>0</code>–<code>5</code>)."
 };
 

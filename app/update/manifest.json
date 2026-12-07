@@ -1,17 +1,16 @@
 {
   "schema": 1,
-  "generated": "2026-12-04T13:45:26+0800",
+  "generated": "2026-12-07T13:18:24+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.0.0-rc3",
-    "build": "62a676f6",
+    "version": "v4.0.0",
+    "build": "c1e8de14",
     "notes": [
-      "修复 Cemu `AllocationBase` 回退导致无法取锁定位的严重问题",
-      "新增原生 WebView2 无边框小地图浮窗（方形/圆形、热键、鼠标穿透、全分类同步）",
-      "新增 Cemu L0 配置单同步与 L1 扫描自学习，兼容更多游戏版本与 MOD",
-      "统一「打开地图」与小窗地图来源（优先本地离线，无本地自动回退在线）",
-      "修复更新器版本号防降级判断与更新卡片版本胶囊截断问题",
-      "修复 PC 版（Savage Wind）鼓隆城非空链表与神庙小坐标误判丢锁问题"
+      "修复手机镜像在 Clash TUN / 虚拟网卡环境下选错 IP 问题，并支持 `/pos` 20 秒懒刷新",
+      "优化应用内更新体验：仅线上严格新版触发提示、去括号指纹展示、更新公告弹窗防溢出滚动",
+      "加固诊断与反馈：回环自检绕过系统代理、上报补齐平台元信息、反馈增加 15 秒防连点冷却",
+      "修复 Ryujinx 大师档被高时长普通档压死的问题，加固 Savage Wind 缓存防假锁机制",
+      "接通「自动同步存档」开关与「当前存档 → 打开目录」Wails 原生绑定，小窗端口探测校验应用指纹"
     ],
     "files": [
       {
@@ -41,8 +40,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "1574bc4f1d7498ad8ecbc002601ab889b1001cfd2238ed29d1ae6b2a84741e81",
-        "s": 8192512
+        "h": "473267fa1f97215c482f9f65f032d8fcb7fcafdec24ab8176fd4b4808eebd567",
+        "s": 8203776
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -51,21 +50,21 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "9db3554b4b22c748e9eed01857a35f3d826302eda7ff4252fef5207643479ab5",
-        "s": 13005824
+        "h": "8f7c1f04c899b8f80beb19eb147d4a36e8da52e219eca7e6731c54a5fadeb1db",
+        "s": 13015040
       }
     ],
     "count": 8,
-    "bytes": 21397424
+    "bytes": 21417904
   },
   "map": {
-    "version": "v1.8.2",
-    "build": "590f2446",
+    "version": "v1.8.3",
+    "build": "d7adfefe",
     "notes": [
-      "修复 80ms 轮询下走路/跑步箭头朝向卡死问题，并统一模拟器与 PC 视野扇形逻辑",
-      "移除顶部通栏改为全屏地图 + 底部居中浮动工具栏（标记/语音/设置），全端统一左侧栏把手",
-      "新增小地图浮窗纯净模式（`?mini=1`）与主浏览器全分类同步（含材料懒加载与宝箱/装备/营地子类）",
-      "新增隐藏界面眼睛按钮（底部居中显示实时三维坐标胶囊），统一 `<= 720px` 隐藏手机镜像"
+      "存档修改器支持自动发现 8766~8770 端口的 xnavi，8766 被占用时不再断连",
+      "补齐公告弹窗、隐藏界面与小窗展开按钮的英文双语本地化",
+      "存档上传指引补充大师模式 6/7 号槽位说明",
+      "装备卡片反查营地刷点优先对齐档位数据源 `BOTW_TIER_CAMPS`"
     ],
     "files": [
       {
@@ -5310,8 +5309,8 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "8430f5ba82980bd1b709ede6477c0269b54db53440445e379e76db729759cac9",
-        "s": 17074
+        "h": "21f5d43e988fe05237d85c10de91787ae23c7cca0288dac174e5a23ca05736f5",
+        "s": 17584
       },
       {
         "p": "data/i18n/quests_en.js",
@@ -5320,8 +5319,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "e01bc064b6612bc6c47b94729fa6a418448bb445d9c6892b62874077e1675313",
-        "s": 17498
+        "h": "892db9907b14282bff2b9ef44ac0bcebd8b06f34618a432a74aeb32c11bc22c0",
+        "s": 18044
       },
       {
         "p": "data/marker_heights.js",
@@ -5380,8 +5379,8 @@
       },
       {
         "p": "index.html",
-        "h": "b3f6c6b2282e4554bf29e4f54f4210f8871b069ac96574360fba3d424ebe771d",
-        "s": 29375
+        "h": "15e4dcaf5e7c560403608d3680f819c39ee0ec87cb54ef5ddfa8aac6fbb6d984",
+        "s": 29772
       },
       {
         "p": "js/adv-settings.js",
@@ -5425,8 +5424,8 @@
       },
       {
         "p": "js/equip.js",
-        "h": "124baf3caf8662bdfd2eec8acb3359de3a33f7c0eea74b258d8ce259bbaffd66",
-        "s": 52932
+        "h": "1cd5b1600487dcdfd0e77e29a09997055c9f624d78759abe66e3d19e594073ef",
+        "s": 53035
       },
       {
         "p": "js/i18n.js",
@@ -5445,8 +5444,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "e704cb2101668e758498fdae0f54bbe93506e5b64464e0224d88f59aabbab737",
-        "s": 76245
+        "h": "0c8e908d622f51f31cdf30833a7dc02ec5e4d9c6c4f94edd98c0ed6d9b6aa85f",
+        "s": 76450
       },
       {
         "p": "js/main.js",
@@ -5520,8 +5519,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "05ccfcbc23e3b642bcf2a2fd0b73536f0c428ecdafc2f56a9d053d03da49c033",
-        "s": 111544
+        "h": "0c2856e9db0fd54d0ca5e104d79b5af2ee40ab0489764b77c4a258fc50f44c9c",
+        "s": 112278
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -5670,8 +5669,8 @@
       },
       {
         "p": "save-edit/botw-ui.js",
-        "h": "0b9c5e2206298dbd15d2e8ee4c414c486481bf55f7a36cb590a780365a6a1a07",
-        "s": 67506
+        "h": "14e8ea07d91d8538b2a20b1a407bc612217367c76c60a538cb32c35aa2562d70",
+        "s": 68635
       },
       {
         "p": "save-edit/editor.css",
@@ -5680,7 +5679,7 @@
       },
       {
         "p": "save-edit/editor.html",
-        "h": "0ee690a5d8a7968b4b37b2fab74280d82298cbb1874225e8b449bec638896e39",
+        "h": "bf84b2cfc8b2a2dab976cd6c9fa2df6ce5065d897c299344ae26fb00f15bf0e3",
         "s": 3915
       },
       {
@@ -6260,7 +6259,7 @@
       }
     ],
     "count": 1238,
-    "bytes": 13150495,
+    "bytes": 13154119,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

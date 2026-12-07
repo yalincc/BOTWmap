@@ -355,6 +355,18 @@ window.BOTW_I18N.zh = {
   "voice.resetBtn": "恢复默认",
   "voice.resetToast": "已恢复语音默认设置",
   "voice.toastOff": "已关闭语音导航",
-  "voice.autoplayHint": "浏览器限制自动语音，请点击地图任意处解锁"
+  "voice.autoplayHint": "浏览器限制自动语音，请点击地图任意处解锁",
+
+  // 公告 / 隐藏界面 / 大师档指引
+  "foot.changelog": "📢 更新公告",
+  "foot.changelog.title": "查看版本更新公告",
+  "cl.title": "🎉 版本更新公告",
+  "cl.close": "关闭",
+  "cl.ack": "我知道了",
+  "map.cleanMode": "隐藏界面（只留地图）",
+  "map.cleanRestore": "恢复界面",
+  "map.unlocated": "未定位",
+  "side.expand": "展开 ›",
+  "save.tip.master": "大师模式存档位于 <code>6</code>、<code>7</code> 号槽文件夹（普通模式为 <code>0</code>~<code>5</code> 号槽）。"
 };
 

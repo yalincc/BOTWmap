@@ -44,12 +44,11 @@ const FOOT = {
   ]
 }
 
-// 常用地点：坐标取自参考表（塔位换算成游戏坐标），不是设计稿手填的估值
+// 常用传送地点：取自官方 romfs StartPos 精确传送落点（core/warp_points.go）
 const PRESETS = [
-  { name: '初始台地', x: -560, z: 1695 },
-  { name: '平原之塔', x: -788, z: 442 },
-  { name: '哈特诺', x: 2736, z: 2134 },
-  { name: '格鲁德', x: -3666, z: 1828 }
+  { name: '初始之塔', x: -569, y: 246, z: 1697 },
+  { name: '平原之塔', x: -798, y: 198, z: 443 },
+  { name: '双子山之塔', x: 1017, y: 184, z: 1723 }
 ]
 
 const DIRS = [
@@ -214,10 +213,17 @@ async function saveOneDir(d) {
 
 async function refreshProcs() {
   procs.value = await core.listProcesses()
-  if (!pcPid.value && pcProcs.value.length) {
+  if (!pcProcs.value.length) {
+    pcPid.value = ''
+  } else if (!pcProcs.value.some(p => String(p.pid) === pcPid.value)) {
     const real = pcProcs.value.find(p => p.loaded) || pcProcs.value[0]
     pcPid.value = String(real.pid)
   }
+}
+
+function pcExeName(p) {
+  const raw = (p && p.exe) ? String(p.exe) : 'savagewind.exe'
+  return /\.exe$/i.test(raw) ? raw : raw + '.exe'
 }
 
 // 下拉分组：PC 段只列 Savage Wind，模拟器段只列三家模拟器（都在跑的进程）
@@ -272,8 +278,9 @@ function globalRescan() { core.rescan(); showToast('已发起全图重扫') }
 
 function usePreset(p) {
   calX.value = String(p.x)
+  calY.value = p.y !== undefined ? String(p.y) : ''
   calZ.value = String(p.z)
-  showToast(`已填入 ${p.name} 坐标`)
+  showToast(`已填入 ${p.name} 坐标 (${p.x}, ${p.z})`)
 }
 
 const endpoint = computed(() => core.api.value ? core.api.value.replace('http://127.0.0.1', '') : '未连接')
@@ -307,17 +314,11 @@ const updText = computed(() => {
 })
 const navPill = computed(() => {
   const u = core.upd
-  // build = 内容指纹：版本号相同但内容变了，显示 build 变化，不再是 rc1 → rc1 的迷糊账
-  const withBuild = (v, b) => b ? `${v || ''} (${b})` : (v || '')
   if (u.pendingRestart && u.navVersion) return `${u.navVersion}（重启生效）`
   if (u.navReady && u.navVersion) {
-    const sameVersion = u.navLocal === u.navVersion
-    if (sameVersion && u.navLocalBuild && u.navRemoteBuild && u.navLocalBuild !== u.navRemoteBuild) {
-      return `${u.navVersion} (${u.navLocalBuild}→${u.navRemoteBuild})`
-    }
     return `${u.navLocal || core.version.value} → ${u.navVersion}`
   }
-  return withBuild(u.navVersion || u.navLocal || core.version.value, u.navLocal === u.navVersion ? u.navLocalBuild : '')
+  return u.navLocal || core.version.value
 })
 const mapPill = computed(() => {
   const u = core.upd
@@ -404,6 +405,10 @@ async function netCheck() {
   else netState.value = '× ' + (bad.join('；') || '未取到局域网地址')
 }
 
+async function openCurrentSaveDir() {
+  const r = await core.openSaveDir()
+  if (r && (r.includes('未检测') || r.includes('不存在'))) showToast(r)
+}
 async function browse(d) {
   const dir = await core.pickDir(`选择 ${d.label} 存档目录`)
   if (dir) { core.saveDirs[d.key] = dir; showToast('已选择，点「保存」生效') }
@@ -474,12 +479,12 @@ function copyText(t) {
           <!-- PC 编译版 -->
           <div class="card">
             <div class="row">
-              <span class="row-lbl">游戏进程</span>
+              <span class="row-lbl">PC版进程</span>
               <div class="row-ctl">
                 <select v-model="pcPid" class="field" @change="applyPc">
-                  <option value="">未检测到 Savage Wind</option>
+                  <option v-if="!pcProcs.length" value="">未检测到 Savage Wind</option>
                   <option v-for="p in pcProcs" :key="p.pid" :value="String(p.pid)">
-                    #{{ p.pid }}{{ p.loaded ? ' · 已加载游戏' : ' · 未就绪' }}
+                    {{ pcExeName(p) }} #{{ p.pid }}{{ p.loaded ? ' · 已加载游戏' : ' · 未就绪' }}
                   </option>
                 </select>
                 <button class="sm-btn" @click="refreshProcs">刷新</button>
@@ -528,7 +533,7 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">常用地点</span>
               <div class="row-ctl" style="flex-wrap:wrap;">
-                <button v-for="p in PRESETS" :key="p.name" class="chip-btn" @click="usePreset(p)">{{ p.name }}</button>
+                <button v-for="p in PRESETS" :key="p.name" class="chip-btn" :title="`${p.name} (${p.x}, ${p.y}, ${p.z})`" @click="usePreset(p)">{{ p.name }} ({{ p.x }}, {{ p.z }})</button>
               </div>
             </div>
           </div>
@@ -550,7 +555,7 @@ function copyText(t) {
               <span class="row-lbl">当前存档</span>
               <div class="row-ctl">
                 <input class="field mono" :value="core.saveInfo.save || ''" readonly placeholder="未检测到存档（点开始定位后读取）" />
-                <button class="sm-btn" @click="core.openSaveDir()">打开目录</button>
+                <button class="sm-btn" @click="openCurrentSaveDir">打开目录</button>
               </div>
             </div>
           </div>

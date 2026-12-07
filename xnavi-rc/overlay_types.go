@@ -156,16 +156,23 @@ func saveOverlayConfig(workDir string, c OverlayConfig) {
 	_ = os.WriteFile(filepath.Join(workDir, overlayConfigFile), append(b, '\n'), 0644)
 }
 
-// probeCorePort 探测本机存活的 xnavi-core HTTP 端口（8766~8770）。
+// probeCorePort 探测本机存活的 xnavi-core HTTP 端口（8766~8770），校验 app=="xnavi" 指纹防串连其他服务。
 func probeCorePort() int {
-	client := &http.Client{Timeout: 350 * time.Millisecond}
+	client := &http.Client{
+		Timeout:   350 * time.Millisecond,
+		Transport: &http.Transport{Proxy: nil},
+	}
 	for p := 8766; p <= 8770; p++ {
 		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/pos?who=overlay", p))
 		if err != nil {
 			continue
 		}
+		var body struct {
+			App string `json:"app"`
+		}
+		decErr := json.NewDecoder(resp.Body).Decode(&body)
 		_ = resp.Body.Close()
-		if resp.StatusCode == http.StatusOK {
+		if resp.StatusCode == http.StatusOK && decErr == nil && body.App == "xnavi" {
 			return p
 		}
 	}

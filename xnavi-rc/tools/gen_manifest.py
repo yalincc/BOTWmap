@@ -32,9 +32,10 @@ import time
 NAV_SKIP_FILES = {
     "status.json", "map_config.json", "xnavi-core-out.log",
     "xnavi.exe.new", "xnavi.exe.old", "update-source.txt",
-    "map_dir.txt",
+    "map_dir.txt", "overlay_config.json", "ui_prefs.json",
+    ".shared_l1_hash",
 }
-NAV_SKIP_DIRS = {"app", ".update", "diagnostics", "backup"}
+NAV_SKIP_DIRS = {"app", ".update", "diagnostics", "backup", "profiles"}
 NAV_SKIP_PREFIX = ("known_", "chain_cache", "xnavi-diag-")
 NAV_SKIP_SUFFIX = (".log", ".err", ".tmp")
 

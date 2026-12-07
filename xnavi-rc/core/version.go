@@ -6,4 +6,4 @@
 package main
 
 // CoreVersion 核心程序版本（与 GUI 侧 appVersion 保持一致，见 xnavi-rc/app.go）。
-const CoreVersion = "v4.0.0-rc3"
+const CoreVersion = "v4.0.0"

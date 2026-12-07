@@ -22,11 +22,15 @@ type swLocator struct {
 	h        syscall.Handle
 	procName string
 
-	lock    chainLock
-	obj     uintptr
-	hasLock bool
-	cache   *chainCache
-	fp      string
+	lock         chainLock
+	obj          uintptr
+	hasLock      bool
+	cache        *chainCache
+	fp           string
+	lockVerified bool
+	lockHow      string
+	lockPos      [3]float32
+	hasLockPos   bool
 
 	// 相机锁（独立于玩家锁，失败不影响位置输出）
 	camSlotOff  uintptr
@@ -173,10 +177,14 @@ func (l *swLocator) acquireLock() bool {
 
 	if l.cache != nil && l.cache.Fingerprint == l.fp {
 		if l.tryCachedLock() {
+			l.lockVerified = l.cache.Verified
+			l.hasLockPos = false
+			l.lockHow = l.cache.Note
 			fmt.Printf("  [lock] 缓存槽命中（槽 0x%X）对象 0x%X\n", l.cache.SlotOff, l.obj)
 			return true
 		}
 		fmt.Println("  [lock] 缓存槽失效，降级静态区重找")
+		l.cache = nil
 	}
 
 	if lk, obj, diag, ok := l.resolveByStaticSlots(); ok {
@@ -203,10 +211,19 @@ func (l *swLocator) acquireLock() bool {
 	return false
 }
 
+// rememberLock 记录当前锁定的候选缓存，但不立即落盘；
+// 待 Read() 确认玩家真实移动 >= 1.5m 后再调用 commitVerifiedCache() 落盘，防假锁写死缓存。
 func (l *swLocator) rememberLock(how string) {
-	if l.lock.SlotOff == 0 {
+	l.lockVerified = false
+	l.hasLockPos = false
+	l.lockHow = how
+}
+
+func (l *swLocator) commitVerifiedCache() {
+	if l.lockVerified || l.lock.SlotOff == 0 {
 		return
 	}
+	l.lockVerified = true
 	if l.fp == "" {
 		l.fp = gameFingerprint(getGameExePath())
 	}
@@ -216,8 +233,9 @@ func (l *swLocator) rememberLock(how string) {
 		Slot2Off:    l.lock.Slot2Off,
 		Field:       l.lock.Field,
 		ObjHint:     l.obj,
+		Verified:    true,
 		SavedAt:     time.Now().Format("2006-01-02 15:04:05"),
-		Note:        how,
+		Note:        l.lockHow,
 	}
 	l.cache = c
 	saveChainCache(c)
@@ -294,10 +312,27 @@ func (p *savageWindPlug) Read(addr uintptr) ([3]float32, bool) {
 		return [3]float32{}, false
 	}
 	l.fail = 0
+	if !l.lockVerified {
+		if !l.hasLockPos {
+			l.lockPos = pos
+			l.hasLockPos = true
+		} else if dist3(pos, l.lockPos) >= 1.5 {
+			l.commitVerifiedCache()
+		}
+	}
 	if facing, okCam := l.sampleCamFacing(pos); okCam {
 		setCamFacing(facing, true)
 	}
 	return pos, true
+}
+
+// OnLockDropped 丢锁或重扫时清空内存缓存，避免假锁反复命中旧缓存死循环。
+func (p *savageWindPlug) OnLockDropped() {
+	l := p.l
+	l.hasLock = false
+	l.lockVerified = false
+	l.hasLockPos = false
+	l.cache = nil
 }
 
 // Healthy 结构自证：+0x120 自指 + 首字段指向静态区（结构坏了才是坏锁）。

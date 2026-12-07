@@ -40,9 +40,10 @@ const updateDefaultBase = "https://botw.yalin.site/update/"
 var updateSkipFiles = map[string]bool{
 	"status.json": true, "map_config.json": true, "xnavi-core-out.log": true,
 	"xnavi.exe.new": true, "xnavi.exe.old": true, "update-source.txt": true,
-	"map_dir.txt": true,
+	"map_dir.txt": true, "overlay_config.json": true, "ui_prefs.json": true,
+	".shared_l1_hash": true,
 }
-var updateSkipDirs = map[string]bool{"app": true, ".update": true, "diagnostics": true, "backup": true}
+var updateSkipDirs = map[string]bool{"app": true, ".update": true, "diagnostics": true, "backup": true, "profiles": true}
 var updateSkipPrefix = []string{"known_", "chain_cache", "xnavi-diag-"}
 var updateSkipSuffix = []string{".log", ".err", ".tmp"}
 
@@ -408,31 +409,19 @@ func (a *App) UpdateCheck() map[string]any {
 		navLocalBuild := ap.NavBuild
 		mapLocal := ap.MapVersion
 		navRemoteBuild := ""
-		if navLocal == "" {
-			navLocal = appVersion // 干净安装（没有 state.json）时按程序自身版本显示
+		if navLocal == "" || compareVersion(appVersion, navLocal) > 0 {
+			navLocal = appVersion // 干净安装或手动覆盖了更新版本时，以程序自身版本为准
 		}
 		// 地图包不随程序分发（发布包只有 exe + data + 文档，没有 app/）。
 		// 没通过更新器下载过就显示"未下载"——这是诚实的，点下载会从站点取地图文件。
 		if m.Nav != nil {
 			navRemoteBuild = m.Nav.Build
-			// 干净安装时用程序自带的 build 标识（老程序没写 state.json 时，
-			// 靠 exe 内容指纹算出，和线上清单同算法）——否则旧的 build 空值会误判成有更新。
 			if navLocalBuild == "" {
 				navLocalBuild = localNavBuildSection(a.workDir, m.Nav)
 			}
-			if compareVersion(m.Nav.Version, navLocal) < 0 {
-				// 线上版本严格低于本机版本（例如本地测试 rc3，线上还是 rc2）：禁止降级提示
-				navNeed, navBytes = 0, 0
-			} else if navNeed == 0 {
+			if navNeed == 0 && compareVersion(m.Nav.Version, navLocal) >= 0 {
 				navLocal = m.Nav.Version
 				navLocalBuild = m.Nav.Build
-			}
-		}
-		if m.Map != nil {
-			if mapLocal != "" && mapLocal != "已安装" && compareVersion(m.Map.Version, mapLocal) < 0 {
-				mapNeed, mapBytes = 0, 0
-			} else if mapNeed == 0 {
-				mapLocal = m.Map.Version
 			}
 		}
 		if mapLocal == "" {
@@ -440,11 +429,31 @@ func (a *App) UpdateCheck() map[string]any {
 				mapLocal = "已安装"
 			}
 		}
+		if m.Map != nil {
+			if mapNeed == 0 && (mapLocal == "" || mapLocal == "已安装" || compareVersion(m.Map.Version, mapLocal) >= 0) {
+				mapLocal = m.Map.Version
+			}
+		}
+
+		// 仅在线上版本号严格大于本机版本号时才提示更新，避免本地新版测试或同版本热编译误触发更新/降级提示。
+		navReady := m.Nav != nil && compareVersion(m.Nav.Version, navLocal) > 0 && navNeed > 0
+		if !navReady {
+			navNeed, navBytes = 0, 0
+		}
+		mapReady := false
+		if m.Map != nil && mapNeed > 0 {
+			if mapLocal == "" || mapLocal == "已安装" || compareVersion(m.Map.Version, mapLocal) > 0 {
+				mapReady = true
+			}
+		}
+		if !mapReady {
+			mapNeed, mapBytes = 0, 0
+		}
 
 		upd.mu.Lock()
 		upd.man, upd.checkedAt, upd.checkErr, upd.baseUsed = m, time.Now(), "", base
-		upd.navReady = navNeed > 0
-		upd.mapReady = mapNeed > 0
+		upd.navReady = navReady
+		upd.mapReady = mapReady
 		if m.Tiles != nil {
 			upd.tilesLocal = tilesLocal
 			upd.tilesReady = tilesReady

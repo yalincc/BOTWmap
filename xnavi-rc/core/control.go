@@ -23,6 +23,14 @@ import (
 // 命令行调试用 --autostart。
 var locateEnabled atomic.Bool
 
+// saveEnabled 存档后台自动轮询同步是否开启。默认开启（命令行独立运行行为不变）；
+// GUI 侧「自动同步存档」开关通过 POST /control {"target":"save","action":"start|stop"} 控制。
+var saveEnabled atomic.Bool
+
+func init() {
+	saveEnabled.Store(true)
+}
+
 // 状态窗口：用于把"刚丢锁"映射成 relock / lost 两个界面状态。
 var (
 	lastLockAt time.Time // 最近一次 verified 锁定
@@ -96,7 +104,7 @@ func controlState() map[string]any {
 			"forced":  forcedKeyOrAuto(), // 手动指定（auto = 自动选择）
 		},
 		"save": map[string]any{
-			"running": true, // 存档模块随进程常驻（Q2）；单独开关留到 S3
+			"running": saveEnabled.Load(),
 			"path":    currentSavePath(),
 		},
 	}
@@ -145,8 +153,17 @@ func (s *server) handleControl(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "save":
-		// S3 接通独立开关；当前存档随进程常驻，start/stop 只回报状态，不改变行为。
-		logInfo("/control: save %s (常驻，忽略)", req.Action)
+		switch req.Action {
+		case "start":
+			saveEnabled.Store(true)
+			logInfo("/control: save start")
+		case "stop":
+			saveEnabled.Store(false)
+			logInfo("/control: save stop")
+		default:
+			writeJSON(w, map[string]any{"ok": false, "error": "unknown action"})
+			return
+		}
 	default:
 		writeJSON(w, map[string]any{"ok": false, "error": "unknown target"})
 		return

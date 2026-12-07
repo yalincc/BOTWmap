@@ -114,8 +114,41 @@ func writeJSON(w http.ResponseWriter, obj any) {
 	w.Write(buf)
 }
 
-// lanURL 移动端局域网镜像 URL（main 启动时计算；/pos 返回，网页二维码面板读取）
-var lanURL string
+// lanURL 移动端局域网镜像 URL（支持 20s 懒刷新，切 Wi-Fi / 热点或开关 Clash TUN 无需重启核心）
+var (
+	lanURLMu        sync.Mutex
+	lanURL          string
+	lanURLTLS       bool
+	lanURLUpdatedAt time.Time
+)
+
+const lanURLRefreshInterval = 20 * time.Second
+
+func currentLanURL() string {
+	lanURLMu.Lock()
+	cur := lanURL
+	stale := lanURLUpdatedAt.IsZero() || time.Since(lanURLUpdatedAt) >= lanURLRefreshInterval
+	tlsMode := lanURLTLS
+	if stale {
+		// 先前移时间戳防并发请求重复刷新
+		lanURLUpdatedAt = time.Now()
+	}
+	lanURLMu.Unlock()
+	if !stale {
+		return cur
+	}
+	next := makeLanURL(primaryPort, currentGame.Name(), tlsMode)
+	lanURLMu.Lock()
+	if next != "" {
+		if next != lanURL && lanURL != "" {
+			logInfo("[net] lanURL updated -> %s", next)
+		}
+		lanURL = next
+	}
+	res := lanURL
+	lanURLMu.Unlock()
+	return res
+}
 
 type server struct{}
 
@@ -477,7 +510,7 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 			payload["koroks"] = psum["koroks"]
 		}
 	}
-	payload["lanUrl"] = lanURL
+	payload["lanUrl"] = currentLanURL()
 	payload["uiPrefsGen"] = getUiPrefsGen()
 	writeJSON(w, payload)
 }
