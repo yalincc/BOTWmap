@@ -876,16 +876,14 @@ const UI = (() => {
       ver: 'v1.8.6',
       date: '2026-12-09',
       zh: [
-        '升级网页与浮窗对等双向同步，在线切本地自动继承设置',
-        '重构左侧栏 7 大组分类与默认勾选，支持折叠与真实计数',
-        '精简浮窗侧栏并默认静音，避免与浏览器双开语音重音',
-        '统一侧栏图标尺寸对齐文字，换新大精灵泉与女神像图标'
+        '升级网页与浮窗双向同步，改导航语音默认静音',
+        '重构左侧栏 7 大组分类与默认勾选，支持折叠',
+        '更换大精灵泉与女神像图标'
       ],
       en: [
-        'Upgraded peer-to-peer sync between browser and overlay across online/local sources',
-        'Reorganized sidebar into 7 collapsible groups with cleaner defaults and accurate counts',
-        'Streamlined overlay sidebar and muted overlay voice by default to prevent echo',
-        'Unified 16px sidebar icons and refreshed Great Fairy Fountain & Goddess Statue icons'
+        'Upgraded two-way sync between browser and overlay; overlay voice muted by default',
+        'Reorganized sidebar into 7 collapsible groups with cleaner defaults',
+        'Refreshed Great Fairy Fountain and Goddess Statue icons'
       ]
     },
     {
