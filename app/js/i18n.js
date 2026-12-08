@@ -141,11 +141,28 @@ const I18N = (() => {
     '力之试炼·低阶': 'A Minor Test of Strength',
     '力之试炼·中阶': 'A Modest Test of Strength',
     '力之试炼·高阶': 'A Major Test of Strength',
+    '力之试练 终阶＋': 'A Major Test of Strength+',
     '力量试炼': 'Test of Strength',
     '炸弹试炼': 'Bomb Trial',
     '时间静止试炼': 'Stasis Trial',
     '冰冻试炼': 'Cryonis Trial',
-    '磁力试炼': 'Magnesis Trial'
+    '磁力试炼': 'Magnesis Trial',
+    '盾从水中现': 'Shields from Water',
+    '平常心': 'Collected Soul',
+    '箱中之物': 'Inside the Box',
+    '以光为指引': 'Path of Light',
+    '以静制动才是上策': 'Stop to Start',
+    '柱之支援': 'Support and Guidance',
+    '融得恰到好处': 'The Melting Point',
+    '铁与柱之阶梯': 'Secret Stairway',
+    '以四道风为指引': 'The Four Winds',
+    '操珠在己': 'Master the Orb',
+    '瞄准静止之时': 'Aim for Stillness',
+    '预测轨道': 'Moving Targets',
+    '遮炎之物': 'Block the Blaze',
+    '看清死角': 'Blind Spots',
+    '选择大小': 'Big or Small',
+    '两种使用之道': 'Dual Purpose'
   };
 
   function regionOf(str) {

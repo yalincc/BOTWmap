@@ -58,12 +58,12 @@
     "bytes": 21417904
   },
   "map": {
-    "version": "v1.8.4",
-    "build": "9175a032",
+    "version": "v1.8.5",
+    "build": "805cd471",
     "notes": [
-      "新增 DLC 神庙橙色图标与独立显示开关",
-      "统一 DLC 橙色、大师模式红色与普通黄色渐进配色",
-      "更新公告弹窗精简为仅展示最新 3 个版本"
+      "优化神庙卡片任务行显示官方挑战名并补全 42 座互跳",
+      "补齐 16 座 DLC 神庙与卡亚·米瓦神庙的试炼名",
+      "汉化 40 余处商店与旅馆中文名称并修正两处错标"
     ],
     "files": [
       {
@@ -5313,8 +5313,8 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "21f5d43e988fe05237d85c10de91787ae23c7cca0288dac174e5a23ca05736f5",
-        "s": 17584
+        "h": "0f4169ff6492c18e17c9be4438381c468c2bdcf9707850d4ec544f95dba082ed",
+        "s": 17627
       },
       {
         "p": "data/i18n/quests_en.js",
@@ -5323,8 +5323,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "892db9907b14282bff2b9ef44ac0bcebd8b06f34618a432a74aeb32c11bc22c0",
-        "s": 18044
+        "h": "fe11cb4db035088c175dcb04a4a07b86a0b327df3611ca11c7d76a48c9ea9dd8",
+        "s": 18099
       },
       {
         "p": "data/marker_heights.js",
@@ -5348,8 +5348,8 @@
       },
       {
         "p": "data/quests.js",
-        "h": "83c27373b67e330dee6aa147acaec91fad6570c2bf17a2d862c43c1cbaaaea08",
-        "s": 184262
+        "h": "a7df5970b40140ec93f75ed030a8e0ad37723fa1441ff2b3677facda26ba2dcc",
+        "s": 184273
       },
       {
         "p": "data/save_flags.js",
@@ -5383,8 +5383,8 @@
       },
       {
         "p": "index.html",
-        "h": "fa6ce8ec14f704b035dfa68daa2504a8b3056f053ba0555ad19eef24e5e52fb1",
-        "s": 29773
+        "h": "1b4f23c08d603864270e359d20f5e72d72f41643fd0529bcb95f6afacc871a8a",
+        "s": 29776
       },
       {
         "p": "js/adv-settings.js",
@@ -5408,8 +5408,8 @@
       },
       {
         "p": "js/data.js",
-        "h": "91ff4738b446e46b979b26bd280d60c712d15f007fd738e7fb7d7b10f2a4aa3c",
-        "s": 661600
+        "h": "a960e6e7a5a0fbc1b9a4cb6e6109a0fdf75a40d99ce8a7bb661916b28227b498",
+        "s": 655382
       },
       {
         "p": "js/dragon_paths.js",
@@ -5433,8 +5433,8 @@
       },
       {
         "p": "js/i18n.js",
-        "h": "956b0bf7a55286a2003f0568ab90a05bc72838fa6b9709620dec3e0a3faa47fe",
-        "s": 11601
+        "h": "a0a81a965a08ff3b3ae4d713f79343ee52a1b63a0b4674bb0dd8d4b9e581f69d",
+        "s": 12325
       },
       {
         "p": "js/korok_paths.js",
@@ -5523,8 +5523,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "241ad02bf77a0ad2d328d86a89e284b1d04f7bedab8247c4beb41f25fd059622",
-        "s": 112280
+        "h": "179c835dfaece74d8bbad88921dd06422da700cd317dea0ce134b38e6d1969d3",
+        "s": 112924
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6273,7 +6273,7 @@
       }
     ],
     "count": 1241,
-    "bytes": 13354907,
+    "bytes": 13350169,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

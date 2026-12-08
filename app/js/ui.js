@@ -793,9 +793,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.4';
+  const APP_VERSION = '1.8.5';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.5',
+      date: '2026-12-08',
+      zh: [
+        '优化神庙卡片任务行显示官方挑战名并补全 42 座互跳',
+        '补齐 16 座 DLC 神庙与卡亚·米瓦神庙的试炼名',
+        '汉化 40 余处商店与旅馆中文名称并修正两处错标'
+      ],
+      en: [
+        'Show official Shrine Quest names on Shrine cards with 42/42 links',
+        'Added missing trial names for 16 DLC Shrines and Kaya Wan Shrine',
+        'Localized 40+ shops and inns to Chinese and fixed two mislabels'
+      ]
+    },
     {
       ver: 'v1.8.4',
       date: '2026-12-07',
@@ -1342,7 +1356,8 @@ const UI = (() => {
     } else {
       $('cardName').textContent = mkName;
     }
-    $('cardEn').textContent = isEn ? (mk.cn || '') : (mk.en || '');
+    const subName = isEn ? (mk.cn || '') : (mk.en || '');
+    $('cardEn').textContent = (subName && subName !== mkName) ? subName : '';
     /* Boss / 克洛格 head 控件：‹ › 按顺序翻页（跳转视角 + 脉冲 + 选卡） */
     const headActs = $('cardHeadActs') || document.querySelector('#infoCard .card-head');
     if (headActs) {
@@ -1448,19 +1463,20 @@ const UI = (() => {
         const dispTrial = isEn && window.I18N ? window.I18N.trialOf(ex.type, mk.en) : ex.type;
         extra += '<div class="row fd-row"><span class="fd-l">' + (isEn ? 'Trial' : '试炼') + '</span><span class="fd-v fd-v-accent">' + esc(dispTrial) + '</span></div>';
       }
-      if (ex.treasure) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.treasure', '宝藏') : '宝藏') + '</span><span class="fd-v">' + esc(ex.treasure) + '</span></div>';
-      /* V1.6.5 Q6：神庙卡「挑战」行 → 按神庙名反查神庙挑战（quest.name === 神庙名，42/42 全命中），
-         点击打开挑战卡；data.js 的 ex.quest 是旧任务体系字段、与新任务名可能不一致
-         （如 迪拉·玛神庙 vs「沙漠迷宫」），不作为关联键 */
+      if (ex.treasure) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.treasure', '防具') : '防具') + '</span><span class="fd-v">' + esc(ex.treasure) + '</span></div>';
+      /* V1.6.5 Q6：神庙卡「前置挑战」行 → 按神庙名反查神庙挑战（quest.name === 神庙名，42/42 全命中），
+         中文优先显示官方挑战名 sq.msbtName，英文显示 sq.en，点击打开挑战卡互跳 */
       if (mk.cat === 'shrine') {
         let sq = null;
         (window.__questSearch || []).forEach(function (t) {
           if (!sq && t.q && t.q.cat === 'shrine' && t.q.name === mk.name) sq = t.q;
         });
-        if (sq) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.challenge', '挑战') : '挑战') + '</span><span class="fd-v"><span class="co-link" data-q-open="' + esc(sq.key) + '" title="' + (isEn ? 'Click to open shrine quest card' : '点击打开对应神庙挑战卡') + '">' + esc(window.I18N ? window.I18N.nameOf(sq) : sq.name) + '</span></span></div>';
+        if (sq) {
+          const sqDisp = isEn ? (sq.en || sq.name) : (sq.msbtName || sq.name);
+          extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.challenge', '任务') : '任务') + '</span><span class="fd-v"><span class="co-link" data-q-open="' + esc(sq.key) + '" title="' + (isEn ? 'Click to open shrine quest card' : '点击打开对应神庙挑战卡') + '">' + esc(sqDisp) + '</span></span></div>';
+        }
       }
     }
-    if (mk.cat === 'memory' && ex.memory_title_en) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('cat.memory', '回忆') : '回忆') + '</span><span class="fd-v">#' + ex.memory_no + ' · ' + esc(ex.memory_title_en) + '</span></div>';
     if (mk.cat === 'memory' && ex.tier === 'final') extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.type', '类型') : '类型') + '</span><span class="fd-v fd-v-accent">' + (window.I18N ? window.I18N.t('card.finalMemory', '最终回忆：需找齐 12 张照片后回英帕处激活') : '最终回忆：需找齐 12 张照片后回英帕处激活') + '</span></div>';
     if (mk.cat === 'shrinequest' && ex.quest_en) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.quest', '任务') : '任务') + '</span><span class="fd-v">' + esc(isEn ? (ex.quest_en || ex.quest) : (ex.quest || ex.quest_en)) + '</span></div>';
     if (mk.cat === 'objective' && ex.sub) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.target', '目标') : '目标') + '</span><span class="fd-v">' + esc(ex.sub) + '</span></div>';
@@ -1529,10 +1545,11 @@ const UI = (() => {
     if (copyBtn) copyBtn.onclick = (e) => { e.stopPropagation(); if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(c.name); toast((window.I18N ? window.I18N.t('toast.copied', '已复制：') : '已复制：') + c.name); } };
     showBaseRows();
     hideMaterialOnly();
-    $('cardRegion').innerHTML = '<span class="fd-l">区域</span><span class="fd-v">自定义</span>';
-    $('cardTower').innerHTML = '<span class="fd-l">坐标</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + '</span>';
-    $('cardCoord').innerHTML = '';
-    $('cardExtra').innerHTML = c.note ? '<div class="row fd-row"><span class="fd-l">备注</span><span class="fd-v">' + esc(c.note) + '</span></div>' : '';
+    $('cardRegion').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.region', '区域') : '区域') + '</span><span class="fd-v">' + (window.I18N ? window.I18N.t('card.custom', '自定义') : '自定义') + '</span>';
+    $('cardTower').classList.add('hidden');
+    $('cardTower').innerHTML = '';
+    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + '</span>';
+    $('cardExtra').innerHTML = c.note ? '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.note', '备注') : '备注') + '</span><span class="fd-v">' + esc(c.note) + '</span></div>' : '';
     $('cardKorok').classList.add('hidden');
     $('cardKorok').innerHTML = '';
     $('cardDone').classList.add('hidden');
