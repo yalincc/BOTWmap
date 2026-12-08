@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-07T14:05:09+0800",
+  "generated": "2026-12-08T17:08:34+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0",
@@ -59,7 +59,7 @@
   },
   "map": {
     "version": "v1.8.4",
-    "build": "85aa3fc8",
+    "build": "9175a032",
     "notes": [
       "新增 DLC 神庙橙色图标与独立显示开关",
       "统一 DLC 橙色、大师模式红色与普通黄色渐进配色",
@@ -5243,8 +5243,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "09c978604725eaa6f38208c0df1533afcc9f3dd84919111eb6edb2b559120ee5",
-        "s": 77488
+        "h": "20b9847bebaff1d372c799f73b9110a000fcf200c72d798716ce605ce7c0bbb9",
+        "s": 77648
       },
       {
         "p": "data/armors.js",
@@ -5383,7 +5383,7 @@
       },
       {
         "p": "index.html",
-        "h": "9da56d757dce04ebb02a063d03017310dab65e73d626b545ccb17e520dfc090e",
+        "h": "fa6ce8ec14f704b035dfa68daa2504a8b3056f053ba0555ad19eef24e5e52fb1",
         "s": 29773
       },
       {
@@ -5545,6 +5545,16 @@
         "p": "media/xnavi-gui-hero-v2.jpg",
         "h": "50b303043d01638f1bb38fb8291469ccdf306ccb0db2122de6786f57ff1bddb2",
         "s": 118278
+      },
+      {
+        "p": "media/xnavi-v4-screen1.png",
+        "h": "26666d3d57d061f271be527e20809717e9c831c2b0d61c090f7e76e1f7fce35b",
+        "s": 69036
+      },
+      {
+        "p": "media/xnavi-v4-screen2.png",
+        "h": "6cda4e3426268698fe50dfb34764b9fb7167a81f17015a1fd77c6cb516e00197",
+        "s": 77499
       },
       {
         "p": "profiles/index.json",
@@ -6262,8 +6272,8 @@
         "s": 14688
       }
     ],
-    "count": 1239,
-    "bytes": 13208212,
+    "count": 1241,
+    "bytes": 13354907,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }
