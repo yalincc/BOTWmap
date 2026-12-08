@@ -117,6 +117,21 @@ window.BOTW_ADV = (function () {
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
+
+  function applyState(raw) {
+    if (!raw || typeof raw !== 'object') return;
+    state = mergeDefaults(raw);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    getCustomImage();
+    applyMobileVars();
+    if (modalEl && !modalEl.classList.contains('hidden')) {
+      syncModalUI();
+      renderPreview();
+    }
   }
 
   function applyMobileVars() {
@@ -979,6 +994,7 @@ window.BOTW_ADV = (function () {
     open,
     undo,
     reset: resetToDefault,
+    applyState,
     getFpsCap,
     getEffectiveDpr,
     getMobileUI,

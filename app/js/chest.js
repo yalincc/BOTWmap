@@ -252,9 +252,9 @@
 
   var map = null;
   var ready = false;
-  /* 子开关状态：{normal, dlc, hard} 默认全开（localStorage 记忆） */
+  /* 子开关状态：{normal, dlc, hard} 默认全关（localStorage 记忆） */
   var K_LAYERS = 'botwmap.chestLayers.v1';
-  var cLayers = { normal: true, dlc: true, hard: true };
+  var cLayers = { normal: false, dlc: false, hard: false };
   /* V1.6.2：三个子类图标（用户自制卡通图标，地图 + 侧栏统一） */
   var CHEST_ICON = {
     normal: 'assets/icons/chest_normal.png',
@@ -392,44 +392,25 @@
     openCard: openCard
   };
 
-  /* ---------- 宝箱顶级大类注入（DOM 手术：ui.js buildLayerList 渲染完成后执行；
-     从探索收集移除 treasure 行+旧子容器，新建「宝箱」顶级组插在探索收集之前） ---------- */
+  /* ---------- 宝箱子行注入「收集」组（DOM 手术：克洛格果实 + 照片记忆 + 三类宝箱合一） ---------- */
   function injectChestGroup() {
     var wrap = document.getElementById('layerList');
     if (!wrap) { setTimeout(injectChestGroup, 120); return; }
-    if (wrap.querySelector('.lg-group[data-group="宝箱"]')) return;
+    var collectGrp = wrap.querySelector('.lg-group[data-group="收集"]');
+    if (!collectGrp) { setTimeout(injectChestGroup, 120); return; }
+    var lrows = collectGrp.querySelector('.lrows');
+    if (!lrows || collectGrp.querySelector('.lrow[data-cat="chest_normal"]')) return;
 
-    /* 1) 探索收集移除 treasure 行 + 旧 chest-subs（恢复 6 项） */
     var oldRow = wrap.querySelector('.lrow[data-cat="treasure"]');
     if (oldRow && oldRow.parentElement) oldRow.parentElement.removeChild(oldRow);
     var oldSubs = wrap.querySelector('.chest-subs');
     if (oldSubs && oldSubs.parentElement) oldSubs.parentElement.removeChild(oldSubs);
-
-    /* 2) 「宝箱」顶级组：三条平级子行，无父行开关、无嵌套 */
-    var grp = document.createElement('div');
-    grp.className = 'lg-group';
-    grp.dataset.group = '宝箱';
-    var g = document.createElement('div');
-    g.className = 'lg';
-    var gLabel = document.createElement('span');
-    gLabel.textContent = window.I18N ? window.I18N.t('group.宝箱', '宝箱') : '宝箱';
-    var gBtn = document.createElement('button');
-    gBtn.type = 'button';
-    gBtn.className = 'lg-btn';
-    gBtn.dataset.group = '宝箱';
-    gBtn.title = (window.I18N && window.I18N.getLang() === 'en') ? 'Toggle all chests' : '一键勾选 / 清空全部宝箱';
-    g.appendChild(gLabel); g.appendChild(gBtn);
-    grp.appendChild(g);
-    var lrows = document.createElement('div');
-    lrows.className = 'lrows';
-    grp.appendChild(lrows);
 
     SUB_ORDER.forEach(function (sub) {
       var n = SUB[sub].length;
       var r = document.createElement('div');
       r.className = 'lrow' + (cLayers[sub] ? ' on' : '');
       r.dataset.cat = 'chest_' + sub;
-      /* V1.6.2：三子类统一用各自卡通图标 */
       var iconHtml = '<img class="lg-ic" src="' + CHEST_ICON[sub] + '" alt="" loading="lazy">';
       var sname = getSubName(sub);
       r.innerHTML =
@@ -442,21 +423,14 @@
         r.classList.toggle('on', cLayers[sub]);
         try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (err) {}
         drawExt();
+        if (window.__syncLayerBtns) window.__syncLayerBtns();
+        if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
         if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (err) {}
       });
       lrows.appendChild(r);
     });
-
-    gBtn.addEventListener('click', function () {
-      var allOn = SUB_ORDER.every(function (s) { return cLayers[s]; });
-      setAllChest(!allOn);
-    });
-
-    /* 3) 插入到「探索收集」组之前（即装备组之后） */
-    var anchor = wrap.querySelector('.lg-group[data-group="探索收集"]');
-    if (anchor) wrap.insertBefore(grp, anchor);
-    else wrap.appendChild(grp);
     if (window.__syncLayerBtns) window.__syncLayerBtns();
+    if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
   }
 
   function drawExt() {

@@ -104,9 +104,9 @@
 
   var map = null;
   var ready = false;
-  /* 勾选状态：{weapon:true, shield:true, armor:true} 默认全开（localStorage 记忆） */
+  /* 勾选状态：{weapon:false, shield:false, armor:false} 默认全关（localStorage 记忆） */
   var K_LAYERS = 'botwmap.equipLayers.v1';
-  var eLayers = { weapon: true, shield: true, armor: true };
+  var eLayers = { weapon: false, shield: false, armor: false };
 
   /* ---------- 完成态（V1.6.2 手动 localStorage；P4b 存档注入集） ---------- */
   var K_EQDONE = 'botwmap.equipDone.v1';
@@ -210,16 +210,22 @@
       });
       lrows.appendChild(row);
     });
-    /* 插入到任务组之后（#layerList 顶部第 2 位：任务 → 装备 → 探索收集） */
-    var first = wrap.firstChild;
-    wrap.insertBefore(grp, first ? first.nextSibling : null);
+    /* 插入到「任务」组之后（顺位：探索 → 收集 → 任务 → 装备） */
+    var questGrp = wrap.querySelector('.lg-group[data-group="任务"]');
+    if (questGrp) wrap.insertBefore(grp, questGrp.nextSibling);
+    else wrap.appendChild(grp);
 
     gBtn.addEventListener('click', function () {
-      var allOn = CAT_ORDER.every(function (c) { return eLayers[c]; });
+      var campOn = !!(window.CampPanel && window.CampPanel.isOn && window.CampPanel.isOn('hot'));
+      var allOn = CAT_ORDER.every(function (c) { return eLayers[c]; }) && (!window.CampPanel || campOn);
       setAllEquip(!allOn);
+      if (window.CampPanel && typeof window.CampPanel.setAll === 'function') window.CampPanel.setAll(!allOn);
+      if (window.__syncLayerBtns) window.__syncLayerBtns();
+      if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
     });
     /* 组按钮刚建好，主动让 ui.js 补上「全选本组 / 清空本组」文字（否则是个空白扁圆） */
     if (window.__syncLayerBtns) window.__syncLayerBtns();
+    if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
   }
 
   function drawExt() {

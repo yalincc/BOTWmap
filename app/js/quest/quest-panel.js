@@ -65,9 +65,10 @@
       });
       lrows.appendChild(row);
     });
-    /* 插入到 #layerList 顶部（#layerList 是 flex:1 + overflow-y:auto 滚动容器，
-       尾部 append 会被滚动区裁掉不可见；置顶保证打开侧栏即可看到任务组） */
-    wrap.insertBefore(grp, wrap.firstChild);
+    /* 插入到「收集」组之后（顺位：探索 → 收集 → 任务） */
+    var collectGrp = wrap.querySelector('.lg-group[data-group="收集"]');
+    if (collectGrp) wrap.insertBefore(grp, collectGrp.nextSibling);
+    else wrap.insertBefore(grp, wrap.firstChild);
 
     gBtn.addEventListener('click', function () {
       var allOn = D.isAllOn();

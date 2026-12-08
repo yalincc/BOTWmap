@@ -30,9 +30,9 @@
     ICONS[c] = im;
   });
 
-  /* 勾选状态：{main, side, shrine, dlc} 默认全开（localStorage 记忆） */
+  /* 勾选状态：{main, side, shrine, dlc} 默认全关（localStorage 记忆） */
   var K_LAYERS = 'botwmap.questLayers.v1';
-  var qLayers = { main: true, side: true, shrine: true, dlc: true };
+  var qLayers = { main: false, side: false, shrine: false, dlc: false };
 
   /* 行归属规则（V1.6.1）：
      - 本体三档行 = cat 相同 且 dlc ∉ {'1','2'}（DLC 任务拆到第 4 档；联动 side_148 留支线行）；
@@ -57,6 +57,23 @@
   /* ---------- 图层开关 ---------- */
   function persistLayers() {
     try { localStorage.setItem(K_LAYERS, JSON.stringify(qLayers)); } catch (e) {}
+    if (!global._botwApplyingUiPrefs) {
+      try { global.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
+  function getLayers() {
+    return Object.assign({}, qLayers);
+  }
+  function applyLayers(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    Object.keys(qLayers).forEach(function (k) {
+      if (typeof obj[k] === 'boolean') qLayers[k] = obj[k];
+    });
+    try { localStorage.setItem(K_LAYERS, JSON.stringify(qLayers)); } catch (e) {}
+    document.querySelectorAll('#layerList .lrow[data-qcat]').forEach(function (r) {
+      r.classList.toggle('on', !!qLayers[r.dataset.qcat]);
+    });
+    redraw();
   }
   function redraw() {
     if (global.QuestCanvas) global.QuestCanvas.draw();
@@ -113,6 +130,8 @@
     toggleLayer: toggleLayer,
     isAllOn: isAllOn,
     setAll: setAll,
+    getLayers: getLayers,
+    applyLayers: applyLayers,
     restoreLayers: restoreLayers
   };
 })(window);

@@ -324,7 +324,7 @@ window.BOTW_I18N.en = {
   "camp.footWizzrobe": "Wizzrobes wander: look around in nearby airspace if missing; respawns on blood moon",
   "camp.footYiga": "Yiga Hideout is a story area: enemies stop spawning after defeating Master Kohga; kept on map for reference",
   "camp.footScaling": "Tiers show initial spawn data; blood moons upgrade tiers based on kill points (Gold is Master Mode exclusive), weapons may reroll from tier pools",
-  "camp.sub.hot": "Camp Spawns · Featured",
+  "camp.sub.hot": "Camp Spawns",
   "camp.sub.all": "Camp Spawns · All",
   "camp.lynelDrops": "Camp Drops (Equipped Weapons)",
 

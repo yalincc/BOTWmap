@@ -36,8 +36,8 @@ const CAT_CFG = {
   dye:        { color:'#ff8fd0', shape:'dye',       order:0, lz:0.9,  icon:'icons_11.png', isz:[30,30] },
   jewelry:    { color:'#c9a2ff', shape:'gem',       order:0, lz:0.9,  icon:'icons_33.png', isz:[30,30] },
   settlement: { color:'#9aa3ad', shape:'fort',      order:0, lz:0.6,  icon:'icons_34.png', isz:[30,30] },
-  fountain:   { color:'#ff9ad5', shape:'fountain',  order:0, lz:0.6,  icon:'icons_19.png', isz:[29,30] },
-  statue:     { color:'#b8e0ff', shape:'statue',    order:0, lz:0.8,  icon:'icons_22.png', isz:[25,30] },
+  fountain:   { color:'#ff9ad5', shape:'fountain',  order:0, lz:0.6,  icon:'fountain.png', isz:[28,28] },
+  statue:     { color:'#b8e0ff', shape:'statue',    order:0, lz:0.8,  icon:'statue.png', isz:[28,28] },
   pot:        { color:'#7d6a5a', shape:'dot',       order:0, lz:0.9,  icon:'icons_16.png', isz:[29,30] },
   raft:       { color:'#a98f6e', shape:'raft',      order:0, lz:0.9,  icon:'icons_26.png', isz:[27,30] },
   talus:      { color:'#8d99a6', shape:'talus',     order:2, lz:0.8,  icon:'icons_20.png', isz:[26,30] },
@@ -62,11 +62,12 @@ const CAT_CFG = {
   objective:  { color:'#ffe066', shape:'excl',      order:1, lz:0.7,  icon:'icons_32.png', isz:[20,20] },
 };
 const CAT_GROUP = {
-  '探索收集': ['shrine','shrine_dlc','tower','beast','lab','seed','memory','treasure'],
-  '设施地点': ['village','stable','inn','store','armor','dye','jewelry','fountain','statue','pot','settlement'],
-  // V1.6.6：dragon 无点位、只画飞行轨迹，不属于「怪」，移出敌人组 → 改由设置面板「龙飞行轨迹」开关控制
-  '敌人':     ['lynel','hinox','talus','molduga','guardian','bokoblin','moblin','lizalfos','keese','chuchu','octorok','wizzrobe','yiga','pebblit'],
-  '任务':     ['mainquest','shrinequest','sidequest','objective'],
+  '探索':     ['shrine','shrine_dlc','tower','beast','lab'],
+  '收集':     ['seed','memory'],
+  '设施地点': ['stable','village','fountain','statue','store','armor','inn','jewelry','dye','settlement'],
+  '强敌·Boss': ['lynel','hinox','talus','molduga'],
+  // V1.6.6：dragon 无点位、只画飞行轨迹，改由设置面板「龙飞行轨迹」开关控制
+  '普通怪物': ['guardian','bokoblin','lizalfos','chuchu','keese','moblin','pebblit','octorok','wizzrobe','yiga'],
 };
 
 /* ---------- 全局显示设置（V1.6.6 设置面板重构）----------
@@ -114,7 +115,9 @@ window.BOTW_SETTINGS = {
   },
   save() {
     try { localStorage.setItem(K_SETTINGS, JSON.stringify(this.s)); } catch (e) {}
-    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   },
   /* 该类目「已完成的点」是否应隐藏 —— 绘制与命中必须同时走这里，否则会出现「看不见但点得到」 */
   hideCat(cat) {

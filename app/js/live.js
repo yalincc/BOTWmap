@@ -59,12 +59,14 @@ const LIVE = (() => {
   const urlGame = _sp.get('game');   // 'botw' | 'totk' | null
   let progWarned = false;            // TOTK 口径/格式不符提示只弹一次，不刷屏
 
-  // 小地图浮窗模式 (?mini=1) + 主浏览器显示分类同步 (/ui-prefs)
+  // 小地图浮窗模式 (?mini=1) + 跨窗口/跨源对等显示设置同步 (/ui-prefs)
+  // 严格区分浮窗 (?mini=1) 与窄屏 PC 浏览器：不再用 innerWidth <= 760 误判。
   const isMiniWindow = _sp.get('mini') === '1';
-  const isMobileClient = !isMiniWindow && (window.innerWidth <= 760 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''));
-  const isUiPrefsReceiver = isMiniWindow || isMobileClient;
-  let lastUiPrefsGen = -1, lastUiPrefsFetch = 0, uiPrefsInit = false, uiPrefsPushTimer = null;
+  let lastUiPrefsGen = -1, lastUiPrefsFetch = 0, uiPrefsInit = false, uiPrefsFetching = false, uiPrefsPushTimer = null;
+  let lastMiniCleanMode = null;
+  let applyCleanModeFn = null;
   let uiPrefsSyncEnabled = (() => {
+    if (!isMiniWindow) return true;
     const s = _sp.get('sync');
     if (s === '0') return false;
     if (s === '1') return true;
@@ -82,7 +84,12 @@ const LIVE = (() => {
       if (sc) sc.textContent = (window.I18N && window.I18N.t('side.expand')) || '展开 ›';
       const st = document.createElement('style');
       st.textContent = [
-        'body.botw-mini-mode #infoCard,body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
+        'body.botw-mini-mode #infoCard,body.botw-mini-mode #chestCard,body.botw-mini-mode #equipCard,body.botw-mini-mode #questCard,body.botw-mini-mode #campCard,body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
+        'body.botw-mini-mode #sidebar .side-head,body.botw-mini-mode #sidebar #statsCollapse,body.botw-mini-mode #sidebar .save-upload,body.botw-mini-mode #sidebar .side-foot{display:none!important}',
+        'body.botw-mini-mode #sidebar .side-tabs{padding:6px 8px 4px!important;gap:6px!important}',
+        'body.botw-mini-mode #sidebar .search-wrap{padding:4px 8px!important}',
+        'body.botw-mini-mode #sidebar .layer-actions{padding:4px 8px 6px!important;gap:4px!important}',
+        'body.botw-mini-mode #sidebar .layer-list{padding:4px 6px 8px!important}',
         'body.botw-mini-mode #zoomControls{right:8px!important;bottom:8px!important}',
         'body.botw-mini-mode .bottom-bar{left:50%!important;transform:translateX(-50%)!important;bottom:8px!important;padding:3px 6px!important;gap:2px!important}',
         'body.botw-mini-mode.botw-mini-circle .bottom-bar{bottom:14px!important}',
@@ -99,7 +106,8 @@ const LIVE = (() => {
   window.BOTW_SET_DISPLAY_SYNC = function (on) {
     uiPrefsSyncEnabled = !!on;
     try { localStorage.setItem('botwmap.syncDisplay.v1', uiPrefsSyncEnabled ? '1' : '0'); } catch (e) {}
-    if (isUiPrefsReceiver && uiPrefsSyncEnabled) {
+    if (uiPrefsSyncEnabled) {
+      uiPrefsInit = false;
       lastUiPrefsGen = -1;
       lastUiPrefsFetch = 0;
     }
@@ -166,10 +174,21 @@ const LIVE = (() => {
       document.body.classList.toggle('clean-mode', on);
       if (map && typeof map._resize === 'function') setTimeout(() => map._resize(), 30);
     };
+    applyCleanModeFn = (nextOn) => {
+      on = !!nextOn;
+      apply();
+      try { localStorage.setItem(CLEAN_KEY, on ? '1' : '0'); } catch (e) {}
+    };
     const toggle = () => {
       on = !on;
       apply();
       try { localStorage.setItem(CLEAN_KEY, on ? '1' : '0'); } catch (e) {}
+      if (isMiniWindow) {
+        lastMiniCleanMode = on;
+        if (!window._botwApplyingUiPrefs) {
+          try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+        }
+      }
     };
     ensureCleanBottomDock(toggle);
     apply();
@@ -287,7 +306,7 @@ const LIVE = (() => {
         .then(j => {
           if (timer) clearTimeout(timer);
           if (!j) { resolve(null); return; }
-          if (j.app === 'xnavi') { resolve({ port: port, ok: !!j.ok, rank: 2 }); return; }
+          if (j.app === 'xnavi') { resolve({ port: port, ok: !!j.ok, rank: 2, uiPrefsGen: typeof j.uiPrefsGen === 'number' ? j.uiPrefsGen : -1 }); return; }
           // 旧版核心（v3.2.1 及以前无指纹字段）：按 /pos 形状兼容识别，
           // 避免新版网页 + 未升级核心的组合失联（rank 低，指纹命中优先）
           if (!j.app && typeof j.gx === 'number' && typeof j.verified === 'boolean') {
@@ -307,7 +326,12 @@ const LIVE = (() => {
       if (hit && hit.ok) { LIVE_API = 'http://127.0.0.1:' + LIVE_PORTS[i]; markLiveKnown(); return true; }
       if (hit && (!fallback || hit.rank > fallback.rank)) fallback = hit;   // 指纹优先于旧版兼容
     }
-    if (fallback) LIVE_API = 'http://127.0.0.1:' + fallback.port;
+    if (fallback) {
+      LIVE_API = 'http://127.0.0.1:' + fallback.port;
+      if (typeof fallback.uiPrefsGen === 'number' && fallback.uiPrefsGen >= 0) {
+        handleUiPrefsGen(fallback.uiPrefsGen);
+      }
+    }
     return false;
   }
   function probeNow() {
@@ -554,30 +578,11 @@ const LIVE = (() => {
         if (L.trail.length > 600) L.trail.shift();
         if (follow && jumpDist > 150) { centerOnPlayer(null); }
       }
-      syncConfig();
+      if (uiPrefsInit) syncConfig();
       // 进度代次变化（游戏内保存 → 存档更新）→ 立即重新拉取收集进度
       if (typeof p.progressGen === 'string' && p.progressGen && p.progressGen !== map.live.progGen) {
         const now = Date.now();
         if (now - lastProgFetch > 3000) { lastProgFetch = now; loadProgress(); }
-      }
-      // 显示分类/设置同步（主浏览器 → 浮窗/手机）
-      if (typeof p.uiPrefsGen === 'number') {
-        const srvGen = p.uiPrefsGen;
-        const nowUP = Date.now();
-        if (isUiPrefsReceiver) {
-          if (uiPrefsSyncEnabled && srvGen > 0 && srvGen !== lastUiPrefsGen && nowUP - lastUiPrefsFetch > 600) {
-            lastUiPrefsGen = srvGen;
-            lastUiPrefsFetch = nowUP;
-            fetch(LIVE_API + '/ui-prefs?t=' + nowUP, { cache: 'no-store' })
-              .then(r => r.ok ? r.json() : null)
-              .then(res => {
-                if (res && res.ok && res.data) applyRemoteUiPrefs(res.data);
-              }).catch(() => {});
-          }
-        } else if (!uiPrefsInit) {
-          uiPrefsInit = true;
-          pushUiPrefs(collectUiPrefs());
-        }
       }
     } else {
       lastPosKey = null;
@@ -590,6 +595,10 @@ const LIVE = (() => {
         smooth.targetHeading = null;
         smooth.targetCamFacing = null;
       }
+    }
+    // 跨窗口 / 跨在线本地源对等显示设置同步（移出 L.online，只要连上 core 即生效）
+    if (p && typeof p.uiPrefsGen === 'number') {
+      handleUiPrefsGen(p.uiPrefsGen);
     }
     updateStatus();
     tickCollectMode();
@@ -604,15 +613,73 @@ const LIVE = (() => {
     }
   }
 
+  function handleUiPrefsGen(srvGen) {
+    if (!uiPrefsSyncEnabled) {
+      uiPrefsInit = true;
+      return;
+    }
+    const nowUP = Date.now();
+    if (!uiPrefsInit) {
+      if (srvGen > 0) {
+        if (uiPrefsFetching) return;
+        uiPrefsFetching = true;
+        lastUiPrefsFetch = nowUP;
+        fetch(LIVE_API + '/ui-prefs?t=' + nowUP, { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(res => {
+            uiPrefsInit = true;
+            if (res && res.ok && res.data) {
+              lastUiPrefsGen = typeof res.updatedAt === 'number' ? res.updatedAt : srvGen;
+              applyRemoteUiPrefs(res.data);
+            } else {
+              lastUiPrefsGen = srvGen;
+            }
+          })
+          .catch(() => {})
+          .finally(() => { uiPrefsFetching = false; });
+      } else {
+        uiPrefsInit = true;
+        lastUiPrefsGen = 0;
+        pushUiPrefs(collectUiPrefs());
+      }
+      return;
+    }
+    if (srvGen > 0 && srvGen !== lastUiPrefsGen && !uiPrefsFetching && nowUP - lastUiPrefsFetch > 500) {
+      uiPrefsFetching = true;
+      lastUiPrefsFetch = nowUP;
+      fetch(LIVE_API + '/ui-prefs?t=' + nowUP, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+          if (res && res.ok && res.data) {
+            lastUiPrefsGen = typeof res.updatedAt === 'number' ? res.updatedAt : srvGen;
+            applyRemoteUiPrefs(res.data);
+          } else {
+            lastUiPrefsGen = srvGen;
+          }
+        })
+        .catch(() => {})
+        .finally(() => { uiPrefsFetching = false; });
+    }
+  }
+
   function collectUiPrefs() {
     const out = {};
     if (window.BOTW_SETTINGS && window.BOTW_SETTINGS.s) out.settings = window.BOTW_SETTINGS.s;
+    if (window.BOTW_ADV && window.BOTW_ADV.s) out.adv = window.BOTW_ADV.s;
+    if (map && map.regionStyle) out.regionStyle = Object.assign({}, map.regionStyle);
     if (map && map.enabled) out.enabled = [...map.enabled];
     if (map && map.matIds) out.matIds = [...map.matIds];
     try { out.sideTab = localStorage.getItem('botwmap.sideTab.v1') || 'explore'; } catch (e) {}
+    if (window.QuestData && typeof window.QuestData.getLayers === 'function') out.questLayers = window.QuestData.getLayers();
     if (window.ChestPanel && typeof window.ChestPanel.getLayers === 'function') out.chestLayers = window.ChestPanel.getLayers();
     if (window.EquipPanel && typeof window.EquipPanel.getLayers === 'function') out.equipLayers = window.EquipPanel.getLayers();
     if (window.CampPanel && typeof window.CampPanel.getLayers === 'function') out.campLayers = window.CampPanel.getLayers();
+    if (isMiniWindow) {
+      out.miniCleanMode = !!(document.body && document.body.classList.contains('clean-mode'));
+      lastMiniCleanMode = out.miniCleanMode;
+    } else if (typeof lastMiniCleanMode === 'boolean') {
+      out.miniCleanMode = lastMiniCleanMode;
+    }
     return out;
   }
 
@@ -626,10 +693,27 @@ const LIVE = (() => {
           window.BOTW_SETTINGS.s.hideCats = Object.assign({}, window.BOTW_SETTINGS.D.hideCats, data.settings.hideCats);
         }
         try { localStorage.setItem('botwmap.settings.v1', JSON.stringify(window.BOTW_SETTINGS.s)); } catch (e) {}
+        if (window.UI && typeof window.UI.applySettingsToMap === 'function') window.UI.applySettingsToMap();
+      }
+      if (data.adv && typeof data.adv === 'object' && window.BOTW_ADV && typeof window.BOTW_ADV.applyState === 'function') {
+        window.BOTW_ADV.applyState(data.adv);
+      }
+      if (data.regionStyle && typeof data.regionStyle === 'object') {
+        map.regionStyle = Object.assign({}, map.regionStyle || {}, data.regionStyle);
+        try { localStorage.setItem('botwmap.style.v3', JSON.stringify(map.regionStyle)); } catch (e) {}
       }
       if (Array.isArray(data.enabled)) {
         map.enabled = new Set(data.enabled);
         try { localStorage.setItem('botwmap.layers.v1', JSON.stringify(data.enabled)); } catch (e) {}
+        document.querySelectorAll('#layerList .lrow[data-cat]').forEach(r => {
+          r.classList.toggle('on', map.enabled.has(r.dataset.cat));
+        });
+        if (map.enabled.has('seed') && window.UI && typeof window.UI.ensureKoroksLoaded === 'function') {
+          window.UI.ensureKoroksLoaded();
+        }
+      }
+      if (data.questLayers && window.QuestData && typeof window.QuestData.applyLayers === 'function') {
+        window.QuestData.applyLayers(data.questLayers);
       }
       if (data.chestLayers && window.ChestPanel && typeof window.ChestPanel.applyLayers === 'function') {
         window.ChestPanel.applyLayers(data.chestLayers);
@@ -650,14 +734,23 @@ const LIVE = (() => {
           window.UI.ensureMaterialsLoaded().then(() => {
             if (!map.MATS) return;
             map.matIds = new Set(ids.filter(i => Number.isInteger(i) && map.MATS.materials[i]));
+            document.querySelectorAll('#layerList .mat-item').forEach(r => r.classList.toggle('on', map.matIds.has(+r.dataset.matid)));
             if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
             if (typeof map.draw === 'function') map.draw();
           });
         } else {
           map.matIds = new Set(data.matIds);
+          document.querySelectorAll('#layerList .mat-item').forEach(r => r.classList.toggle('on', map.matIds.has(+r.dataset.matid)));
+        }
+      }
+      if (typeof data.miniCleanMode === 'boolean') {
+        lastMiniCleanMode = data.miniCleanMode;
+        if (isMiniWindow && typeof applyCleanModeFn === 'function') {
+          applyCleanModeFn(data.miniCleanMode);
         }
       }
       if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
+      if (typeof window.__syncLayerBtns === 'function') window.__syncLayerBtns();
       if (typeof map.draw === 'function') map.draw();
     } finally {
       window._botwApplyingUiPrefs = false;
@@ -676,12 +769,14 @@ const LIVE = (() => {
       }).catch(() => {});
   }
 
-  if (!isUiPrefsReceiver) {
-    window.addEventListener('botw-ui-prefs-changed', () => {
-      if (uiPrefsPushTimer) clearTimeout(uiPrefsPushTimer);
-      uiPrefsPushTimer = setTimeout(() => { pushUiPrefs(collectUiPrefs()); }, 250);
-    });
-  }
+  window.addEventListener('botw-ui-prefs-changed', () => {
+    if (!uiPrefsSyncEnabled || window._botwApplyingUiPrefs) return;
+    if (uiPrefsPushTimer) clearTimeout(uiPrefsPushTimer);
+    uiPrefsPushTimer = setTimeout(() => {
+      if (!uiPrefsSyncEnabled || window._botwApplyingUiPrefs) return;
+      pushUiPrefs(collectUiPrefs());
+    }, 200);
+  });
 
   /* ---------- 状态胶囊（底栏正上方居中：状态灯 + 游戏三维坐标 / 离线悬停坐标） ---------- */
   function updateStatus() {

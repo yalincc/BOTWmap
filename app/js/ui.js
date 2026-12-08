@@ -320,6 +320,25 @@ const UI = (() => {
   const VIRTUAL_CATS = {
     shrine_dlc: { key: 'shrine_dlc', cn: 'DLC 神庙', en: 'DLC Shrines' }
   };
+  const CAT_LABEL_ZH = { memory: '照片记忆', lynel: '人马', talus: '岩石巨人' };
+  const CAT_LABEL_EN = { memory: 'Memories', lynel: 'Lynel', talus: 'Stone Talus' };
+  const K_GROUP_COLLAPSE = 'botwmap.groupCollapsed.v1';
+  let collapsedGroups = {};
+  try {
+    const rawCg = JSON.parse(localStorage.getItem(K_GROUP_COLLAPSE) || 'null');
+    if (rawCg && typeof rawCg === 'object') collapsedGroups = rawCg;
+  } catch (e) {}
+  function saveCollapsedGroups() {
+    try { localStorage.setItem(K_GROUP_COLLAPSE, JSON.stringify(collapsedGroups)); } catch (e) {}
+  }
+  function applyCollapsedState() {
+    const wrap = $('layerList');
+    if (!wrap) return;
+    wrap.querySelectorAll('.lg-group:not([data-group="材料"])').forEach(grp => {
+      const gn = grp.dataset.group;
+      grp.classList.toggle('collapsed', !!(gn && collapsedGroups[gn]));
+    });
+  }
 
   function buildLayerList() {
     const wrap = $('layerList');
@@ -354,7 +373,7 @@ const UI = (() => {
         const row = document.createElement('div');
         row.className = 'lrow' + (map.enabled.has(key) ? ' on' : '');
         row.dataset.cat = key;
-        const dispName = key === 'memory' ? '照片记忆' : cat.cn;  // v1.2.1：去掉(12+1)
+        const dispName = CAT_LABEL_ZH[key] || cat.cn;
         row.innerHTML = `
           ${cfg.icon ? `<img class="lg-ic" src="assets/icons/${cfg.icon}" alt="" loading="lazy">` : `<span class="dot" style="background:${cfg.color || '#888'}"></span>`}
           <span class="lname">${dispName}</span>
@@ -373,24 +392,54 @@ const UI = (() => {
         lrows.appendChild(row);
       }
     }
-    // 分组一键勾选 / 清空
+    // 分组标题折叠/展开 + 分组一键勾选 / 清空
     wrap.addEventListener('click', e => {
       const btn = e.target.closest('.lg-btn');
-      if (!btn) return;
-      const keys = CAT_GROUP[btn.dataset.group] || [];
-      const allOn = keys.length > 0 && keys.every(k => map.enabled.has(k));
-      keys.forEach(k => { if (allOn) map.enabled.delete(k); else map.enabled.add(k); });
-      if (map.enabled.has('seed')) ensureKoroksLoaded();
-      wrap.querySelectorAll('.lrow[data-cat]').forEach(r => {
-        if (keys.includes(r.dataset.cat)) r.classList.toggle('on', !allOn);
-      });
-      saveLayers(); updateLayerList(); map.draw(); renderStats();
+      if (btn) {
+        const gname = btn.dataset.group;
+        if (gname === '收集') {
+          const keys = CAT_GROUP['收集'] || [];
+          const chestSubs = ['normal', 'dlc', 'hard'];
+          const chestOn = window.ChestPanel ? chestSubs.every(s => window.ChestPanel.isOn(s)) : true;
+          const allOn = keys.every(k => map.enabled.has(k)) && chestOn;
+          keys.forEach(k => { if (allOn) map.enabled.delete(k); else map.enabled.add(k); });
+          if (map.enabled.has('seed')) ensureKoroksLoaded();
+          wrap.querySelectorAll('.lrow[data-cat]').forEach(r => {
+            if (keys.includes(r.dataset.cat)) r.classList.toggle('on', !allOn);
+          });
+          if (window.ChestPanel && typeof window.ChestPanel.setAll === 'function') window.ChestPanel.setAll(!allOn);
+          saveLayers(); updateLayerList(); syncExtGroupBtns(); map.draw(); renderStats();
+          return;
+        }
+        const keys = CAT_GROUP[gname];
+        if (!keys) return;
+        const allOn = keys.length > 0 && keys.every(k => map.enabled.has(k));
+        keys.forEach(k => { if (allOn) map.enabled.delete(k); else map.enabled.add(k); });
+        if (map.enabled.has('seed')) ensureKoroksLoaded();
+        wrap.querySelectorAll('.lrow[data-cat]').forEach(r => {
+          if (keys.includes(r.dataset.cat)) r.classList.toggle('on', !allOn);
+        });
+        saveLayers(); updateLayerList(); map.draw(); renderStats();
+        return;
+      }
+      const head = e.target.closest('.lg');
+      if (head) {
+        const grp = head.closest('.lg-group');
+        const gn = grp && grp.dataset.group;
+        if (grp && gn && gn !== '材料') {
+          const next = !grp.classList.contains('collapsed');
+          grp.classList.toggle('collapsed', next);
+          collapsedGroups[gn] = next;
+          saveCollapsedGroups();
+        }
+      }
     });
     $('checkAll').addEventListener('click', () => setAllLayers(true));
     $('uncheckAll').addEventListener('click', () => setAllLayers(false));
-    // 任何图层行 / 组按钮点击后，补刷新外部模块组（装备/宝箱/任务）的按钮文字
-    wrap.addEventListener('click', () => { setTimeout(syncExtGroupBtns, 0); });
+    // 任何图层行 / 组按钮点击后，补刷新外部模块组（装备/收集/任务）的按钮文字与真实计数
+    wrap.addEventListener('click', () => { setTimeout(() => { syncExtGroupBtns(); updateLayerList(); }, 0); });
     buildMatLayerGroup();
+    applyCollapsedState();
     updateLayerList();
   }
 
@@ -532,48 +581,73 @@ const UI = (() => {
   function syncExtGroupBtns() {
     const wrap = $('layerList');
     if (!wrap) return;
+    applyCollapsedState();
     const defs = [
-      { group: '装备', keys: ['weapon', 'shield', 'armor'], get: k => !!(window.EquipPanel && window.EquipPanel.isOn(k)) },
-      { group: '宝箱', keys: ['normal', 'dlc', 'hard'], get: k => !!(window.ChestPanel && window.ChestPanel.isOn(k)) },
-      { group: '任务', keys: ['main', 'side', 'shrine', 'dlc'], get: k => !!(window.QuestData && window.QuestData.isOn(k)) },
+      {
+        group: '收集',
+        items: [
+          () => map.enabled.has('seed'),
+          () => map.enabled.has('memory'),
+          () => !!(window.ChestPanel && window.ChestPanel.isOn('normal')),
+          () => !!(window.ChestPanel && window.ChestPanel.isOn('dlc')),
+          () => !!(window.ChestPanel && window.ChestPanel.isOn('hard')),
+        ]
+      },
+      {
+        group: '装备',
+        items: [
+          () => !!(window.EquipPanel && window.EquipPanel.isOn('weapon')),
+          () => !!(window.EquipPanel && window.EquipPanel.isOn('shield')),
+          () => !!(window.EquipPanel && window.EquipPanel.isOn('armor')),
+          () => !!(window.CampPanel && window.CampPanel.isOn('hot')),
+        ]
+      },
+      {
+        group: '任务',
+        items: [
+          () => !!(window.QuestData && window.QuestData.isOn('main')),
+          () => !!(window.QuestData && window.QuestData.isOn('side')),
+          () => !!(window.QuestData && window.QuestData.isOn('shrine')),
+          () => !!(window.QuestData && window.QuestData.isOn('dlc')),
+        ]
+      },
     ];
     defs.forEach(d => {
       const btn = wrap.querySelector('.lg-btn[data-group="' + d.group + '"]');
       if (!btn) return;
-      const on = d.keys.filter(d.get).length;
+      const total = d.items.length;
+      const on = d.items.filter(fn => fn()).length;
       const isEn = window.I18N && window.I18N.getLang() === 'en';
       if (isEn) {
-        btn.textContent = on === d.keys.length ? 'Clear' : (on === 0 ? 'Select' : 'Select (' + on + '/' + d.keys.length + ')');
+        btn.textContent = on === total ? 'Clear' : (on === 0 ? 'Select' : 'Select (' + on + '/' + total + ')');
       } else {
-        btn.textContent = on === d.keys.length ? '清空本组' : (on === 0 ? '全选本组' : '全选（' + on + '/' + d.keys.length + '）');
+        btn.textContent = on === total ? '清空本组' : (on === 0 ? '全选本组' : '全选（' + on + '/' + total + '）');
       }
-      btn.style.opacity = on === d.keys.length ? '1' : '0.75';
+      btn.style.opacity = on === total ? '1' : '0.75';
     });
   }
   window.__syncLayerBtns = syncExtGroupBtns;
 
   function updateLayerList() {
     const isEn = window.I18N && window.I18N.getLang() === 'en';
-    // V1.6.6：dragon 已从敌人组移出（无点位、改由设置开关控制），计数同步排除，避免"面板没有但计数里有"
-    let shown = 0, total = 0;
-    const allCats = map.data.categories.concat(Object.values(VIRTUAL_CATS));
-    allCats.forEach(c => {
-      if (c.key === 'dragon') return;
-      total++;
-      if (map.enabled.has(c.key)) shown++;
-    });
+    const wrap = $('layerList');
+    // 真实统计左侧栏全部非材料可见图层（含探索/收集/任务/装备/设施/强敌/普通怪物）
+    const visRows = wrap ? wrap.querySelectorAll('.lg-group:not([data-group="材料"]) .lrow') : [];
+    let shown = 0, total = visRows.length;
+    visRows.forEach(r => { if (r.classList.contains('on')) shown++; });
     $('layerCount').textContent = shown + '/' + total + (isEn ? ' Layers' : ' 图层');
     // 分组按钮状态
-    const wrap = $('layerList');
     const byKey = Object.assign({}, VIRTUAL_CATS);
     map.data.categories.forEach(c => byKey[c.key] = c);
+    const allCats = map.data.categories.concat(Object.values(VIRTUAL_CATS));
 
+    const GROUP_EN = { '探索': 'Explore', '收集': 'Collectibles', '任务': 'Quests', '装备': 'Equipment', '设施地点': 'Facilities', '强敌·Boss': 'Bosses', '普通怪物': 'Monsters' };
     wrap.querySelectorAll('.lg-group[data-group]').forEach(grp => {
       const gname = grp.dataset.group;
       const glabel = grp.querySelector('.lg span');
       if (glabel && gname) {
         if (isEn) {
-          glabel.textContent = window.I18N ? window.I18N.t('group.' + gname, gname) : gname;
+          glabel.textContent = (window.I18N && window.I18N.t('group.' + gname, '')) || GROUP_EN[gname] || gname;
         } else {
           glabel.textContent = gname === '材料' ? '材料 · 采集' : gname;
         }
@@ -581,6 +655,7 @@ const UI = (() => {
     });
 
     for (const [group, keys] of Object.entries(CAT_GROUP)) {
+      if (group === '收集') continue; // 「收集」组由 syncExtGroupBtns 统一算 5 项（含宝箱 3 子类）
       const btn = wrap.querySelector(`.lg-btn[data-group="${group}"]`);
       if (!btn) continue;
       const on = keys.filter(k => map.enabled.has(k)).length;
@@ -591,11 +666,12 @@ const UI = (() => {
       }
       btn.style.opacity = on === keys.length ? '1' : '0.75';
     }
+    syncExtGroupBtns();
     // 更新每行的名称
     wrap.querySelectorAll('.lrow[data-cat]').forEach(r => {
       const c = byKey[r.dataset.cat];
       if (c) {
-        const dispName = isEn ? (c.key === 'memory' ? 'Memories' : (c.en || c.cn)) : (c.key === 'memory' ? '照片记忆' : c.cn);
+        const dispName = isEn ? (CAT_LABEL_EN[c.key] || c.en || c.cn) : (CAT_LABEL_ZH[c.key] || c.cn);
         const nameEl = r.querySelector('.lname');
         if (nameEl) nameEl.textContent = dispName;
       }
@@ -793,9 +869,25 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.5';
+  const APP_VERSION = '1.8.6';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.6',
+      date: '2026-12-09',
+      zh: [
+        '升级网页与浮窗对等双向同步，在线切本地自动继承设置',
+        '重构左侧栏 7 大组分类与默认勾选，支持折叠与真实计数',
+        '精简浮窗侧栏并默认静音，避免与浏览器双开语音重音',
+        '统一侧栏图标尺寸对齐文字，换新大精灵泉与女神像图标'
+      ],
+      en: [
+        'Upgraded peer-to-peer sync between browser and overlay across online/local sources',
+        'Reorganized sidebar into 7 collapsible groups with cleaner defaults and accurate counts',
+        'Streamlined overlay sidebar and muted overlay voice by default to prevent echo',
+        'Unified 16px sidebar icons and refreshed Great Fairy Fountain & Goddess Statue icons'
+      ]
+    },
     {
       ver: 'v1.8.5',
       date: '2026-12-08',
@@ -1955,11 +2047,15 @@ const UI = (() => {
   }
   function saveLayers() {
     try { localStorage.setItem(K_LAYERS, JSON.stringify([...map.enabled])); } catch (e) {}
-    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   }
   function saveMatLayers() {
     try { localStorage.setItem(K_MAT_LAYERS, JSON.stringify([...map.matIds])); } catch (e) {}
-    try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   }
 
   /* ---------- 地名样式（顶栏⚙️设置弹层） ---------- */
@@ -1978,6 +2074,21 @@ const UI = (() => {
   }
   function saveStyle() {
     try { localStorage.setItem(K_STYLE, JSON.stringify(map.regionStyle)); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
+  function applySettingsToMap() {
+    if (!map || !window.BOTW_SETTINGS || !window.BOTW_SETTINGS.s) return;
+    const s = window.BOTW_SETTINGS.s;
+    map.showRegions = !!s.regionShow;
+    map.showIconNames = s.iconNames !== false;
+    map.showChestEquipNames = s.chestEquipNames !== false;
+    map.showTaskNames = !!s.taskNames;
+    map.iconNameMinPct = s.iconNameMinPct || 1600;
+    map.chestEquipNameMinPct = s.chestEquipNameMinPct || 1600;
+    map.taskNameMinPct = s.taskNameMinPct || 2000;
+    if (typeof syncSettingsFn === 'function') syncSettingsFn();
   }
   function hexToRgb(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
@@ -2071,8 +2182,9 @@ const UI = (() => {
       if (chipsWrap) {
         chipsWrap.querySelectorAll('.st-chip').forEach(c => {
           const key = c.dataset.cat;
-          if (key && window.I18N) {
-            c.textContent = window.I18N.t('cat.' + key);
+          if (key) {
+            c.classList.toggle('on', !!S.s.hideCats[key]);
+            if (window.I18N) c.textContent = window.I18N.t('cat.' + key);
           }
         });
       }
@@ -2290,7 +2402,7 @@ const UI = (() => {
   }
 
   return { init, loadState, applyHash, toast, renderStats, updateLayerList, hideInfo, persistDone: saveDone, syncCollectBtn, refreshNavButton, onLangChange,
-           showMarkerCard, hideMarkerCard, isAutoCardShowing, relayoutInfoCard, ensureMaterialsLoaded };
+           showMarkerCard, hideMarkerCard, isAutoCardShowing, relayoutInfoCard, ensureMaterialsLoaded, ensureKoroksLoaded, applySettingsToMap };
 })();
 
 window.UI = UI;

@@ -70,7 +70,7 @@
       SUB.all.push({ camp: c, pt: cl.pt, loc: cl.loc, cn: cl.n });
     });
   });
-  var SUB_NAME = { hot: '营地刷点·精选', all: '营地刷点·全部' };
+  var SUB_NAME = { hot: '营地刷新点', all: '营地刷点·全部' };
   /* 营地图标（map_12 靶心；icon 底部锚在营地据点上，大小随缩放同宝箱） */
   var PIN_ICON = 'assets/icons/camp_target.png';
   var pinImg = new Image();
@@ -132,7 +132,7 @@
     return (_labelCache[cacheKey] = res);
   }
   var SUB_COLOR = { hot: '#e0703a', all: '#7d8fa6' };   /* hot 橙红 / 普通灰蓝 */
-  var SUB_ORDER = ['hot', 'all'];
+  var SUB_ORDER = ['hot'];
   /* 导航序号表：全营地按 i 排序（卡片 ‹› 翻页 + #N 序号）；标记 id 按类分组（Boss 序号） */
   var CAMP_ORDER = CW.all.slice().sort(function (a, b) { return a.i - b.i; });
   var CAMP_IDX = {};
@@ -183,9 +183,9 @@
   /* 莱尼尔营地（全量并入 lynel 标记，不画图标） */
   function isLynelCamp(c) { return !!(c.a && c.a.indexOf('Enemy_Lynel') === 0); }
 
-  /* ---------- 图层开关（hot 默认开 / all 默认关，localStorage 记忆） ---------- */
+  /* ---------- 图层开关（默认全关，localStorage 记忆） ---------- */
   var K_LAYERS = 'botwmap.campLayers.v1';
-  var cLayers = { hot: true, all: false };
+  var cLayers = { hot: false, all: false };
   var map = null;
   var ready = false;
 
@@ -214,6 +214,8 @@
         r.classList.toggle('on', cLayers[sub]);
         try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (e) {}
         drawExt();
+        if (window.__syncLayerBtns) window.__syncLayerBtns();
+        if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
         if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
       });
       lrows.appendChild(r);

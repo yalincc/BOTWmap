@@ -324,7 +324,7 @@ window.BOTW_I18N.zh = {
   "camp.footWizzrobe": "法师会游荡：找不到时在附近空域绕一圈找；被击杀后要等血月才会回来",
   "camp.footYiga": "依盖队据点是剧情场景：主线击败可盖大人后不再刷怪，地图上保留仅为刷点参考",
   "camp.footScaling": "档位为静态布点初始档；血月后按击杀积分动态升档（黄金档为大师模式专属），手持武器也可能随血月按档位池重抽",
-  "camp.sub.hot": "营地刷点·精选",
+  "camp.sub.hot": "营地刷新点",
   "camp.sub.all": "营地刷点·全部",
   "camp.lynelDrops": "营地掉落（手持武器 = 击杀掉落）",
 

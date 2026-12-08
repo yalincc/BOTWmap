@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-08T17:08:34+0800",
+  "generated": "2026-12-09T00:22:55+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.0",
@@ -58,12 +58,13 @@
     "bytes": 21417904
   },
   "map": {
-    "version": "v1.8.5",
-    "build": "805cd471",
+    "version": "v1.8.6",
+    "build": "1988b1ec",
     "notes": [
-      "优化神庙卡片任务行显示官方挑战名并补全 42 座互跳",
-      "补齐 16 座 DLC 神庙与卡亚·米瓦神庙的试炼名",
-      "汉化 40 余处商店与旅馆中文名称并修正两处错标"
+      "升级网页与浮窗对等双向同步，在线切本地自动继承设置",
+      "重构左侧栏 7 大组分类与默认勾选，支持折叠与真实计数",
+      "精简浮窗侧栏并默认静音，避免与浏览器双开语音重音",
+      "统一侧栏图标尺寸对齐文字，换新大精灵泉与女神像图标"
     ],
     "files": [
       {
@@ -100,6 +101,11 @@
         "p": "assets/icons/eq-weapon.png",
         "h": "f779200c6b2208c98da801096bdaa1fdcbe4abd151e72b7f9b0ac762332f8bc6",
         "s": 3739
+      },
+      {
+        "p": "assets/icons/fountain.png",
+        "h": "04ec447d7b74bd8ef8162f4143bd1e7951424c24de9169fb96d7890ca96ac916",
+        "s": 7852
       },
       {
         "p": "assets/icons/icons_01.png",
@@ -370,6 +376,11 @@
         "p": "assets/icons/shrine_dlc.png",
         "h": "e3e0bd385027cbc882ce0eeeef088b4685fb13dac30f00b9bf8d31cc3063559b",
         "s": 1520
+      },
+      {
+        "p": "assets/icons/statue.png",
+        "h": "a5a46f55d6235a9f8fc2f5997e8478574d9d96e02a86eb4422bb45c6478506c1",
+        "s": 7519
       },
       {
         "p": "assets/korok/Korok001.jpg",
@@ -5243,8 +5254,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "20b9847bebaff1d372c799f73b9110a000fcf200c72d798716ce605ce7c0bbb9",
-        "s": 77648
+        "h": "b87809af8a31b497796f4aa88dbe16e148de01ae986572d28692b4285646058c",
+        "s": 77118
       },
       {
         "p": "data/armors.js",
@@ -5313,8 +5324,8 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "0f4169ff6492c18e17c9be4438381c468c2bdcf9707850d4ec544f95dba082ed",
-        "s": 17627
+        "h": "676ff54132e192de8aafb53bca71a758bda1d22ddfb6f235e747855f325ac322",
+        "s": 17615
       },
       {
         "p": "data/i18n/quests_en.js",
@@ -5323,8 +5334,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "fe11cb4db035088c175dcb04a4a07b86a0b327df3611ca11c7d76a48c9ea9dd8",
-        "s": 18099
+        "h": "afe75244161946581535cb2819d9e5f07928348a8377494a27b119af09be9dac",
+        "s": 18094
       },
       {
         "p": "data/marker_heights.js",
@@ -5383,18 +5394,18 @@
       },
       {
         "p": "index.html",
-        "h": "1b4f23c08d603864270e359d20f5e72d72f41643fd0529bcb95f6afacc871a8a",
-        "s": 29776
+        "h": "41f5764a3ca82c27ed810ad22601ed0a1a3baaf58ee5e6aeb566e3d5d4fc496a",
+        "s": 29777
       },
       {
         "p": "js/adv-settings.js",
-        "h": "f783264964a74a678481a3344ee0259877100c1e964b0c03ac49836e0f6d20b3",
-        "s": 44286
+        "h": "e4724eb94c81c6e2c534b7d1117fedcb880b91f28b37da74e1481f92958f96e9",
+        "s": 44792
       },
       {
         "p": "js/camp.js",
-        "h": "9645e56277ada77be160b74effc57e5f6d04dc1cb7a360c21f8bb1d99cd8e241",
-        "s": 34187
+        "h": "d1c41d171c28e7f34d4e6c2e85dc68ae7123566e7d0ed3fe64d3546e05f0ad8c",
+        "s": 34324
       },
       {
         "p": "js/card-layout.js",
@@ -5403,8 +5414,8 @@
       },
       {
         "p": "js/chest.js",
-        "h": "7eadf56e89029f1856c8ecac3184a4a2f9f88418e77113861f1923921baaed57",
-        "s": 47048
+        "h": "52afa43126355afb797a5703a6b5133513298c20c538e0d2be4838c333c9d5e7",
+        "s": 46057
       },
       {
         "p": "js/data.js",
@@ -5428,8 +5439,8 @@
       },
       {
         "p": "js/equip.js",
-        "h": "1cd5b1600487dcdfd0e77e29a09997055c9f624d78759abe66e3d19e594073ef",
-        "s": 53035
+        "h": "639bb10e46a7b2efc69cb1f879c957ee79a9aab355223115086755a72e33a180",
+        "s": 53607
       },
       {
         "p": "js/i18n.js",
@@ -5448,8 +5459,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "0c8e908d622f51f31cdf30833a7dc02ec5e4d9c6c4f94edd98c0ed6d9b6aa85f",
-        "s": 76450
+        "h": "6b1daf89119eea528fcff0bbf2dd602a81d078c89871401bada19570fd8bd397",
+        "s": 81084
       },
       {
         "p": "js/main.js",
@@ -5458,8 +5469,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "75b5e9e30f5a8462a4db5d4d0092ef5ff94b771f14bb5a43561dd48f590e07f9",
-        "s": 102614
+        "h": "43fff4d63701eeef3a7c77207c2cab4142954b267f1bf7318f902170b133bda8",
+        "s": 102573
       },
       {
         "p": "js/materials.js",
@@ -5483,8 +5494,8 @@
       },
       {
         "p": "js/quest/quest-data.js",
-        "h": "a445b94ff54ca8f27f4874fd159d51d6fe9d66b95abffa01eb154f1e24affe9b",
-        "s": 4371
+        "h": "63dd01968767ad2fbf94a74d0eb8691d0c92b59ea227b16c92b2dc1580a34996",
+        "s": 5082
       },
       {
         "p": "js/quest/quest-done.js",
@@ -5498,8 +5509,8 @@
       },
       {
         "p": "js/quest/quest-panel.js",
-        "h": "0ef11da1aa40187ac976b2c43a35fe9ae75b8018b75a9ce3a7e6f782d5dcc4dd",
-        "s": 5659
+        "h": "50746f294bc58b0273201ad2def1f0d56408cd5aa2dea3c1211d3fa62aebdcb0",
+        "s": 5692
       },
       {
         "p": "js/regions.js",
@@ -5523,8 +5534,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "179c835dfaece74d8bbad88921dd06422da700cd317dea0ce134b38e6d1969d3",
-        "s": 112924
+        "h": "915acd4e1b3ee48cfb17826461488456efddc882c19319a0d022dea915a3a357",
+        "s": 118018
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -5908,8 +5919,8 @@
       },
       {
         "p": "voice/voice-nav.js",
-        "h": "f573db23c1abc21fc61b946a35d0157695efee07376ba8ab566afb1764d2d0f8",
-        "s": 32062
+        "h": "b6b1b5637ce99406424c6a56a5eae50c182f18f630e62ed750d4f829113401d5",
+        "s": 32295
       },
       {
         "p": "voice/yujie/all_done.mp3",
@@ -6272,8 +6283,8 @@
         "s": 14688
       }
     ],
-    "count": 1241,
-    "bytes": 13350169,
+    "count": 1243,
+    "bytes": 13375882,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

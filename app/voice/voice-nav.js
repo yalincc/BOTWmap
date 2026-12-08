@@ -17,11 +17,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var STORAGE_KEY = 'botwmap.voice.cfg.v1';
+  var IS_MINI_WINDOW = (typeof location !== 'undefined') && /[?&]mini=1(?:&|$)/.test(location.search || '');
+  var STORAGE_KEY = IS_MINI_WINDOW ? 'botwmap.voice.mini.v1' : 'botwmap.voice.cfg.v1';
   var BASE_PATH = 'voice/';
 
   var DEFAULT_CFG = {
-    enabled: true,         // 语音导航总开关
+    enabled: !IS_MINI_WINDOW, // 语音导航总开关（浮窗默认静音防双开重音，可点底栏「语音」按需开启）
     pack: 'zelda',         // 'zelda' | 'yujie'
     volume: 85,            // 音量 10 ~ 100
     dirDist: true,         // 播报罗盘 8 方位与距离
