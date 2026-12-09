@@ -20,6 +20,31 @@
 
 ---
 
+## [xnavi v4.0.1] - 2026-12-09 全平台统一选档与全量进度一次下发
+
+> **摘要（Release 正文用这几条）**
+> - 统一四平台最新存档选档策略并补齐版本号识别
+> - 修复存档写盘瞬间读取失败后漏重试导致的同步延迟
+> - 升级核心一次下发全量同步数据，大幅提速宝箱与呀哈哈同步
+
+- **四平台统一选档与自动重试**：`game_botw.go` 将 Savage Wind 并入 `Cemu / Eden / Ryujinx` 统一的 `mtime` 降序 + 排除空档策略；`savefile.go` `validSaveVersions` 补入 `0x4730`；`progress.go` 改为仅在刷新成功后推进 `lastScanModT`（撞上游戏写盘失败时 2s 自动重试），并追加简洁 `[save] updated` 更新日志。
+- **全量存档解析收口到核心**：`source/build_save_stats.py` 扩展派生 `xnavi-rc/core/data/save_stats.json`；`save_stats.go` 与 `progress.go` 在 `/progress` 一次下发宝箱/任务/武器图鉴/讨伐/世界档位计分载荷，消除网页端重复下载 1MB 存档与主线程解析开销。
+
+---
+
+## [BOTWmap v1.8.7] - 2026-12-09 可升级宝箱标注、浮窗弹卡与 iPad 适配修复
+
+> **摘要（Release 正文用这几条）**
+> - 加速宝箱与克洛格实时存档同步并新增可升级宝箱标注
+> - 支持浮窗小地图与隐藏界面点击弹卡并精简卡片排版
+> - 修复 iPad 底部裁切并清理锅子等已下线分类旧缓存
+
+- **极简实时同步与可升级宝箱**：`live.js` 删除 20s 盲轮询，仅响应核心 `progressGen` 变化一次消费 `/progress` 全量载荷（保留老版导航 `/save` 降级兼容）；`save_upload.js` 新增 `applySync`；新增 `app/data/chest_scaling.js`（romfs LevelSensor + 82 份 `*_Dynamic.smubin` 核验，23 种武器 / 170 个宝箱，按面板隐藏分逐行展示并高亮当前档位实际掉落）。
+- **浮窗弹卡、手机端与 iPad 适配**：`live.js` / `chest.js` / `equip.js` / `quest-card.js` 解除浮窗与隐藏界面 `👁` 卡片隐藏并屏蔽浮窗划过预览，浮窗内隐藏区域/塔域/坐标冗余行；任务卡隐藏空前置/解锁行；「标记为未完成」改为「取消标记」；`card-layout.js` / `ui.js` / `style.css` 统一 `‹ › ⤢ ×` 顺位、切卡保持 `86vh` 展开态；`#app` 与 `#mapArea` 改为 `100dvh` + `safe-area-inset-bottom` 解决 iPad 底部裁切。
+- **默认状态与残留分类清理**：`ui.js` 探索度面板默认收起、无缓存默认全选「探索」大组；`map.js` 建立侧栏 `ACTIVE_CATS` 白名单并在渲染、搜索、缓存与 `/ui-prefs` 恢复全链路过滤，彻底清理 `pot / raft / dragon / treasure` 等旧分类幽灵复活。
+
+---
+
 ## [BOTWmap v1.8.6] - 2026-12-09 浮窗双向同步、侧栏 7 大组重构与图标对齐
 
 > **摘要（Release 正文用这几条）**

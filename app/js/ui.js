@@ -869,9 +869,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.6';
+  const APP_VERSION = '1.8.7';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.7',
+      date: '2026-12-09',
+      zh: [
+        '加速宝箱与克洛格实时存档同步并新增可升级宝箱标注',
+        '支持浮窗小地图与隐藏界面点击弹卡并精简卡片排版',
+        '修复 iPad 底部裁切并清理锅子等已下线分类旧缓存'
+      ],
+      en: [
+        'Faster live save sync for chests & Koroks, plus scalable weapon chest tiers',
+        'Enable click-to-open cards in mini overlay & clean mode with slimmer layout',
+        'Fixed iPad bottom clipping and purged retired category cache entries'
+      ]
+    },
     {
       ver: 'v1.8.6',
       date: '2026-12-09',

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -36,10 +37,13 @@ func shaOf(t *testing.T, p string) string {
 // blobServer 模拟更新源：/files/<sha> 返回对应内容；记录被请求的路径。
 func blobServer(t *testing.T, blobs map[string][]byte) (*httptest.Server, *[]string) {
 	t.Helper()
+	var mu sync.Mutex
 	var hits []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/files/")
+		mu.Lock()
 		hits = append(hits, name)
+		mu.Unlock()
 		b, ok := blobs[name]
 		if !ok {
 			http.NotFound(w, r)
@@ -209,7 +213,7 @@ func TestUpdateFullFlow(t *testing.T) {
 		{Path: "README.txt", Hash: shaBytes(srvData["README.txt"]), Size: int64(len(srvData["README.txt"]))},
 		{Path: "data/x.txt", Hash: shaBytes(srvData["data/x.txt"]), Size: int64(len(srvData["data/x.txt"]))},
 	}
-	man := updManifest{Schema: 1, FilesURL: "", Nav: &updSection{Version: "v4.0.1", Notes: []string{"测试条目"}, Files: files, Count: 2}}
+	man := updManifest{Schema: 1, FilesURL: "", Nav: &updSection{Version: "v99.0.0", Notes: []string{"测试条目"}, Files: files, Count: 2}}
 
 	mux := http.NewServeMux()
 	var srv *httptest.Server
