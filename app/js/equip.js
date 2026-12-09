@@ -868,8 +868,8 @@
 
   /* V1.6.1 调整5：hover 预览入口（map.js mousemove 仅变化时回调） */
   function onHoverExt(ext) {
-    /* V1.6.1：PC 端悬停不再弹卡预览（改为地图左上角名称条），只有点击才弹卡 */
-    if (window.innerWidth > 760) return;
+    /* V1.6.1：PC 端与浮窗小地图悬停不弹卡预览（仅点击弹卡） */
+    if (window.innerWidth > 760 || (document.body && document.body.classList.contains('botw-mini-mode'))) return;
     if (pv.mode === 'fixed') return;
     var mine = ext && ext.type === 'equip' ? ext.equip : null;
     if (mine) {

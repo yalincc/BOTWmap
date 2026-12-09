@@ -69,6 +69,8 @@ const CAT_GROUP = {
   // V1.6.6：dragon 无点位、只画飞行轨迹，改由设置面板「龙飞行轨迹」开关控制
   '普通怪物': ['guardian','bokoblin','lizalfos','chuchu','keese','moblin','pebblit','octorok','wizzrobe','yiga'],
 };
+// 当前侧栏真实生效的分类白名单（彻底隔离已下线的 pot/raft/treasure/dragon 及旧任务分类，防止旧缓存幽灵复活）
+const ACTIVE_CATS = new Set(Object.values(CAT_GROUP).flat());
 
 /* ---------- 全局显示设置（V1.6.6 设置面板重构）----------
  * 统一收进 botwmap.settings.v1，取代原先散落的 regionShow / korokPaths 两个 key。
@@ -493,9 +495,8 @@ class BotwMap {
         if (cell) for (const idx of cell) {
           const mk = this.markers[idx];
         if (!this.enabled.has(this._layerKey(mk))) continue;
-        // V1.6.1：旧 treasure 标记（data.js 1315 点）停用，统一由 chest.js 三组
-        // （普通 1167 / DLC 27 / 大师模式 118）绘制与命中；此处一处跳过同时停绘制+命中拦截
-        if (mk.cat === 'treasure') continue;
+        // 仅允许当前侧栏白名单分类渲染与命中（彻底隔离已下线的 treasure / pot / raft / dragon / 旧任务点）
+        if (!ACTIVE_CATS.has(this._layerKey(mk))) continue;
         // V1.6.6：已完成标记隐藏（先判廉价的 hideCat，再判完成态）
         if (window.BOTW_SETTINGS.hideCat(mk.cat) && this._mkDone(mk)) continue;
         // V1.4.3：小岩石人默认隐藏（hide 标记，设置里可开启）

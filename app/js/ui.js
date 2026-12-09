@@ -117,8 +117,8 @@ const UI = (() => {
     const panel = $('statsPanel');
     if (!toggle || !panel) return;
     const KEY = 'botwmap.statsOpen.v1';
-    let open = true;
-    try { if (localStorage.getItem(KEY) === '0') open = false; } catch (e) {}
+    let open = false;
+    try { if (localStorage.getItem(KEY) === '1') open = true; } catch (e) {}
     const apply = () => {
       panel.classList.toggle('hidden', !open);
       if (wrap) wrap.classList.toggle('collapsed', !open);
@@ -1000,7 +1000,7 @@ const UI = (() => {
   function buildSearchIndex() {
     const BOSS_CATS = ['lynel', 'hinox', 'talus', 'molduga'];
     searchIndex = map.data.markers
-      .filter(mk => mk.name && mk.name.length < 60)
+      .filter(mk => ACTIVE_CATS.has(mk.cat) && mk.name && mk.name.length < 60)
       .map(mk => {
         let searchName = mk.name;
         if (BOSS_CATS.indexOf(mk.cat) >= 0) {
@@ -1497,8 +1497,9 @@ const UI = (() => {
           if (!loopNav && mkIdx >= mkSib.length - 1) return;
           jumpTo(mkSib[(mkIdx + 1) % mkSib.length]);
         };
-        headActs.insertBefore(mkPrev, $('cardClose'));
-        headActs.insertBefore(mkNext, $('cardClose'));
+        const navAnchor = $('cardMobExpand') || $('cardClose');
+        headActs.insertBefore(mkPrev, navAnchor);
+        headActs.insertBefore(mkNext, navAnchor);
       }
     }
     const copyBtn = $('cardCopyBtn');
@@ -1591,7 +1592,7 @@ const UI = (() => {
     $('cardDone').classList.toggle('hidden', done);
     $('cardDone').textContent = window.I18N ? window.I18N.t('card.done', '标记完成') : '标记完成';
     $('cardUndone').classList.toggle('hidden', !done);
-    $('cardUndone').textContent = window.I18N ? window.I18N.t('card.undone', '标记为未完成') : '标记为未完成';
+    $('cardUndone').textContent = window.I18N ? window.I18N.t('card.undone', '取消标记') : '取消标记';
     $('cardDelPin').classList.add('hidden');
     // 导航按钮（v1.4.0：同一目标再次点击 = 停止导航）
     $('cardNav').classList.remove('hidden');
@@ -1963,7 +1964,7 @@ const UI = (() => {
     const l = params.get('l');
     if (l) {
       map.enabled.clear();
-      l.split(',').forEach(k => { if (CAT_CFG[k]) map.enabled.add(k); });
+      l.split(',').forEach(k => { if (ACTIVE_CATS.has(k)) map.enabled.add(k); });
       if (map.enabled.has('seed')) ensureKoroksLoaded();
       document.querySelectorAll('#layerList .lrow[data-cat]').forEach(r => r.classList.toggle('on', map.enabled.has(r.dataset.cat)));
       updateLayerList(); renderStats();
@@ -1988,17 +1989,15 @@ const UI = (() => {
     try {
       map.customMarkers = JSON.parse(localStorage.getItem(K_CUSTOM) || '[]');
     } catch (e) { map.customMarkers = []; }
-    const def = ['shrine', 'shrine_dlc', 'tower', 'dragon'];  // V1.4.3b：龙特殊怪分类默认勾选；DLC 神庙独立开关默认勾选
+    const def = ['shrine', 'shrine_dlc', 'tower', 'beast', 'lab'];  // 默认全选「探索」大组（龙轨迹已在设置面板默认开启，不再占图层项）
     try {
       const l = JSON.parse(localStorage.getItem(K_LAYERS) || 'null');
       if (Array.isArray(l) && l.length) {
-        l.forEach(k => { if (CAT_CFG[k]) map.enabled.add(k); });
         let migrated = false;
-        // V1.4.3b 一次性迁移：老缓存无 dragon 时自动补上并保存（保证龙轨迹默认可见）
-        if (CAT_CFG.dragon && !map.enabled.has('dragon')) {
-          map.enabled.add('dragon');
-          migrated = true;
-        }
+        l.forEach(k => {
+          if (ACTIVE_CATS.has(k)) map.enabled.add(k);
+          else migrated = true; // 自动清理 pot / raft / dragon / 旧 treasure 等已下线分类缓存
+        });
         // DLC 神庙独立开关一次性迁移：老缓存已开启神庙且未迁移过时自动补启 shrine_dlc
         const K_MIGR_SDLC = 'botwmap.migr.shrineDlc.v1';
         if (CAT_CFG.shrine_dlc && !localStorage.getItem(K_MIGR_SDLC)) {

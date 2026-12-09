@@ -335,12 +335,14 @@
     }
   }
 
+  var _mobExpandedPref = false;
+
   function resetMobileExpand(cardEl) {
     if (!cardEl) return;
-    cardEl.classList.remove('mob-expanded');
+    cardEl.classList.toggle('mob-expanded', _mobExpandedPref);
     cardEl.classList.remove('mob-dragged');
     var btn = cardEl.querySelector('.mob-expand-btn');
-    if (btn) btn.textContent = '⤢';
+    if (btn) btn.textContent = _mobExpandedPref ? '⤡' : '⤢';
   }
 
   function bindMobileExpand(cardEl, btnEl) {
@@ -349,6 +351,7 @@
     btnEl.addEventListener('click', function (e) {
       e.stopPropagation();
       var exp = cardEl.classList.toggle('mob-expanded');
+      _mobExpandedPref = exp;
       btnEl.textContent = exp ? '⤡' : '⤢';
     });
   }

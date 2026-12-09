@@ -28,7 +28,7 @@ const LIVE = (() => {
   let lastPosKey = null;      // 玩家位置指纹（防无效重绘）
   let lastDrawKey = null;
   let cfgSent = null;         // 已同步给服务的类别签名
-  let progLoading = false, lastProgFetch = 0;
+  let progLoading = false, progPending = false, lastProgFetch = 0;
   const K_FOLLOW = 'botwmap.follow.v1';
   let follow = false;
   try { follow = localStorage.getItem(K_FOLLOW) !== '0'; } catch (e) {}
@@ -84,7 +84,9 @@ const LIVE = (() => {
       if (sc) sc.textContent = (window.I18N && window.I18N.t('side.expand')) || '展开 ›';
       const st = document.createElement('style');
       st.textContent = [
-        'body.botw-mini-mode #infoCard,body.botw-mini-mode #chestCard,body.botw-mini-mode #equipCard,body.botw-mini-mode #questCard,body.botw-mini-mode #campCard,body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
+        'body.botw-mini-mode #toast,body.botw-mini-mode #mirrorPanel,body.botw-mini-mode #coordReadout,body.botw-mini-mode #liveStatus,body.botw-mini-mode #btnMirror{display:none!important}',
+        'body.botw-mini-mode #infoCard,body.botw-mini-mode #chestCard,body.botw-mini-mode #equipCard,body.botw-mini-mode #questCard,body.botw-mini-mode #campCard{top:8px!important;max-height:calc(100vh - 20px)!important;max-height:calc(100dvh - 20px)!important}',
+        'body.botw-mini-mode .mob-expand-btn,body.botw-mini-mode #cardRegion,body.botw-mini-mode #cardTower,body.botw-mini-mode #cardCoord,body.botw-mini-mode #cardMeta,body.botw-mini-mode .tk-kv-coord{display:none!important}',
         'body.botw-mini-mode #sidebar .side-head,body.botw-mini-mode #sidebar #statsCollapse,body.botw-mini-mode #sidebar .save-upload,body.botw-mini-mode #sidebar .side-foot{display:none!important}',
         'body.botw-mini-mode #sidebar .side-tabs{padding:6px 8px 4px!important;gap:6px!important}',
         'body.botw-mini-mode #sidebar .search-wrap{padding:4px 8px!important}',
@@ -116,7 +118,7 @@ const LIVE = (() => {
   /* ---------- 隐藏界面（只留地图 + 底部居中真实三维坐标/恢复胶囊） + 圆形细圆环 ---------- */
   const CLEAN_KEY = 'botwmap.cleanmode.v1';
   const CLEAN_CSS = [
-    'body.clean-mode #sidebar,body.clean-mode #sideCollapse,body.clean-mode #sideMask,body.clean-mode .bottom-bar,body.clean-mode #zoomControls,body.clean-mode #coordReadout,body.clean-mode #liveStatus,body.clean-mode #collectBar,body.clean-mode #hoverName,body.clean-mode #toast,body.clean-mode #infoCard{display:none!important}',
+    'body.clean-mode #sidebar,body.clean-mode #sideCollapse,body.clean-mode #sideMask,body.clean-mode .bottom-bar,body.clean-mode #zoomControls,body.clean-mode #coordReadout,body.clean-mode #liveStatus,body.clean-mode #collectBar,body.clean-mode #hoverName,body.clean-mode #toast{display:none!important}',
     'body.clean-mode #mapArea{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;margin:0!important}',
     '#cleanBottomDock{position:fixed!important;bottom:10px!important;left:50%!important;transform:translateX(-50%)!important;z-index:1000!important;display:inline-flex!important;align-items:center!important;gap:6px!important;padding:3px 6px 3px 11px!important;border-radius:999px!important;background:rgba(16,18,22,.82)!important;color:#f3e5b8!important;border:1px solid rgba(232,217,168,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important;backdrop-filter:blur(4px)!important;white-space:nowrap!important}',
     'body.botw-mini-circle #cleanBottomDock{bottom:16px!important}',
@@ -471,13 +473,11 @@ const LIVE = (() => {
     failCnt = 0;
     stopProbing();
     scheduleNextPoll(0);
-    if (!progressTimer) progressTimer = setInterval(loadProgress, 20000);
     requestWakeLock();
   }
   function stopPolling() {
     pollingActive = false;
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-    if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
     stopAnimLoop();
     releaseWakeLock();
     startProbing();
@@ -579,11 +579,6 @@ const LIVE = (() => {
         if (follow && jumpDist > 150) { centerOnPlayer(null); }
       }
       if (uiPrefsInit) syncConfig();
-      // 进度代次变化（游戏内保存 → 存档更新）→ 立即重新拉取收集进度
-      if (typeof p.progressGen === 'string' && p.progressGen && p.progressGen !== map.live.progGen) {
-        const now = Date.now();
-        if (now - lastProgFetch > 3000) { lastProgFetch = now; loadProgress(); }
-      }
     } else {
       lastPosKey = null;
       stopAnimLoop();
@@ -594,6 +589,17 @@ const LIVE = (() => {
         L.lastMy = null;
         smooth.targetHeading = null;
         smooth.targetCamFacing = null;
+      }
+    }
+    // 进度代次变化（xnavi 检测到新存档后更新 progressGen → 通知网页只读一次 /progress）
+    // 移出 L.online，即使暂停定位也能实时同步存档进度
+    if (p && typeof p.progressGen === 'string' && p.progressGen && p.progressGen !== map.live.progGen) {
+      const now = Date.now();
+      if (progLoading) {
+        progPending = true;
+      } else if (now - lastProgFetch > 1000) {
+        lastProgFetch = now;
+        loadProgress();
       }
     }
     // 跨窗口 / 跨在线本地源对等显示设置同步（移出 L.online，只要连上 core 即生效）
@@ -703,8 +709,11 @@ const LIVE = (() => {
         try { localStorage.setItem('botwmap.style.v3', JSON.stringify(map.regionStyle)); } catch (e) {}
       }
       if (Array.isArray(data.enabled)) {
-        map.enabled = new Set(data.enabled);
-        try { localStorage.setItem('botwmap.layers.v1', JSON.stringify(data.enabled)); } catch (e) {}
+        const cleanEnabled = (typeof ACTIVE_CATS !== 'undefined')
+          ? data.enabled.filter(k => ACTIVE_CATS.has(k))
+          : data.enabled;
+        map.enabled = new Set(cleanEnabled);
+        try { localStorage.setItem('botwmap.layers.v1', JSON.stringify([...map.enabled])); } catch (e) {}
         document.querySelectorAll('#layerList .lrow[data-cat]').forEach(r => {
           r.classList.toggle('on', map.enabled.has(r.dataset.cat));
         });
@@ -822,26 +831,44 @@ const LIVE = (() => {
   // 优先从本地追踪服务 /progress 实时拉取（游戏内保存后自动更新）；
   // 服务不可用时降级到静态文件（旧 Python 版/本地构建产物）。
   async function loadProgress(manual) {
-    if (progLoading) return;
+    if (progLoading) { progPending = true; return; }
     progLoading = true;
     try {
+      let progJson = null;
       const r = await fetch(LIVE_API + '/progress?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) { applyProgress(await r.json()); }
-      else {
+      if (r.ok) {
+        progJson = await r.json();
+        applyProgress(progJson);
+      } else {
         const r2 = await fetch('../data/progress_points.json?t=' + Date.now(), { cache: 'no-store' });
         if (r2.ok) applyProgress(await r2.json());
       }
-      // V3.2.0: 全量探索度同步 (自动拉取最新 game_data.sav 同步任务、宝箱、讨伐、莱尼尔等)
-      if (typeof SAVE_UPLOAD !== 'undefined' && SAVE_UPLOAD.applySave) {
+      // 新版 xnavi：/progress 已包含全量 sync 载荷，网页直接渲染（零二进制解析、零加载大表）
+      if (progJson && progJson.sync && typeof SAVE_UPLOAD !== 'undefined' && SAVE_UPLOAD.applySync) {
+        try {
+          SAVE_UPLOAD.applySync(progJson.sync, progJson.counts);
+        } catch (eSync) {
+          console.warn('[live] applySync 失败:', eSync);
+        }
+      } else if (typeof SAVE_UPLOAD !== 'undefined' && SAVE_UPLOAD.applySave) {
+        // 兼容老版 xnavi：/progress 无 sync 字段时降级拉取 /save 二进制
         try {
           const rSave = await fetch(LIVE_API + '/save?t=' + Date.now(), { cache: 'no-store' });
           if (rSave.ok) {
             const buf = await rSave.arrayBuffer();
             SAVE_UPLOAD.applySave(buf, 'game_data.sav', !manual);
           }
-        } catch (eSave) { /* 离线或无可用存档时静默 */ }
+        } catch (eSave) {
+          console.warn('[live] 降级拉取 /save 失败:', eSave);
+        }
       }
-    } catch (e) { /* 离线时静默 */ } finally { progLoading = false; }
+    } catch (e) { /* 离线时静默 */ } finally {
+      progLoading = false;
+      if (progPending) {
+        progPending = false;
+        setTimeout(() => loadProgress(false), 50);
+      }
+    }
   }
 
   function applyProgress(j) {

@@ -355,12 +355,12 @@ func logSaveFreshness(a *SaveAnchor) {
 }
 
 // SaveAnchors = 原 savefile.go readSaveAnchors 逻辑原样平移。
-// 主档策略：Cemu/Eden/Ryujinx 统一按最新 mtime 槽（BotW 轮转写 6 槽，且大师档游玩时长常低于旧普通档，
-// 按 mtime 取最新并排除空档/新档 #25）；Savage Wind 走 default（最高 playtime）。
+// 主档策略：四平台（Cemu / Eden / Ryujinx / Savage Wind）统一按最新 mtime 槽（BotW 轮转写 6 槽，
+// 且大师档/新档游玩时长常低于旧普通档，按 mtime 取最新并排除空档/新档 #25）。
 func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 	files := allSaveFiles(p)
 	switch p.Name() {
-	case "Cemu", "Eden", "Ryujinx":
+	case "Cemu", "Eden", "Ryujinx", "Savage Wind":
 		// #25 空档陷阱（2026-10-20 05:19 实测）：不能只按 mtime 取"最新"——
 		// 6 个轮转槽里可能混着空档/新档（日志 `done: shrines 0/136`），其坐标是
 		// 初始位置（实测锚点 (-1026.5, 252.3, 1803.2)，玩家在 5000 米外的阿卡莱），

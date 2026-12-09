@@ -473,7 +473,7 @@ const SAVE_UPLOAD = (() => {
       map.draw();
     }
     // V1.6.3 宝箱完成同步（存档权威）：已开宝箱像素点 → 注入存档完成集 → 重绘
-    if (chestPts.length && window.ChestSync) {
+    if (window.ChestSync) {
       window.ChestSync.loadSave(chestPts);
       map.draw();
     }
@@ -582,7 +582,137 @@ const SAVE_UPLOAD = (() => {
     if (!silent) UI.toast('已从 ' + srcName + ' 存档加载 ✓ ' + parts.join(' · ') + timeSuffix);
   }
 
-  return { init, isLoaded: () => loaded, applySave };
+  /* 新版 xnavi /progress 全量同步载荷消费（网页零二进制解析、零动态加载大表） */
+  function applySync(syncObj, countsObj) {
+    if (!syncObj || !map) return;
+    const ksCnt = syncObj.ksCnt || {};
+    const lynelCnt = syncObj.lynelCnt || { junior: 0, middle: 0, senior: 0, dark: 0, gold: 0 };
+
+    let tierInfo = { points: 0, tier: 0, worldTier: 0, level: 1, chainTier: {} };
+    if (window.EnemyTiers && window.EnemyTiers.calcTier) {
+      tierInfo = window.EnemyTiers.calcTier(ksCnt);
+    }
+    window.__chainTier = tierInfo.chainTier;
+    window.__worldTier = tierInfo.worldTier;
+    window.__killPoints = tierInfo.points;
+    if (window.EnemyTiers && window.EnemyTiers.updateBadge) {
+      window.EnemyTiers.updateBadge(tierInfo);
+    }
+    if (window.EnemyTiers && window.EnemyTiers.apply) {
+      window.EnemyTiers.apply(window.__chainTier);
+    }
+
+    // 1. 任务完成同步（存档权威）
+    const questFlags = {};
+    (syncObj.questFlags || []).forEach(function (fn) { questFlags[fn] = true; });
+    if (window.QuestPanel && window.QuestPanel.QuestDone) {
+      window.QuestPanel.QuestDone.loadSave(questFlags);
+      if (window._questRefreshRows) window._questRefreshRows();
+    }
+
+    // 2. 宝箱完成同步（存档权威）
+    const chestPts = syncObj.chestPts || [];
+    if (window.ChestSync) {
+      window.ChestSync.loadSave(chestPts);
+    }
+
+    // 3. 武器图鉴登记同步（存档权威）
+    const pbWeapons = syncObj.pbWeapons || [];
+    if (window.EquipPanel && window.EquipPanel.EquipDone) {
+      window.EquipPanel.EquipDone.loadSave(pbWeapons);
+    }
+
+    // 4. 讨伐 Boss 同步（1:1 贪心匹配，无需加载 ENEMY_SAVE）
+    const st = syncObj.stats || {};
+    const famDefs = [
+      ['西诺克斯', 'hinox', 'Hinox', (st.boss_hinox && st.boss_hinox[1]) || 43],
+      ['岩石巨人', 'talus', 'Stone Talus', (st.boss_talus && st.boss_talus[1]) || 44],
+      ['莫尔德拉吉克', 'molduga', 'Molduga', (st.boss_molduga && st.boss_molduga[1]) || 5]
+    ];
+    const mk = (typeof BOTW_DATA !== 'undefined' && BOTW_DATA.markers) ? BOTW_DATA.markers : [];
+    const ef = famDefs.map(function (d) {
+      return { name: d[0], en: d[2], mks: mk.filter(function (m) { return m.cat === d[1]; }), total: d[3], done: 0 };
+    });
+    const bossPts = syncObj.bossPts || [];
+    const cand = [];
+    bossPts.forEach(function (p, pi) {
+      ef.forEach(function (f, i) {
+        f.mks.forEach(function (m) {
+          const d = (m.px[0] - p[0]) * (m.px[0] - p[0]) + (m.px[1] - p[1]) * (m.px[1] - p[1]);
+          if (d < 300 * 300) cand.push({ d: d, pi: pi, mk: m, fi: i });
+        });
+      });
+    });
+    cand.sort(function (a, b) { return a.d - b.d; });
+    const usedPt = {}, usedMk = {}, ptFam = {};
+    const enemyHitIds = [];
+    cand.forEach(function (c) {
+      if (usedPt[c.pi] || usedMk[c.mk.id]) return;
+      usedPt[c.pi] = true; usedMk[c.mk.id] = true;
+      enemyHitIds.push(c.mk.id);
+      ptFam[c.pi] = c.fi;
+    });
+    bossPts.forEach(function (p, pi) {
+      const fi = ptFam[pi];
+      if (fi != null) ef[fi].done++;
+    });
+    if (!map.liveDone) map.liveDone = new Set();
+    // 清理旧讨伐标记后再写入当前档讨伐结果（存档唯一权威）
+    const bossCats = { hinox: 1, talus: 1, molduga: 1 };
+    for (const m of mk) {
+      if (bossCats[m.cat]) map.liveDone.delete(m.id);
+    }
+    enemyHitIds.forEach(function (id) {
+      map.liveDone.add(id);
+      if (!map.doneSet.has(id)) map.doneSet.add(id);
+    });
+    if (enemyHitIds.length) UI.persistDone();
+
+    const c = countsObj || {};
+    const collectIds = [];
+    const collectCats = { shrine: 1, shrine_dlc: 1, tower: 1, seed: 1, memory: 1, beast: 1 };
+    for (const m of mk) {
+      if (collectCats[m.cat] && map.liveDone.has(m.id)) collectIds.push(m.id);
+    }
+
+    loaded = true;
+    window.__saveCounts = {
+      explore: {
+        shrine: (c.shrine && c.shrine[0]) || 0,
+        tower: (c.tower && c.tower[0]) || 0,
+        beast: (c.beast && c.beast[0]) || 0,
+        korok: (c.korok && c.korok[0]) || 0,
+        memory_photo: (c.memory_photo && c.memory_photo[0]) || 0,
+        memory_final: (c.memory_final && c.memory_final[0]) || 0,
+        memory_auto: (c.memory_auto && c.memory_auto[0]) || 0,
+        memory_dlc: (c.memory_dlc && c.memory_dlc[0]) || 0
+      },
+      liveIds: enemyHitIds,
+      chest: chestPts.length,
+      weapon: (st.weapon && st.weapon[0]) || 0,
+      weaponTotal: (st.weapon && st.weapon[1]) || 196,
+      pb: pbWeapons.length,
+      pbTotal: (st.pb_equip && st.pb_equip[1]) || 179,
+      pbMat: (st.pb_mat && st.pb_mat[0]) || 0,
+      pbEnemy: (st.pb_enemy && st.pb_enemy[0]) || 0,
+      pbEnemyTotal: (st.pb_enemy && st.pb_enemy[1]) || 84,
+      enemy: ef.map(function (f) { return { name: f.name, en: f.en, done: f.done, total: f.total }; }),
+      collectIds: collectIds,
+      chainTier: tierInfo.chainTier,
+      worldTier: tierInfo.worldTier,
+      tierLevel: tierInfo.level,
+      points: tierInfo.points,
+      ksCnt: ksCnt,
+      lynelCnt: lynelCnt
+    };
+    try { localStorage.setItem('botwmap.saveCounts.v1', JSON.stringify({ uploaded: true, counts: window.__saveCounts })); } catch (e) {}
+    window.__saveUploaded = true;
+    UI.renderStats();
+    UI.updateLayerList();
+    map.draw();
+  }
+
+  return { init, isLoaded: () => loaded, applySave, applySync };
 })();
 
 (function () {

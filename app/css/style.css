@@ -80,7 +80,7 @@ body {
   color: var(--text);
   overflow: hidden;
 }
-#app { display: flex; flex-direction: column; height: 100vh; }
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* ---------- 椤舵爮 ---------- */
 #topbar {
@@ -140,7 +140,7 @@ body.sidebar-collapsed #sideCollapse { left: 0; }
 
 /* 底部浮动工具栏（居中于地图可视区，对齐圆形小窗对称布局） */
 .bottom-bar {
-  position: absolute; bottom: 12px; left: calc(50% + 150px); transform: translateX(-50%); z-index: 12;
+  position: absolute; bottom: max(12px, calc(8px + env(safe-area-inset-bottom))); left: calc(50% + 150px); transform: translateX(-50%); z-index: 12;
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px;
   border-radius: 999px; background: rgba(16, 18, 22, .82);
   border: 1px solid var(--border); backdrop-filter: blur(6px); box-shadow: var(--shadow);
@@ -174,7 +174,7 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
 .lg-group:not([data-group="材料"]) .lrow .lprog {
   flex: 0 0 auto; min-width: 0; text-align: right; font-size: 11px;
 }
-#mapArea { flex: 1; position: relative; height: 100vh; overflow: hidden; }
+#mapArea { flex: 1; position: relative; height: 100vh; height: 100dvh; overflow: hidden; }
 #mapCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #mapCanvas.measuring, #mapCanvas.pinning { cursor: crosshair; }
 #mapCanvas.dragging { cursor: grabbing; }
@@ -485,7 +485,7 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
 }
 
 /* ---------- 鍦板浘鎺т欢 ---------- */
-#zoomControls { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+#zoomControls { position: absolute; right: 14px; bottom: max(14px, calc(10px + env(safe-area-inset-bottom))); display: flex; flex-direction: column; gap: 6px; z-index: 5; }
 #zoomPct {
   text-align: center; font-size: 10px; color: var(--text-dim);
   font-variant-numeric: tabular-nums; user-select: none; line-height: 1.2;
@@ -785,7 +785,7 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 
   /* 渚ф爮 鈫?鎶藉眽锛氶粯璁ゆ敹璧凤紝娴湪鍦板浘涓婃柟 */
   #app { position: relative; }
-  #mapArea { flex: 1 1 100%; min-width: 0; height: 100vh; }
+  #mapArea { flex: 1 1 100%; min-width: 0; height: 100vh; height: 100dvh; }
   #sidebar {
     position: absolute; left: 0; top: 0; bottom: 0;
     width: 264px; flex: none; height: auto;
@@ -802,7 +802,7 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
   /* 手机端保留稍宽松的点击热区，防手指误触 */
   #layerList .lrow { padding: 6px 6px; }
 
-  .bottom-bar { left: 50%; transform: translateX(-50%); bottom: 10px; gap: 3px; padding: 4px 6px; max-width: calc(100vw - 64px); }
+  .bottom-bar { left: 50%; transform: translateX(-50%); bottom: max(10px, calc(6px + env(safe-area-inset-bottom))); gap: 3px; padding: 4px 6px; max-width: calc(100vw - 64px); }
   .bottom-bar .tool { flex: none; white-space: nowrap; padding: 5px 9px; font-size: 11.5px; gap: 3px; }
   .bottom-bar .tool .ico { font-size: 12px; }
 
@@ -814,7 +814,7 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
   }
   #shareBox { width: calc(100vw - 40px); max-width: 320px; }
   #pinForm { width: 190px; }
-  #zoomControls { right: 10px; bottom: 14px; }
+  #zoomControls { right: 10px; bottom: max(14px, calc(10px + env(safe-area-inset-bottom))); }
   #coordReadout { display: none; }
   #liveStatus { left: 50%; transform: translateX(-50%); bottom: 52px; font-size: 11px; max-width: calc(100vw - 90px); }
   #modeHint { font-size: 11.5px; padding: 5px 12px; }
@@ -1118,7 +1118,7 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
     box-shadow: 0 0 0 1px rgba(242,201,76,.25), var(--fd-shadow-card);
   }
   #infoCard.mob-expanded, #questCard.mob-expanded, #equipCard.mob-expanded, #chestCard.mob-expanded, #campCard.mob-expanded {
-    max-height: var(--mob-full-vh, 74vh);
+    max-height: var(--mob-full-vh, 86vh);
   }
   #infoCard.mob-dragged, #questCard.mob-dragged, #equipCard.mob-dragged, #chestCard.mob-dragged, #campCard.mob-dragged {
     transform: none !important;

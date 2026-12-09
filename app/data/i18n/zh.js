@@ -193,7 +193,7 @@ window.BOTW_I18N.zh = {
   "card.collecting": "收集中",
   "card.locate": "定位",
   "card.done": "标记完成",
-  "card.undone": "标记为未完成",
+  "card.undone": "取消标记",
   "card.delPin": "删除标记",
   "card.saveDone": "游戏内已收集 ✓",
   "card.saveUndone": "游戏内未收集",

@@ -27,8 +27,8 @@ const (
 	botwTitleID        = "01007EF00011E000" // BOTW Switch 标题 ID（Eden 存档根过滤用）
 )
 
-// validSaveVersions 存档格式版本号（Switch/Wii U 共用，仅字节序相反）。
-var validSaveVersions = []uint32{0x24E2, 0x24EE, 0x2588, 0x29C0, 0x2A46, 0x3EF8, 0x3EF9, 0x471A, 0x471B, 0x471E}
+// validSaveVersions 存档格式版本号（Switch/Wii U/Savage Wind 共用，仅字节序相反）。
+var validSaveVersions = []uint32{0x24E2, 0x24EE, 0x2588, 0x29C0, 0x2A46, 0x3EF8, 0x3EF9, 0x471A, 0x471B, 0x471E, 0x4730}
 
 // SaveAnchor 一条存档的解析结果：内存三元组 = (X east, Y altitude, Z south+)。
 type SaveAnchor struct {

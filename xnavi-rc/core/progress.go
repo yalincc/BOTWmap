@@ -164,14 +164,15 @@ func activeSavePlatform() Platform {
 }
 
 // refresh 解析主档（平台策略）→ 按参考表 done_hash 现算 done → 缓存 JSON。
-func (w *progressWatcher) refresh() {
+// 返回 true 表示本次解析成功，false 表示尚无存档或读取/解析失败（供 loop 下轮自动重试）。
+func (w *progressWatcher) refresh() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	plat := activeSavePlatform()
 	if plat == nil {
 		w.ok = false
-		return
+		return false
 	}
 	anchors := currentGame.SaveAnchors(plat)
 	if len(anchors) == 0 {
@@ -180,7 +181,7 @@ func (w *progressWatcher) refresh() {
 		}
 		w.ok = false
 		w.init = true
-		return
+		return false
 	}
 	primary := anchors[0]
 	entries, snapshot := parseGameData(primary.Path)
@@ -194,7 +195,7 @@ func (w *progressWatcher) refresh() {
 		}
 		w.ok = false
 		w.init = true
-		return
+		return false
 	}
 
 	pts := make([]ProgressPoint, len(w.refs))
@@ -248,6 +249,9 @@ func (w *progressWatcher) refresh() {
 	counts["memory_final"] = mf
 	counts["memory_auto"] = ma
 	counts["memory_dlc"] = md
+	// v3.2.1：扩展 12 项（任务 4 / 收集 5 / 讨伐 3），与网页 18 项口径对齐
+	stats := countSaveStats(entries)
+	syncPayload := extractSaveSync(entries, stats, primary.Playtime)
 	// PictureMemory_Spot_Int：还剩几处未造访（s32 倒计时）
 	const hSpot uint32 = 0x73F13FBC
 	gen := time.Now().Format("2006-01-02 15:04:05")
@@ -259,7 +263,12 @@ func (w *progressWatcher) refresh() {
 		"generated": gen,
 		"source":    "xnavi",
 	}
+	if syncPayload != nil {
+		obj["sync"] = syncPayload
+	}
 	buf, _ := json.Marshal(obj)
+	prevSave := w.save
+	prevModT := w.modT
 	w.body = buf
 	w.gen = gen
 	w.save = primary.Path
@@ -272,20 +281,27 @@ func (w *progressWatcher) refresh() {
 		w.saveKey = strings.ToLower(plat.Name())
 	}
 	w.counts = counts
-	// v3.2.1：扩展 12 项（任务 4 / 收集 5 / 讨伐 3），与网页 18 项口径对齐
-	w.stats = countSaveStats(entries)
+	w.stats = stats
 	w.playtime = primary.Playtime
 	w.koroks = primary.Koroks
 	if fi, err := os.Stat(primary.Path); err == nil {
 		w.modT = fi.ModTime()
 	}
 	w.ok = true
+	chestDone := 0
+	if stats != nil {
+		chestDone = stats["chest"][0]
+	}
 	if !w.init {
 		logInfo("save=%s", primary.Path)
-		logInfo("done: shrines %d/%d, towers %d/%d, koroks %d/%d, memories %d/%d, beasts %d/%d",
-			doneN[0], totalN[0], doneN[1], totalN[1], doneN[2], totalN[2], doneN[3], totalN[3], doneN[4], totalN[4])
+		logInfo("done: shrines %d/%d, towers %d/%d, koroks %d/%d, memories %d/%d, beasts %d/%d, chests %d",
+			doneN[0], totalN[0], doneN[1], totalN[1], doneN[2], totalN[2], doneN[3], totalN[3], doneN[4], totalN[4], chestDone)
+	} else if primary.Path != prevSave || !w.modT.Equal(prevModT) {
+		logInfo("[save] updated: %s (shrines %d, koroks %d, chests %d, gen=%s)",
+			primary.Path, doneN[0], doneN[2], chestDone, gen)
 	}
 	w.init = true
+	return true
 }
 
 // loop 每 2s 检查最新存档 mtime 变化 → 变化则重算（游戏内保存后 ~1-2s 内 /progress 更新）。
@@ -326,10 +342,13 @@ func (w *progressWatcher) loop() {
 			}
 		}
 		w.mu.Unlock()
-		lastPlatform = plat.Name()
-		lastScanPath, lastScanModT = latest, mtime
 		if changed {
-			w.refresh()
+			if w.refresh() {
+				lastPlatform = plat.Name()
+				lastScanPath, lastScanModT = latest, mtime
+			}
+		} else {
+			lastPlatform = plat.Name()
 		}
 	}
 }

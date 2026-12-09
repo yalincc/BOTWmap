@@ -11,6 +11,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"strconv"
 	"sync"
 )
 
@@ -50,11 +51,31 @@ type saveStatsTable struct {
 	PBEquip []uint32 `json:"pbEquip"`
 	PBMat   []uint32 `json:"pbMat"`
 	PBEnemy []uint32 `json:"pbEnemy"`
-	Boss    struct {
+	Boss struct {
 		Hinox   []uint32 `json:"hinox"`
 		Talus   []uint32 `json:"talus"`
 		Molduga []uint32 `json:"molduga"`
 	} `json:"boss"`
+	Sync struct {
+		QuestFlags map[string]string     `json:"questFlags"`
+		ChestPts   map[string][2]float64 `json:"chestPts"`
+		PBWeapons  map[string]string     `json:"pbWeapons"`
+		BossPts    map[string][2]float64 `json:"bossPts"`
+		KsFlags    map[string]string     `json:"ksFlags"`
+		LynelFlags map[string]string     `json:"lynelFlags"`
+	} `json:"sync"`
+}
+
+// SaveSyncPayload 由 /progress 一次下发的全量存档同步数据（网页零二进制解析）。
+type SaveSyncPayload struct {
+	QuestFlags []string          `json:"questFlags"`
+	ChestPts   [][2]float64      `json:"chestPts"`
+	PBWeapons  []string          `json:"pbWeapons"`
+	BossPts    [][2]float64      `json:"bossPts"`
+	KsCnt      map[string]uint32 `json:"ksCnt"`
+	LynelCnt   map[string]uint32 `json:"lynelCnt"`
+	Stats      map[string][2]int `json:"stats,omitempty"`
+	Playtime   uint32            `json:"playtime"`
 }
 
 var (
@@ -62,6 +83,13 @@ var (
 	saveStatsMasks map[uint32]uint16 // hash -> 类别位掩码
 	saveStatsTotal [saveStatsN]int   // 各类别分母
 	saveStatsOK    bool
+
+	syncQuestFlags map[uint32]string
+	syncChestPts   map[uint32][2]float64
+	syncPBWeapons  map[uint32]string
+	syncBossPts    map[uint32][2]float64
+	syncKsFlags    map[uint32]string
+	syncLynelFlags map[uint32]string
 )
 
 // loadSaveStats 惰性载入内嵌字典，构建 hash→位掩码 索引。
@@ -90,6 +118,30 @@ func loadSaveStats() {
 				saveStatsMasks[h] |= bit
 			}
 		}
+		parseU32StrMap := func(m map[string]string) map[uint32]string {
+			out := make(map[uint32]string, len(m))
+			for k, v := range m {
+				if u, err := strconv.ParseUint(k, 10, 32); err == nil {
+					out[uint32(u)] = v
+				}
+			}
+			return out
+		}
+		parseU32PtMap := func(m map[string][2]float64) map[uint32][2]float64 {
+			out := make(map[uint32][2]float64, len(m))
+			for k, v := range m {
+				if u, err := strconv.ParseUint(k, 10, 32); err == nil {
+					out[uint32(u)] = v
+				}
+			}
+			return out
+		}
+		syncQuestFlags = parseU32StrMap(t.Sync.QuestFlags)
+		syncChestPts = parseU32PtMap(t.Sync.ChestPts)
+		syncPBWeapons = parseU32StrMap(t.Sync.PBWeapons)
+		syncBossPts = parseU32PtMap(t.Sync.BossPts)
+		syncKsFlags = parseU32StrMap(t.Sync.KsFlags)
+		syncLynelFlags = parseU32StrMap(t.Sync.LynelFlags)
 		saveStatsOK = true
 		logInfo("扩展统计表：任务 %d/%d/%d/%d，收集 %d/%d/%d/%d/%d，讨伐 %d/%d/%d\n",
 			saveStatsTotal[0], saveStatsTotal[1], saveStatsTotal[2], saveStatsTotal[3],
@@ -125,4 +177,46 @@ func countSaveStats(entries map[uint32]uint32) map[string][2]int {
 		out[name] = [2]int{done[i], saveStatsTotal[i]}
 	}
 	return out
+}
+
+// extractSaveSync 从存档扁平表提取网页全量同步载荷（任务/宝箱/武器图鉴/讨伐/世界档位积分）。
+func extractSaveSync(entries map[uint32]uint32, stats map[string][2]int, playtime uint32) *SaveSyncPayload {
+	loadSaveStats()
+	if !saveStatsOK || len(entries) == 0 {
+		return nil
+	}
+	p := &SaveSyncPayload{
+		QuestFlags: make([]string, 0, 128),
+		ChestPts:   make([][2]float64, 0, 256),
+		PBWeapons:  make([]string, 0, 128),
+		BossPts:    make([][2]float64, 0, 64),
+		KsCnt:      make(map[string]uint32, 64),
+		LynelCnt:   map[string]uint32{"junior": 0, "middle": 0, "senior": 0, "dark": 0, "gold": 0},
+		Stats:      stats,
+		Playtime:   playtime,
+	}
+	for h, v := range entries {
+		if v == 0 {
+			continue
+		}
+		if fn, ok := syncQuestFlags[h]; ok {
+			p.QuestFlags = append(p.QuestFlags, fn)
+		}
+		if pt, ok := syncChestPts[h]; ok {
+			p.ChestPts = append(p.ChestPts, pt)
+		}
+		if wk, ok := syncPBWeapons[h]; ok {
+			p.PBWeapons = append(p.PBWeapons, wk)
+		}
+		if pt, ok := syncBossPts[h]; ok {
+			p.BossPts = append(p.BossPts, pt)
+		}
+		if kf, ok := syncKsFlags[h]; ok {
+			p.KsCnt[kf] = v
+		}
+		if lt, ok := syncLynelFlags[h]; ok {
+			p.LynelCnt[lt] = v
+		}
+	}
+	return p
 }

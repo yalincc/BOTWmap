@@ -444,15 +444,23 @@
     }
     h += '</div>';
 
-    /* 前置 / 解锁（key 关联制：渲染 q.reqs / q.unlockList，空 → 「无」） */
-    var tReqs = global.I18N ? global.I18N.t('quest.reqs', '前置') : '前置';
-    var tUnlocks = global.I18N ? global.I18N.t('quest.unlocks', '解锁') : '解锁';
-    var reqTip = isEn ? 'Click to view prerequisite quest' : '点击查看前置任务';
-    var unlTip = isEn ? 'Click to view follow-up quest' : '点击查看后续任务';
-    h += '<div class="tk-kv tk-kv-div"><span class="tk-k">' + tReqs + '</span><span class="tk-v">' +
-      linkList(q.reqs, reqTip) + '</span></div>';
-    h += '<div class="tk-kv"><span class="tk-k">' + tUnlocks + '</span><span class="tk-v">' +
-      linkList(q.unlockList, unlTip) + '</span></div>';
+    /* 前置 / 解锁（key 关联制：仅在非空时渲染，空则隐藏节省卡片空间） */
+    var hasReqs = !!(q.reqs && q.reqs.length);
+    var hasUnlocks = !!(q.unlockList && q.unlockList.length);
+    if (hasReqs || hasUnlocks) {
+      var tReqs = global.I18N ? global.I18N.t('quest.reqs', '前置') : '前置';
+      var tUnlocks = global.I18N ? global.I18N.t('quest.unlocks', '解锁') : '解锁';
+      var reqTip = isEn ? 'Click to view prerequisite quest' : '点击查看前置任务';
+      var unlTip = isEn ? 'Click to view follow-up quest' : '点击查看后续任务';
+      if (hasReqs) {
+        h += '<div class="tk-kv tk-kv-div"><span class="tk-k">' + tReqs + '</span><span class="tk-v">' +
+          linkList(q.reqs, reqTip) + '</span></div>';
+      }
+      if (hasUnlocks) {
+        h += '<div class="tk-kv' + (hasReqs ? '' : ' tk-kv-div') + '"><span class="tk-k">' + tUnlocks + '</span><span class="tk-v">' +
+          linkList(q.unlockList, unlTip) + '</span></div>';
+      }
+    }
 
     /* 任务要点区 */
     var tSummary = global.I18N ? global.I18N.t('quest.summary', '任务要点') : '任务要点';
@@ -716,8 +724,8 @@
 
   /* hover 预览入口（map.js mousemove 仅变化时回调） */
   function onHoverExt(ext) {
-    /* V1.6.1：PC 端悬停不再弹卡预览（改为地图左上角名称条），只有点击才弹卡 */
-    if (window.innerWidth > 760) return;
+    /* V1.6.1：PC 端与浮窗小地图悬停不弹卡预览（仅点击弹卡） */
+    if (window.innerWidth > 760 || (document.body && document.body.classList.contains('botw-mini-mode'))) return;
     if (pv.mode === 'fixed') return;           // 已固定：hover 不打扰
     var mine = ext && ext.type === 'quest' ? ext.quest : null;
     if (mine) {

@@ -286,6 +286,10 @@
       saveDone = new Set();
       (pts || []).forEach(function (p) { if (p) saveDone.add(ptKey(p)); });
       persistSaveDone(); notifyCh();
+      var card = document.getElementById('chestCard');
+      if (card && !card.classList.contains('hidden') && pv.ref) {
+        openCard(pv.ref, { keepPos: true });
+      }
     }
   };
 
@@ -591,6 +595,10 @@
       var inGroundTag = (window.I18N && window.I18N.t) ? window.I18N.t('chest.inGroundTag', '🧲 埋地') : (isEn ? '🧲 Buried' : '🧲 埋地');
       badgeHtml += '<span class="q-badge-hard" style="background:rgba(234,179,8,.16);border-color:#ca8a04;color:#facc15">' + esc(inGroundTag) + '</span>';
     }
+    var scaleList = (window.BOTW_CHEST_SCALING && window.BOTW_CHEST_SCALING[it.content]) || null;
+    if (scaleList && scaleList.length > 1) {
+      badgeHtml += '<span class="q-badge-hard" style="background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.45);color:#7dd3fc">' + (isEn ? 'Scalable' : '可升级') + '</span>';
+    }
 
     var done = window.ChestPanel.isDone(p);
     var chipName = entry.hard
@@ -630,13 +638,37 @@
     h += '<div class="tk-kv"><span class="tk-k">' + tType + '</span><span class="tk-v">' +
       esc(chestTypeName(p[2])) + '</span></div>';
 
+    /* 可升级武器宝箱：按面板隐藏分逐行展示，无箭头；已同步存档时高亮当前档位实际掉落 */
+    if (scaleList && scaleList.length > 1) {
+      var hasScore = (window.__killPoints != null);
+      var curHid = hasScore ? (Math.round((window.__killPoints / 5) * 10) / 10) : null;
+      var activeIdx = -1;
+      if (hasScore) {
+        for (var si = 0; si < scaleList.length; si++) {
+          if (curHid >= scaleList[si].s) activeIdx = si;
+        }
+      }
+      var scaleRows = scaleList.map(function (st, idx) {
+        var nm = isEn ? (st.en || st.cn) : (st.cn || st.en);
+        var lbl = (idx === 0)
+          ? (isEn ? (nm + ' (Base)') : (nm + '（初始）'))
+          : (isEn ? (nm + ' (' + st.s + ' pts)') : (nm + '（' + st.s + ' 分）'));
+        var isCur = (idx === activeIdx);
+        var style = isCur
+          ? 'color:#facc15;font-weight:600'
+          : (hasScore ? 'color:#9aa3ad' : 'color:#e2e8f0');
+        return '<div style="line-height:1.5;' + style + '">' + esc(lbl) + (isCur ? (isEn ? ' · Current' : ' · 当前') : '') + '</div>';
+      }).join('');
+      h += '<div class="tk-kv" style="align-items:flex-start"><span class="tk-k">' + (isEn ? 'Weapon Tier' : '升级档位') + '</span><span class="tk-v" style="display:flex;flex-direction:column;gap:1px">' + scaleRows + '</span></div>';
+    }
+
     /* 坐标（X · Z · 高度 Y） */
     var gx = Math.round((p[0] - 12000) / 2), gz = Math.round((p[1] - 10000) / 2);
     var gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(null, p) : null;
     if (gyH == null && trgInfo && trgInfo.y != null) gyH = Math.round(trgInfo.y);
     var tCoord = window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标';
     var hText = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
-    h += '<div class="tk-kv"><span class="tk-k">' + esc(tCoord) + '</span><span class="tk-v fd-num"><a href="#" class="co-link" id="chCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
+    h += '<div class="tk-kv tk-kv-coord"><span class="tk-k">' + esc(tCoord) + '</span><span class="tk-v fd-num"><a href="#" class="co-link" id="chCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
 
     /* 触发型宝箱 / 不可达 Bug 宝箱：获取方式说明 */
     var how = triggerHow(p);
@@ -802,8 +834,8 @@
 
   /* V1.6.1 调整5：hover 预览入口（map.js mousemove 仅变化时回调） */
   function onHoverExt(ext) {
-    /* V1.6.1：PC 端悬停不再弹卡预览（改为地图左上角名称条），只有点击才弹卡 */
-    if (window.innerWidth > 760) return;
+    /* V1.6.1：PC 端与浮窗小地图悬停不弹卡预览（仅点击弹卡） */
+    if (window.innerWidth > 760 || (document.body && document.body.classList.contains('botw-mini-mode'))) return;
     if (pv.mode === 'fixed') return;
     var mine = ext && ext.type === 'chest' ? { item: ext.item, pt: ext.pt, hard: ext.hard } : null;
     if (mine) {
