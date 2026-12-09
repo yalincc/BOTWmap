@@ -268,18 +268,18 @@
     }, 1600);
   }
 
-  /* 完成绿勾（地图图标右上角）：小圆底 + 白勾；自管 alpha，不受父级降透明影响。
-     任务 / 装备 / 宝箱三板块共用，保证绿勾样式全站统一。（V1.6.2 从 quest.js 提上来共用） */
-  function doneCheck(ctx, cx, cy, r) {
+  /* 完成对勾（地图图标右上角）：存档完成=绿底(#2fbf71)，手动标记=天蓝底(#38bdf8，对齐 TOTKmap）；自管 alpha。
+     任务 / 装备 / 宝箱 / 主地图全站共用，保证完成徽章样式统一。 */
+  function doneCheck(ctx, cx, cy, r, isManual) {
     r = r || 6.5;
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#2fbf71';
+    ctx.fillStyle = isManual ? '#38bdf8' : '#2fbf71';
     ctx.fill();
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = 'rgba(10,26,16,.85)';
+    ctx.strokeStyle = isManual ? 'rgba(10,24,42,.85)' : 'rgba(10,26,16,.85)';
     ctx.stroke();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.7;

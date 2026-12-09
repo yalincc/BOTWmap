@@ -20,6 +20,19 @@
 
 ---
 
+## [BOTWmap v1.8.8] - 2026-12-09 手动标记多方案、蓝勾区分与多端同步
+
+> **摘要（Release 正文用这几条）**
+> - 新增手动标记完成的多端同步优化
+> - 浮窗、网页及平板手机多端实时同步操作
+> - 设置页优化弹窗，新增手动标记管理设置
+
+- **双层手动标记与蓝色对勾区分**：`map.js` 新增独立纯手动层 `manualDone` + `dedupeManualDone()` 与 `_mkDoneSrc()`，`_mkDone` 改为 `manualDone ∪ liveDone` 增量并集（存档同步绝不覆盖手动层）；`card-layout.js` / `map.js` / `chest.js` / `equip.js` / `quest-canvas.js` 对齐 TOTKmap 区分完成对勾颜色（存档完成=🟢绿勾 `#2fbf71`、手动标记=🔵蓝勾 `#38bdf8`）。
+- **多端实时同步与多方案管理**：`ui.js` 新增 `BOTW_MANUAL_PROFILES`（默认方案 + 新建/切换/改名/删除/清空，并实时刷新本端与远端计数）；`live.js` 将 `manualProfiles`、4 组手动完成集合与自定义图钉 `customMarkers` 全部纳入 `/ui-prefs` 双向同步，网页/浮窗/平板手机操作实时一致。
+- **底部弹层定位优化**：`style.css` / `ui.js` / `voice-nav.js` 新增共用 `positionAboveButton`，设置与语音弹层改为从对应底部按钮正上方弹出并做视口边界夹取。
+
+---
+
 ## [xnavi v4.0.1] - 2026-12-09 全平台统一选档与全量进度一次下发
 
 > **摘要（Release 正文用这几条）**

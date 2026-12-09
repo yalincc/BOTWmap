@@ -115,8 +115,11 @@
   try { JSON.parse(localStorage.getItem(K_EQDONE) || '[]').forEach(function (k) { equipDone.add(k); }); } catch (e) {}
   var equipSaveDone = new Set();               /* P4b：存档权威完成集（localStorage 持久化，跨会话保留） */
   try { JSON.parse(localStorage.getItem(K_EQSAVE) || '[]').forEach(function (k) { equipSaveDone.add(k); }); } catch (e) {}
-  function persistEqDone() {
+  function persistEqDone(silentRemote) {
     try { localStorage.setItem(K_EQDONE, JSON.stringify(Array.from(equipDone))); } catch (e) {}
+    if (!silentRemote && !window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   }
   function persistEqSaveDone() {
     try { localStorage.setItem(K_EQSAVE, JSON.stringify(Array.from(equipSaveDone))); } catch (e) {}
@@ -135,10 +138,22 @@
       if (pt && window.ChestPanel && window.ChestPanel.isDone && window.ChestPanel.isDone(pt)) return true;
       return false;
     },
+    /* 点位级完成来源：存档完成(含同点位存档宝箱)→false，纯手动→true */
+    isPointManualOnly: function (it, pt) {
+      if (!it) return false;
+      if (equipSaveDone.has(it.id)) return false;
+      if (pt && window.ChestPanel && window.ChestPanel.isDone && window.ChestPanel.isDone(pt)) {
+        return !!(window.ChestPanel.isManualOnly && window.ChestPanel.isManualOnly(pt));
+      }
+      return equipDone.has(it.id);
+    },
     /* P4b：存档注入（save_upload.js 反查 IsGet_Weapon 命中后调用；keys = dex key 数组）。 */
     loadSave: function (keys) {
       equipSaveDone = new Set();
       (keys || []).forEach(function (k) { if (k) equipSaveDone.add(k); });
+      var deduped = false;
+      equipDone.forEach(function (k) { if (equipSaveDone.has(k)) { equipDone.delete(k); deduped = true; } });
+      if (deduped) persistEqDone(true);
       persistEqSaveDone();
       eqListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
       return equipSaveDone.size;
@@ -162,6 +177,13 @@
       }
       eqListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
       return st;
+    },
+    getManualDone: function () { return Array.from(equipDone); },
+    applyManualDone: function (arr) {
+      equipDone = new Set();
+      (arr || []).forEach(function (k) { if (k && !equipSaveDone.has(k)) equipDone.add(k); });
+      persistEqDone(true);
+      eqListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
     },
     onChange: function (fn) { eqListeners.push(fn); }
   };
@@ -274,7 +296,7 @@
           } else if (it.kind === 'shield') drawShield(ctx, sx, sy, size, color);
           else if (it.kind === 'armor') drawTunic(ctx, sx, sy, size, color);
           else drawSword(ctx, sx, sy, size, color);
-          if (pDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7);
+          if (pDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, EquipDone.isPointManualOnly(it, p));
           ctx.restore();
           if (map.registerIconBox) map.registerIconBox(sx, sy, size / 2, size / 2);
           var eqZoomOk = map.isChestEquipLabelZoomOk ? map.isChestEquipLabelZoomOk() : (scale >= 0.75);

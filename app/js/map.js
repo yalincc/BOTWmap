@@ -150,7 +150,8 @@ class BotwMap {
     this.MH = data.meta.mapH;   // 5000
 
     this.enabled = new Set();   // 启用的类别 key（dragon 特殊怪分类勾选 → 显示龙飞行轨迹）
-    this.doneSet = new Set();   // 已完成标记 id
+    this.doneSet = new Set();   // 离线兼容完成集（含历史存档吸收缓存）
+    this.manualDone = new Set(); // 纯手动标记完成集（独立于存档同步，跨端双向同步，不被存档覆盖）
     this.customMarkers = [];    // 自定义标记 {id,name,color,px,note}
     this.measurePoints = [];    // 测量点 (map px)
     this.mode = 'browse';       // browse | measure | pin
@@ -914,16 +915,33 @@ class BotwMap {
     return !!(this.live && this.live.counts && this.live.pointsLoaded);
   }
 
-  /* 是否已完成：本地标记完成 或 存档进度（live.js 注入的 liveDone） */
-  _mkDone(mk) {
-    // 已载入存档进度（live /progress 或手动上传）时，所有可收集类别以存档为准：
-    // liveDone 由 live.js 每次按当前存档重建；本地 doneSet 仅作离线兜底，
-    // 避免历史存档的累计完成标记掩盖当前档真实进度（仅增不减的吸收式合并问题）
-    if (this.saveLoaded()) {
-      return !!(this.liveDone && this.liveDone.has(mk.id));
+  /* 存档层与手动层自动去重（对齐 TOTKmap dedupeManualAgainstSave）：存档已完成的点从手动层移出 */
+  dedupeManualDone() {
+    if (!this.manualDone || !this.liveDone || !this.manualDone.size) return false;
+    let changed = false;
+    for (const id of [...this.manualDone]) {
+      if (this.liveDone.has(id)) {
+        this.manualDone.delete(id);
+        changed = true;
+      }
     }
-    return this.doneSet.has(mk.id) ||
-           (!!this.liveDone && this.liveDone.has(mk.id));
+    return changed;
+  }
+
+  /* 完成来源：'save'（存档完成，绿勾） | 'manual'（手动标记，蓝勾） | '' */
+  _mkDoneSrc(mk) {
+    if (this.liveDone && this.liveDone.has(mk.id)) return 'save';
+    if (this.manualDone && this.manualDone.has(mk.id)) return 'manual';
+    if (!this.saveLoaded() && this.doneSet.has(mk.id)) return 'manual';
+    return '';
+  }
+
+  /* 是否已完成：纯手动标记 ∪ 存档进度（liveDone）；未载入存档时兼容旧 doneSet */
+  _mkDone(mk) {
+    if (this.manualDone && this.manualDone.has(mk.id)) return true;
+    if (this.liveDone && this.liveDone.has(mk.id)) return true;
+    if (this.saveLoaded()) return false;
+    return this.doneSet.has(mk.id);
   }
 
   _drawMarkers(ctx, visIn) {
@@ -1341,8 +1359,8 @@ class BotwMap {
       ctx.drawImage(img, x - iw / 2, y - ih / 2, iw, ih);
       ctx.restore();
       if (done && window.CardLayout && window.CardLayout.doneCheck) {
-        // V1.8.0 全站统一完成标记：0.65 透明 + 右上角绿圆白勾徽章
-        window.CardLayout.doneCheck(ctx, x + iw / 2 - 5, y - ih / 2 + 5, 7);
+        // V1.8.0 全站统一完成标记：0.65 透明 + 右上角圆底白勾（存档=绿 / 手动=蓝）
+        window.CardLayout.doneCheck(ctx, x + iw / 2 - 5, y - ih / 2 + 5, 7, this._mkDoneSrc(mk) === 'manual');
       }
       return;
     }
@@ -1521,7 +1539,7 @@ class BotwMap {
     }
     ctx.restore();
     if (done && window.CardLayout && window.CardLayout.doneCheck) {
-      window.CardLayout.doneCheck(ctx, x + size / 2 - 5, y - size / 2 + 5, 7);
+      window.CardLayout.doneCheck(ctx, x + size / 2 - 5, y - size / 2 + 5, 7, this._mkDoneSrc(mk) === 'manual');
     }
   }
 

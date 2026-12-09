@@ -233,15 +233,14 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
 
 /* ---------- 设置弹层（V1.6.6：行为开关 + 折叠的地名样式） ---------- */
 #settingsBox {
-  position: absolute; z-index: 26; width: 360px; max-width: calc(100vw - 24px); right: 12px; top: 14px;
+  position: absolute; z-index: 26; width: 360px; max-width: calc(100vw - 24px); left: 50%; bottom: max(56px, calc(52px + env(safe-area-inset-bottom))); top: auto; transform: translateX(-50%);
   background: var(--panel-solid); border: 1px solid var(--gold-dim);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px;
-  /* 手机端：内容变长后必须可滚动，否则顶出屏幕外。
-     V1.7.2 修：面板是 absolute 定位在 #mapArea 内（参照系是地图区，不是视口），
-     原来的 calc(100vh - 90px) 只算了自己的 top(66px)，漏了顶栏(72px)+底部留白(12px)，
-     设置项一多（新增「移动轨迹」组）底部就顶出屏幕。补足偏移量 → 面板始终留在视口内。 */
-  max-height: calc(100vh - 150px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto; overscroll-behavior: contain;
 }
+.st-mp-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.st-mp-sel { flex: 1 1 110px; min-width: 96px; }
+.st-mp-cnt { font-size: 11.5px; color: var(--text-dim); margin-left: 6px; font-weight: 400; }
 /* 已完成标记：隐藏类目 chips */
 .st-cats { margin-top: 8px; }
 .st-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-09T17:30:00+0800",
+  "generated": "2026-12-09T21:24:15+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.0.1",
@@ -41,12 +41,12 @@
     "bytes": 21532546
   },
   "map": {
-    "version": "v1.8.7",
-    "build": "125a2ab3",
+    "version": "v1.8.8",
+    "build": "876a7845",
     "notes": [
-      "加速宝箱与克洛格实时存档同步并新增可升级宝箱标注",
-      "支持浮窗小地图与隐藏界面点击弹卡并精简卡片排版",
-      "修复 iPad 底部裁切并清理锅子等已下线分类旧缓存"
+      "新增手动标记完成的多端同步优化",
+      "浮窗、网页及平板手机多端实时同步操作",
+      "设置页优化弹窗，新增手动标记管理设置"
     ],
     "files": [
       {
@@ -5236,8 +5236,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "dfe82ee07f485c9a23e5f2beae965589b7a2e49fcebe9e2ad24dc6b5376cb895",
-        "s": 77352
+        "h": "083997dbaa2d178da1db3d0716327f711cd6c5238ca0edaa162c58e7727055d8",
+        "s": 77276
       },
       {
         "p": "data/armors.js",
@@ -5381,8 +5381,8 @@
       },
       {
         "p": "index.html",
-        "h": "615fe9d68d2d29b166de09e429fdc9bd1268660c688b148f590a8028ae80a867",
-        "s": 29944
+        "h": "895b7695c5c5875afdea60fdd65bcb88d28f8fd0d99a86987c1131b9059de109",
+        "s": 30727
       },
       {
         "p": "js/adv-settings.js",
@@ -5396,13 +5396,13 @@
       },
       {
         "p": "js/card-layout.js",
-        "h": "0af5cc917da818e055a697befef07966ee2ca9f453e880d2bffd7eed0cb6fe8c",
-        "s": 17040
+        "h": "c25df76f7cce88cb60dccd135b4be71e2d727838a78a675b992c5ae78dca3f69",
+        "s": 17108
       },
       {
         "p": "js/chest.js",
-        "h": "3fd9e0466346b57694e1250f6d671bae79d8a3af062e6f87ae6a57af3db4d8be",
-        "s": 47988
+        "h": "4e010dea7a7d33093626ad3e18f37cf044a28aa2ecf4116c378711dc4a2748c3",
+        "s": 48761
       },
       {
         "p": "js/data.js",
@@ -5426,8 +5426,8 @@
       },
       {
         "p": "js/equip.js",
-        "h": "edaeb8e98d2c62c17c9eb46787d1f0727dea05b1880ae77c8401b0301009b8b8",
-        "s": 53656
+        "h": "5c48ec778db6f78d389a83f92ce6dd695c0f73ba6d5612e1b29a5ee9f77d3902",
+        "s": 54828
       },
       {
         "p": "js/i18n.js",
@@ -5446,8 +5446,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "36c648be4c13acf75de3e1974f7becb9155071addc367920fdbcfc62f6088f06",
-        "s": 82211
+        "h": "b16d930265dc9af4c59f83aaf359963314ea695d362325394b7baa201fca4c3e",
+        "s": 84994
       },
       {
         "p": "js/main.js",
@@ -5456,8 +5456,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "141957cf0f742e8efaa8c1b1ae580a56f43a7df9023204b2156480dcc56457fa",
-        "s": 102722
+        "h": "ab76572f37be0c2edbfa2c0723311d1f6d6d6293b2a2151582bb36ffc2813366",
+        "s": 103480
       },
       {
         "p": "js/materials.js",
@@ -5471,8 +5471,8 @@
       },
       {
         "p": "js/quest/quest-canvas.js",
-        "h": "512107beb4c4fdc907f4d3e8638a7c222a69089be2b9509c7a76132bc72a6248",
-        "s": 6112
+        "h": "390e18eb3f88e3ca9e2186914c3b3efc1a85be90bdba82612d397152bf2f99e4",
+        "s": 6142
       },
       {
         "p": "js/quest/quest-card.js",
@@ -5486,8 +5486,8 @@
       },
       {
         "p": "js/quest/quest-done.js",
-        "h": "cc055b9a4c93650a11854ee96b18123904a2e6bb797d0babbec7fcaefd01fd17",
-        "s": 3605
+        "h": "e6102ee2d50e63d5b0cba727356913a0f2d3b458860e4858740bd0377558cee1",
+        "s": 4210
       },
       {
         "p": "js/quest/quest-flow.js",
@@ -5506,8 +5506,8 @@
       },
       {
         "p": "js/save_upload.js",
-        "h": "6a24322694af02557e4ca14bc61cc886063dee1ca59b0d5359eab10ba5fc3c63",
-        "s": 35692
+        "h": "c12a6adfaf7314b07e2bdab552913d1337491d443748a51d5341b0125bc54c28",
+        "s": 36263
       },
       {
         "p": "js/spot-mark.js",
@@ -5521,8 +5521,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "fecb18c96f3556a6e8d6cf0984968cd94623480bfa0a9b8798804760af60f288",
-        "s": 118311
+        "h": "9595e2020dbb52efdaca044d67fdab41ca186ac12f0e4470f4273e2ed7ce7560",
+        "s": 129548
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -5906,8 +5906,8 @@
       },
       {
         "p": "voice/voice-nav.js",
-        "h": "b6b1b5637ce99406424c6a56a5eae50c182f18f630e62ed750d4f829113401d5",
-        "s": 32295
+        "h": "6d0850650e43b0abce4601ab1e71dc52f7611610c654a886a6dd97975b99234a",
+        "s": 32489
       },
       {
         "p": "voice/yujie/all_done.mp3",
@@ -6271,7 +6271,7 @@
       }
     ],
     "count": 1244,
-    "bytes": 13390305,
+    "bytes": 13409203,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

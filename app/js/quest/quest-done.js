@@ -24,8 +24,11 @@
       d.forEach(function (k) { manualSet.add(k); });
     } catch (e) {}
   }
-  function persistDone() {
+  function persistDone(silentRemote) {
     try { localStorage.setItem(K_DONE, JSON.stringify(Array.from(manualSet))); } catch (e) {}
+    if (!silentRemote && !window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   }
   /* V1.6.5：存档完成集快照（上传存档 → loadSave 后落盘，刷新恢复，避免绿勾全丢） */
   function loadSaveSet() {
@@ -69,7 +72,17 @@
           if (q.flag && flags[q.flag]) saveSet.add(q.key);
         });
       }
+      var deduped = false;
+      manualSet.forEach(function (k) { if (saveSet.has(k)) { manualSet.delete(k); deduped = true; } });
+      if (deduped) persistDone(true);
       persistSaveSet();   /* V1.6.5：快照落盘，F5 后绿勾不丢 */
+      notify();
+    },
+    getManualDone: function () { return Array.from(manualSet); },
+    applyManualDone: function (arr) {
+      manualSet = new Set();
+      (arr || []).forEach(function (k) { if (k && !saveSet.has(k)) manualSet.add(k); });
+      persistDone(true);
       notify();
     },
     onChange: function (fn) { listeners.push(fn); },

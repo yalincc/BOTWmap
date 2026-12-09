@@ -680,6 +680,15 @@ const LIVE = (() => {
     if (window.ChestPanel && typeof window.ChestPanel.getLayers === 'function') out.chestLayers = window.ChestPanel.getLayers();
     if (window.EquipPanel && typeof window.EquipPanel.getLayers === 'function') out.equipLayers = window.EquipPanel.getLayers();
     if (window.CampPanel && typeof window.CampPanel.getLayers === 'function') out.campLayers = window.CampPanel.getLayers();
+    // 跨端同步手动标记方案（含主地图 + 宝箱 + 任务 + 装备 4 组手动层）与自定义图钉标记
+    if (window.BOTW_MANUAL_PROFILES && typeof window.BOTW_MANUAL_PROFILES.getState === 'function') {
+      out.manualProfiles = window.BOTW_MANUAL_PROFILES.getState();
+    }
+    if (map && map.manualDone) out.manualDone = [...map.manualDone];
+    if (window.ChestPanel && typeof window.ChestPanel.getManualDone === 'function') out.chestManualDone = window.ChestPanel.getManualDone();
+    if (window.QuestDone && typeof window.QuestDone.getManualDone === 'function') out.questManualDone = window.QuestDone.getManualDone();
+    if (window.EquipPanel && window.EquipPanel.EquipDone && typeof window.EquipPanel.EquipDone.getManualDone === 'function') out.equipManualDone = window.EquipPanel.EquipDone.getManualDone();
+    if (map && Array.isArray(map.customMarkers)) out.customMarkers = map.customMarkers;
     if (isMiniWindow) {
       out.miniCleanMode = !!(document.body && document.body.classList.contains('clean-mode'));
       lastMiniCleanMode = out.miniCleanMode;
@@ -733,6 +742,29 @@ const LIVE = (() => {
       if (data.campLayers && window.CampPanel && typeof window.CampPanel.applyLayers === 'function') {
         window.CampPanel.applyLayers(data.campLayers);
       }
+      if (data.manualProfiles && window.BOTW_MANUAL_PROFILES && typeof window.BOTW_MANUAL_PROFILES.applyRemoteState === 'function') {
+        window.BOTW_MANUAL_PROFILES.applyRemoteState(data.manualProfiles);
+      } else {
+        if (Array.isArray(data.manualDone)) {
+          map.manualDone = new Set(data.manualDone);
+          if (map.dedupeManualDone) map.dedupeManualDone();
+          try { localStorage.setItem('botwmap.manualDone.v1', JSON.stringify([...map.manualDone])); } catch (e) {}
+        }
+        if (Array.isArray(data.chestManualDone) && window.ChestPanel && typeof window.ChestPanel.applyManualDone === 'function') {
+          window.ChestPanel.applyManualDone(data.chestManualDone);
+        }
+        if (Array.isArray(data.questManualDone) && window.QuestDone && typeof window.QuestDone.applyManualDone === 'function') {
+          window.QuestDone.applyManualDone(data.questManualDone);
+          if (window._questRefreshRows) window._questRefreshRows();
+        }
+        if (Array.isArray(data.equipManualDone) && window.EquipPanel && window.EquipPanel.EquipDone && typeof window.EquipPanel.EquipDone.applyManualDone === 'function') {
+          window.EquipPanel.EquipDone.applyManualDone(data.equipManualDone);
+        }
+      }
+      if (Array.isArray(data.customMarkers)) {
+        map.customMarkers = data.customMarkers;
+        try { localStorage.setItem('botwmap.custom.v1', JSON.stringify(map.customMarkers)); } catch (e) {}
+      }
       if ((data.sideTab === 'explore' || data.sideTab === 'material') && typeof window._applySideTab === 'function') {
         window._applySideTab(data.sideTab);
       }
@@ -759,6 +791,7 @@ const LIVE = (() => {
         }
       }
       if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
+      if (window.UI && typeof window.UI.renderStats === 'function') window.UI.renderStats();
       if (typeof window.__syncLayerBtns === 'function') window.__syncLayerBtns();
       if (typeof map.draw === 'function') map.draw();
     } finally {
@@ -936,6 +969,10 @@ const LIVE = (() => {
     }
     const changed = map.liveDone.size !== next.size;
     map.liveDone = next;
+    // 存档层更新后与手动层自动去重（仅移除存档已完成的重复项，绝不覆盖其余手动标记）
+    if (map.dedupeManualDone && map.dedupeManualDone()) {
+      try { localStorage.setItem('botwmap.manualDone.v1', JSON.stringify([...map.manualDone])); } catch (e) {}
+    }
     // 吸收式合并：存档已收集 → 写回本地完成集合（持久化，离线打开也保留；以存档为准）
     let grew = false;
     for (const id of next) {

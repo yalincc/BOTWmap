@@ -869,9 +869,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.7';
+  const APP_VERSION = '1.8.8';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.8',
+      date: '2026-12-09',
+      zh: [
+        '新增手动标记完成的多端同步优化',
+        '浮窗、网页及平板手机多端实时同步操作',
+        '设置页优化弹窗，新增手动标记管理设置'
+      ],
+      en: [
+        'Added cross-device sync for manual completion marks',
+        'Real-time sync across overlay, browser, tablet, and mobile',
+        'Improved settings popup placement and added manual mark profile management'
+      ]
+    },
     {
       ver: 'v1.8.7',
       date: '2026-12-09',
@@ -1617,18 +1631,23 @@ const UI = (() => {
     syncCollectBtn();
     $('cardDone').onclick = () => {
       if (mk.cat === 'memory' && map.saveLoaded()) { toast(window.I18N ? window.I18N.t('toast.memorySync', '回忆以存档为准：游戏中收集后自动同步，无需手动标记') : '回忆以存档为准：游戏中收集后自动同步，无需手动标记'); return; }
+      if (!map.manualDone) map.manualDone = new Set();
+      map.manualDone.add(mk.id);
       map.doneSet.add(mk.id);
-      if (map.saveLoaded()) map.liveDone.add(mk.id);
       if (typeof LIVE !== 'undefined' && LIVE.isSameTarget && LIVE.clearNav && LIVE.isSameTarget(mk.px) && !(LIVE.isModeActive && LIVE.isModeActive(mk.cat))) {
         LIVE.clearNav();
       }
-      saveDone(); renderCard(); map.draw(); updateLayerList(); renderStats(); toast((window.I18N ? window.I18N.t('toast.marked', '已标记完成：') : '已标记完成：') + mkName);
+      saveManualDone(); saveDone(); renderCard(); map.draw(); updateLayerList(); renderStats(); toast((window.I18N ? window.I18N.t('toast.marked', '已标记完成：') : '已标记完成：') + mkName);
     };
     $('cardUndone').onclick = () => {
       if (mk.cat === 'memory' && map.saveLoaded()) { toast(window.I18N ? window.I18N.t('toast.memorySyncCancel', '回忆以存档为准：请以游戏内收集状态为准') : '回忆以存档为准：请以游戏内收集状态为准'); return; }
+      if (map.saveLoaded() && map.liveDone && map.liveDone.has(mk.id)) {
+        toast(window.I18N ? window.I18N.t('toast.saveAuthoritative', '该点已在游戏存档中完成，无法手动取消') : '该点已在游戏存档中完成，无法手动取消');
+        return;
+      }
+      if (map.manualDone) map.manualDone.delete(mk.id);
       map.doneSet.delete(mk.id);
-      if (map.saveLoaded()) map.liveDone.delete(mk.id);
-      saveDone(); renderCard(); map.draw(); updateLayerList(); renderStats(); toast((window.I18N ? window.I18N.t('toast.unmarked', '已取消完成：') : '已取消完成：') + mkName);
+      saveManualDone(); saveDone(); renderCard(); map.draw(); updateLayerList(); renderStats(); toast((window.I18N ? window.I18N.t('toast.unmarked', '已取消完成：') : '已取消完成：') + mkName);
     };
     positionCard();
     $('infoCard').classList.remove('hidden');
@@ -1993,12 +2012,16 @@ const UI = (() => {
   }
 
   /* ---------- 持久化 ---------- */
-  const K_DONE = 'botwmap.done.v1', K_CUSTOM = 'botwmap.custom.v1', K_LAYERS = 'botwmap.layers.v2';
+  const K_DONE = 'botwmap.done.v1', K_MANUAL_DONE = 'botwmap.manualDone.v1', K_CUSTOM = 'botwmap.custom.v1', K_LAYERS = 'botwmap.layers.v2';
   const K_MAT_LAYERS = 'botwmap.matLayers.v1';
   function loadState() {
     try {
       const d = JSON.parse(localStorage.getItem(K_DONE) || '[]');
       d.forEach(id => map.doneSet.add(id));
+    } catch (e) {}
+    try {
+      const md = JSON.parse(localStorage.getItem(K_MANUAL_DONE) || '[]');
+      if (Array.isArray(md)) md.forEach(id => map.manualDone.add(id));
     } catch (e) {}
     try {
       map.customMarkers = JSON.parse(localStorage.getItem(K_CUSTOM) || '[]');
@@ -2053,8 +2076,17 @@ const UI = (() => {
   function saveDone() {
     try { localStorage.setItem(K_DONE, JSON.stringify([...map.doneSet])); } catch (e) {}
   }
+  function saveManualDone(silentRemote) {
+    try { localStorage.setItem(K_MANUAL_DONE, JSON.stringify([...(map.manualDone || [])])); } catch (e) {}
+    if (!silentRemote && !window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
   function saveCustom() {
     try { localStorage.setItem(K_CUSTOM, JSON.stringify(map.customMarkers)); } catch (e) {}
+    if (!window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
   }
   function saveLayers() {
     try { localStorage.setItem(K_LAYERS, JSON.stringify([...map.enabled])); } catch (e) {}
@@ -2110,12 +2142,174 @@ const UI = (() => {
   function rgbToHex(rgb) {
     return '#' + rgb.map(v => (v & 255).toString(16).padStart(2, '0')).join('');
   }
+  /* 通用底部工具栏弹层定位：在对应按钮正上方弹出并做左右视口边界夹取（#settingsBox / #voiceBox 共用） */
+  window.positionAboveButton = function (box, btn) {
+    if (!box) return;
+    const host = box.offsetParent || document.getElementById('mapArea') || document.body;
+    const hr = host.getBoundingClientRect();
+    const bw = box.offsetWidth || 340;
+    let left = Math.round((hr.width - bw) / 2);
+    let bottom = 56;
+    if (btn) {
+      const br = btn.getBoundingClientRect();
+      if (br.width > 0 && br.height > 0) {
+        const cx = (br.left - hr.left) + br.width / 2;
+        left = Math.round(cx - bw / 2);
+        bottom = Math.max(52, Math.round(hr.bottom - br.top + 8));
+      }
+    }
+    const pad = 10;
+    left = Math.max(pad, Math.min(left, Math.max(pad, Math.round(hr.width - bw - pad))));
+    box.style.left = left + 'px';
+    box.style.right = 'auto';
+    box.style.top = 'auto';
+    box.style.bottom = bottom + 'px';
+    box.style.transform = 'none';
+  };
+
+  /* ---------- 手动标记多方案管理（对齐 TOTKmap，独立于存档层，走 /ui-prefs 全端同步） ---------- */
+  const K_MANUAL_PROFILES = 'botwmap.manualProfiles.v1';
+  let manualProfilesState = null;
+
+  function defaultManualProfiles() {
+    return {
+      activeId: 'default',
+      profiles: {
+        default: {
+          name: '默认方案',
+          manualDone: [],
+          chestManualDone: [],
+          questManualDone: [],
+          equipManualDone: []
+        }
+      }
+    };
+  }
+  function snapshotCurrentManualSets() {
+    return {
+      manualDone: map && map.manualDone ? [...map.manualDone] : [],
+      chestManualDone: (window.ChestPanel && window.ChestPanel.getManualDone) ? window.ChestPanel.getManualDone() : [],
+      questManualDone: (window.QuestDone && window.QuestDone.getManualDone) ? window.QuestDone.getManualDone() : [],
+      equipManualDone: (window.EquipPanel && window.EquipPanel.EquipDone && window.EquipPanel.EquipDone.getManualDone) ? window.EquipPanel.EquipDone.getManualDone() : []
+    };
+  }
+  function ensureManualProfilesLoaded() {
+    if (manualProfilesState) return manualProfilesState;
+    let mp = null;
+    try { mp = JSON.parse(localStorage.getItem(K_MANUAL_PROFILES) || 'null'); } catch (e) {}
+    if (!mp || typeof mp !== 'object' || !mp.profiles || !Object.keys(mp.profiles).length) {
+      mp = defaultManualProfiles();
+      const snap = snapshotCurrentManualSets();
+      Object.assign(mp.profiles.default, snap);
+      try { localStorage.setItem(K_MANUAL_PROFILES, JSON.stringify(mp)); } catch (e) {}
+    }
+    if (!mp.activeId || !mp.profiles[mp.activeId]) {
+      mp.activeId = Object.keys(mp.profiles)[0];
+    }
+    manualProfilesState = mp;
+    return mp;
+  }
+  function persistManualProfiles(silentRemote) {
+    if (!manualProfilesState) return;
+    try { localStorage.setItem(K_MANUAL_PROFILES, JSON.stringify(manualProfilesState)); } catch (e) {}
+    if (!silentRemote && !window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
+  function captureActiveManualProfile(silentRemote) {
+    const mp = ensureManualProfilesLoaded();
+    const cur = mp.profiles[mp.activeId];
+    if (cur) Object.assign(cur, snapshotCurrentManualSets());
+    persistManualProfiles(silentRemote);
+    return mp;
+  }
+  function applyActiveManualProfile(silentRemote) {
+    const mp = ensureManualProfilesLoaded();
+    const cur = mp.profiles[mp.activeId];
+    if (!cur) return;
+    const prevGuard = window._botwApplyingUiPrefs;
+    window._botwApplyingUiPrefs = true;
+    try {
+      if (map) {
+        map.manualDone = new Set(Array.isArray(cur.manualDone) ? cur.manualDone : []);
+        if (map.dedupeManualDone) map.dedupeManualDone();
+        try { localStorage.setItem(K_MANUAL_DONE, JSON.stringify([...map.manualDone])); } catch (e) {}
+      }
+      if (window.ChestPanel && window.ChestPanel.applyManualDone) {
+        window.ChestPanel.applyManualDone(Array.isArray(cur.chestManualDone) ? cur.chestManualDone : []);
+      }
+      if (window.QuestDone && window.QuestDone.applyManualDone) {
+        window.QuestDone.applyManualDone(Array.isArray(cur.questManualDone) ? cur.questManualDone : []);
+        if (window._questRefreshRows) window._questRefreshRows();
+      }
+      if (window.EquipPanel && window.EquipPanel.EquipDone && window.EquipPanel.EquipDone.applyManualDone) {
+        window.EquipPanel.EquipDone.applyManualDone(Array.isArray(cur.equipManualDone) ? cur.equipManualDone : []);
+      }
+      if (map) map.draw();
+      updateLayerList();
+      renderStats();
+    } finally {
+      window._botwApplyingUiPrefs = prevGuard;
+    }
+    persistManualProfiles(silentRemote);
+    renderManualProfileUI();
+  }
+  function countManualMarksIn(p) {
+    if (!p) return 0;
+    return (p.manualDone ? p.manualDone.length : 0) +
+           (p.chestManualDone ? p.chestManualDone.length : 0) +
+           (p.questManualDone ? p.questManualDone.length : 0) +
+           (p.equipManualDone ? p.equipManualDone.length : 0);
+  }
+  function renderManualProfileUI() {
+    const sel = $('stMpSelect');
+    const cnt = $('stMpCount');
+    const delBtn = $('stMpDel');
+    if (!sel) return;
+    const mp = captureActiveManualProfile(true);
+    const ids = Object.keys(mp.profiles);
+    sel.innerHTML = ids.map(id => {
+      const p = mp.profiles[id];
+      const n = countManualMarksIn(p);
+      return `<option value="${esc(id)}"${id === mp.activeId ? ' selected' : ''}>${esc(p.name || id)} (${n})</option>`;
+    }).join('');
+    const cur = mp.profiles[mp.activeId];
+    if (cnt) cnt.textContent = cur ? `当前 ${countManualMarksIn(cur)} 处` : '';
+    if (delBtn) delBtn.disabled = ids.length <= 1;
+  }
+  window.BOTW_MANUAL_PROFILES = {
+    getState: function () {
+      const mp = captureActiveManualProfile(true);
+      return JSON.parse(JSON.stringify(mp));
+    },
+    applyRemoteState: function (remoteMp) {
+      if (!remoteMp || typeof remoteMp !== 'object' || !remoteMp.profiles) return;
+      const ids = Object.keys(remoteMp.profiles);
+      if (!ids.length) return;
+      manualProfilesState = JSON.parse(JSON.stringify(remoteMp));
+      if (!manualProfilesState.activeId || !manualProfilesState.profiles[manualProfilesState.activeId]) {
+        manualProfilesState.activeId = ids[0];
+      }
+      applyActiveManualProfile(true);
+    },
+    refreshUI: renderManualProfileUI
+  };
+
   let syncSettingsFn = null;
   function initStyle() {
     loadStyle();
+    ensureManualProfilesLoaded();
     const box = $('settingsBox');
     if (window.initCardDrag && box) window.initCardDrag(box);
-    const openBox = () => { box.classList.remove('hidden'); syncStyle(); syncSettings(); };
+    const openBox = () => {
+      const vb = document.getElementById('voiceBox');
+      if (vb) vb.classList.add('hidden');
+      box.classList.remove('hidden');
+      syncStyle();
+      syncSettings();
+      renderManualProfileUI();
+      if (window.positionAboveButton) window.positionAboveButton(box, $('btnSettings'));
+    };
     const closeBox = () => box.classList.add('hidden');
     $('btnSettings').addEventListener('click', () => {
       if (!box.classList.contains('hidden')) {
@@ -2123,6 +2317,69 @@ const UI = (() => {
       } else {
         openBox();
       }
+    });
+    // 绑定手动标记方案控件
+    const mpSel = $('stMpSelect');
+    if (mpSel) mpSel.addEventListener('change', () => {
+      const mp = captureActiveManualProfile(true);
+      if (mp.profiles[mpSel.value]) {
+        mp.activeId = mpSel.value;
+        applyActiveManualProfile(false);
+        toast('已切换方案：' + (mp.profiles[mp.activeId].name || mp.activeId));
+      }
+    });
+    const mpNew = $('stMpNew');
+    if (mpNew) mpNew.addEventListener('click', () => {
+      const mp = captureActiveManualProfile(true);
+      const defName = '方案 ' + (Object.keys(mp.profiles).length + 1);
+      const name = prompt('请输入新手动标记方案名称：', defName);
+      if (!name || !name.trim()) return;
+      const id = 'p_' + Date.now();
+      mp.profiles[id] = { name: name.trim(), manualDone: [], chestManualDone: [], questManualDone: [], equipManualDone: [] };
+      mp.activeId = id;
+      applyActiveManualProfile(false);
+      toast('已新建并切换到：' + name.trim());
+    });
+    const mpRename = $('stMpRename');
+    if (mpRename) mpRename.addEventListener('click', () => {
+      const mp = captureActiveManualProfile(true);
+      const cur = mp.profiles[mp.activeId];
+      if (!cur) return;
+      const name = prompt('重命名当前方案：', cur.name || '');
+      if (!name || !name.trim()) return;
+      cur.name = name.trim();
+      persistManualProfiles(false);
+      renderManualProfileUI();
+      toast('方案已改名为：' + cur.name);
+    });
+    const mpDel = $('stMpDel');
+    if (mpDel) mpDel.addEventListener('click', () => {
+      const mp = captureActiveManualProfile(true);
+      const ids = Object.keys(mp.profiles);
+      if (ids.length <= 1) { toast('至少保留 1 个方案'); return; }
+      const cur = mp.profiles[mp.activeId];
+      if (!confirm('确定删除方案「' + (cur && cur.name ? cur.name : mp.activeId) + '」？\n仅删除该方案内的手动标记，不影响游戏存档。')) return;
+      delete mp.profiles[mp.activeId];
+      mp.activeId = Object.keys(mp.profiles)[0];
+      applyActiveManualProfile(false);
+      toast('已删除方案');
+    });
+    const mpClear = $('stMpClear');
+    if (mpClear) mpClear.addEventListener('click', () => {
+      const mp = captureActiveManualProfile(true);
+      const cur = mp.profiles[mp.activeId];
+      if (!cur) return;
+      if (!confirm('确定清空当前方案「' + (cur.name || mp.activeId) + '」内的全部手动标记？\n不影响游戏存档同步进度。')) return;
+      cur.manualDone = [];
+      cur.chestManualDone = [];
+      cur.questManualDone = [];
+      cur.equipManualDone = [];
+      applyActiveManualProfile(false);
+      toast('已清空当前方案的手动标记');
+    });
+    // 本端手动标记/取消标记后实时刷新设置内的方案计数（不仅限于远端同步）
+    window.addEventListener('botw-ui-prefs-changed', () => {
+      if (window.BOTW_MANUAL_PROFILES) window.BOTW_MANUAL_PROFILES.refreshUI();
     });
     $('stClose').addEventListener('click', closeBox);
     window.addEventListener('keydown', e => {

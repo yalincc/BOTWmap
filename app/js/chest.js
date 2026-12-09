@@ -269,7 +269,12 @@
   var chestDone = new Set();
   try { JSON.parse(localStorage.getItem(K_CHDONE) || '[]').forEach(function (k) { chestDone.add(k); }); } catch (e) {}
   function ptKey(p) { return Math.round(p[0]) + ',' + Math.round(p[1]); }
-  function persistChDone() { try { localStorage.setItem(K_CHDONE, JSON.stringify(Array.from(chestDone))); } catch (e) {} }
+  function persistChDone(silentRemote) {
+    try { localStorage.setItem(K_CHDONE, JSON.stringify(Array.from(chestDone))); } catch (e) {}
+    if (!silentRemote && !window._botwApplyingUiPrefs) {
+      try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
+    }
+  }
   var chListeners = [];
   function notifyCh() { chListeners.forEach(function (fn) { try { fn(); } catch (e) {} }); }
 
@@ -285,6 +290,9 @@
     loadSave: function (pts) {
       saveDone = new Set();
       (pts || []).forEach(function (p) { if (p) saveDone.add(ptKey(p)); });
+      var deduped = false;
+      chestDone.forEach(function (k) { if (saveDone.has(k)) { chestDone.delete(k); deduped = true; } });
+      if (deduped) persistChDone(true);
       persistSaveDone(); notifyCh();
       var card = document.getElementById('chestCard');
       if (card && !card.classList.contains('hidden') && pv.ref) {
@@ -375,7 +383,14 @@
       cb.classList.toggle('on', active);
     },
     locate: locate,
+    getManualDone: function () { return Array.from(chestDone); },
+    applyManualDone: function (arr) {
+      chestDone = new Set();
+      (arr || []).forEach(function (k) { if (k && !saveDone.has(k)) chestDone.add(k); });
+      persistChDone(true); notifyCh();
+    },
     isDone: function (p) { if (!p) return false; var kk = ptKey(p); return chestDone.has(kk) || saveDone.has(kk); },
+    isManualOnly: function (p) { if (!p) return false; var kk = ptKey(p); return chestDone.has(kk) && !saveDone.has(kk); },
     toggleDone: function (p) {
       if (!p) return null;
       var kk = ptKey(p), st;
@@ -479,7 +494,7 @@
           ctx.fillStyle = color;
           ctx.fill();
         }
-        if (isDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7);
+        if (isDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, window.ChestPanel.isManualOnly(px));
         ctx.restore();
         if (map.registerIconBox) map.registerIconBox(sx, sy, size / 2, size / 2);
         var zoomOk = map.isChestEquipLabelZoomOk ? map.isChestEquipLabelZoomOk() : (scale >= 0.75);

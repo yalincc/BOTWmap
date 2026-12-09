@@ -134,7 +134,11 @@ const SAVE_UPLOAD = (() => {
           : '确定清空本地探索度记录？\n将清除本机保存的完成标记（历史存档累计与手动勾选）。\n自定义标记与在线存档同步不受影响。';
         if (!confirm(confirmMsg)) return;
         map.doneSet = new Set();
+        if (map.manualDone) map.manualDone.clear();
         try { localStorage.removeItem('botwmap.done.v1'); } catch (e) {}
+        try { localStorage.removeItem('botwmap.manualDone.v1'); } catch (e) {}
+        if (window.ChestPanel && window.ChestPanel.applyManualDone) window.ChestPanel.applyManualDone([]);
+        if (window.EquipPanel && window.EquipPanel.EquipDone && window.EquipPanel.EquipDone.applyManualDone) window.EquipPanel.EquipDone.applyManualDone([]);
         window.__saveCounts = null;   // V1.6.4：扩展同步行一并撤下
         window.__saveUploaded = false;
         window.__chainTier = null;
@@ -666,6 +670,9 @@ const SAVE_UPLOAD = (() => {
       map.liveDone.add(id);
       if (!map.doneSet.has(id)) map.doneSet.add(id);
     });
+    if (map.dedupeManualDone && map.dedupeManualDone()) {
+      try { localStorage.setItem('botwmap.manualDone.v1', JSON.stringify([...map.manualDone])); } catch (e) {}
+    }
     if (enemyHitIds.length) UI.persistDone();
 
     const c = countsObj || {};
