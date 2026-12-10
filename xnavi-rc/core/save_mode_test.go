@@ -1,0 +1,144 @@
+package main
+
+import (
+	"encoding/binary"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func makeTestGameData(t *testing.T, path string, playtime uint32, hardMode bool, clearOneShrine bool, modTime time.Time) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	var buf []byte
+	putU32 := func(v uint32) {
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], v)
+		buf = append(buf, b[:]...)
+	}
+	// 12-byte header (valid LE version 0x471E)
+	putU32(0x471E)
+	putU32(0xFFFFFFFF)
+	putU32(1)
+	// PLAYER_POSITION (valid Hyrule coord: 1000, 200, 1500)
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(1000))
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(200))
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(1500))
+	// PlayTime
+	putU32(playtimeHash)
+	putU32(playtime)
+	// AoC_HardMode_Enabled
+	putU32(hardModeEnabledHash)
+	if hardMode {
+		putU32(1)
+	} else {
+		putU32(0)
+	}
+	// Optional 1 cleared shrine
+	if clearOneShrine {
+		hs := shrineDoneHashes()
+		if len(hs) > 0 {
+			putU32(hs[0])
+			putU32(1)
+		}
+	}
+	if err := os.WriteFile(path, buf, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, modTime, modTime); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func makeTestOptionSav(t *testing.T, path string, lastPlayHard bool, modTime time.Time) {
+	t.Helper()
+	var buf []byte
+	putU32 := func(v uint32) {
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], v)
+		buf = append(buf, b[:]...)
+	}
+	putU32(0x471E)
+	putU32(0xFFFFFFFF)
+	putU32(1)
+	putU32(lastPlayHardModeHash)
+	if lastPlayHard {
+		putU32(1)
+	} else {
+		putU32(0)
+	}
+	if err := os.WriteFile(path, buf, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, modTime, modTime); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSaveAnchorsMasterNormalIsolation(t *testing.T) {
+	defer setSaveMode("auto")
+
+	root := t.TempDir()
+	now := time.Now()
+	normalPath := filepath.Join(root, "0", "game_data.sav")
+	masterPath := filepath.Join(root, "6", "game_data.sav")
+	optPath := filepath.Join(root, "option.sav")
+
+	// 场景 1：刚重温大师模式还在初始台地（shrines=0, playtime=60, 最新 mtime），
+	// 普通模式老档有神庙完成且时长很高——绝不能跨模式回退读普通档。
+	makeTestGameData(t, normalPath, 36000, false, true, now.Add(-10*time.Minute))
+	makeTestGameData(t, masterPath, 60, true, false, now.Add(-1*time.Minute))
+
+	plat := &savePlatform{name: "Cemu", roots: []string{root}}
+	g := &gameBotw{}
+
+	setSaveMode("auto")
+	anchors := g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != masterPath || !anchors[0].HardMode {
+		t.Fatalf("scenario 1: want master %s, got %+v", masterPath, anchors)
+	}
+
+	// 场景 2：标题界面切换到普通模式写入 option.sav（mtime 最新）→ 自动切回普通模式档；
+	// 再切回大师模式写入 option.sav → 自动切回大师模式档。
+	makeTestOptionSav(t, optPath, false, now)
+	anchors = g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != normalPath || anchors[0].HardMode {
+		t.Fatalf("scenario 2a (option=normal): want normal %s, got %+v", normalPath, anchors)
+	}
+
+	makeTestOptionSav(t, optPath, true, now.Add(5*time.Second))
+	anchors = g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != masterPath || !anchors[0].HardMode {
+		t.Fatalf("scenario 2b (option=master): want master %s, got %+v", masterPath, anchors)
+	}
+
+	// 场景 3：手动锁定 normal / master 模式
+	setSaveMode("normal")
+	anchors = g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != normalPath || anchors[0].HardMode {
+		t.Fatalf("scenario 3a (forced normal): want normal %s, got %+v", normalPath, anchors)
+	}
+
+	setSaveMode("master")
+	anchors = g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != masterPath || !anchors[0].HardMode {
+		t.Fatalf("scenario 3b (forced master): want master %s, got %+v", masterPath, anchors)
+	}
+
+	// 场景 4：强制 master 但目录里只有普通档 → 严格返回空，不混读普通档
+	rootNormalOnly := t.TempDir()
+	makeTestGameData(t, filepath.Join(rootNormalOnly, "0", "game_data.sav"), 36000, false, true, now)
+	platNormalOnly := &savePlatform{name: "Ryujinx", roots: []string{rootNormalOnly}}
+	setSaveMode("master")
+	anchors = g.SaveAnchors(platNormalOnly)
+	if len(anchors) != 0 {
+		t.Fatalf("scenario 4 (forced master on normal-only dir): want empty, got %+v", anchors)
+	}
+}

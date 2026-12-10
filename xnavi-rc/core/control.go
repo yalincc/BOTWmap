@@ -220,11 +220,12 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 	corsHeaders(w)
 	if r.Method == http.MethodGet {
 		writeJSON(w, map[string]any{
-			"ok":          true,
-			"savagewind":  savageWindSaveDirOverride,
-			"cemu":        cemuSaveDirOverride,
-			"ryujinx":     ryujinxSaveDirOverride,
-			"eden":        edenSaveDirOverride,
+			"ok":         true,
+			"savagewind": savageWindSaveDirOverride,
+			"cemu":       cemuSaveDirOverride,
+			"ryujinx":    ryujinxSaveDirOverride,
+			"eden":       edenSaveDirOverride,
+			"saveMode":   getSaveMode(),
 		})
 		return
 	}
@@ -233,8 +234,9 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Key        string `json:"key"`   // 单行保存时指定：savagewind|cemu|ryujinx|eden
-		Path       string `json:"path"`  // 单行保存时的路径
+		Key        string `json:"key"`      // 单行保存时指定：savagewind|cemu|ryujinx|eden
+		Path       string `json:"path"`     // 单行保存时的路径
+		SaveMode   string `json:"saveMode"` // 存档模式：auto|normal|master
 		SavageWind string `json:"savagewind"`
 		Cemu       string `json:"cemu"`
 		Ryujinx    string `json:"ryujinx"`
@@ -256,12 +258,16 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 			setEdenSaveDirOverride(path)
 		}
 	}
+	if req.SaveMode != "" {
+		setSaveMode(req.SaveMode)
+		logInfo("/save-dirs: saveMode=%s", getSaveMode())
+	}
 	if req.Key != "" {
 		// 单行保存：只动指定平台，不碰其他三行未保存的输入。
 		setOne(req.Key, req.Path)
 		logInfo("/save-dirs: %s=%q (single)", req.Key, req.Path)
-	} else {
-		// 整体设置（兼容旧调用）。
+	} else if req.SaveMode == "" || req.SavageWind != "" || req.Cemu != "" || req.Ryujinx != "" || req.Eden != "" {
+		// 整体设置（兼容旧调用；仅传 saveMode 时不清空已配置路径）。
 		setSavageWindSaveDirOverride(req.SavageWind)
 		setCemuSaveDirOverride(req.Cemu)
 		setRyujinxSaveDirOverride(req.Ryujinx)
@@ -271,5 +277,5 @@ func (s *server) handleSaveDirs(w http.ResponseWriter, r *http.Request) {
 	if progress != nil {
 		progress.refresh()
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	writeJSON(w, map[string]any{"ok": true, "saveMode": getSaveMode()})
 }

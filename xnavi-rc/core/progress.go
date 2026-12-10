@@ -46,6 +46,7 @@ type progressWatcher struct {
 	save       string
 	saveSource string
 	saveKey    string // 当前存档所属钥匙（savagewind|cemu|ryujinx|eden）
+	hardMode   bool   // 当前生效存档是否为大师模式
 	modT       time.Time
 	init       bool
 	counts     map[string][2]int
@@ -260,6 +261,8 @@ func (w *progressWatcher) refresh() bool {
 		"points":    pts,
 		"counts":    counts,
 		"spot_int":  int(entries[hSpot]),
+		"hardMode":  primary.HardMode,
+		"saveMode":  getSaveMode(),
 		"generated": gen,
 		"source":    "xnavi",
 	}
@@ -273,6 +276,7 @@ func (w *progressWatcher) refresh() bool {
 	w.gen = gen
 	w.save = primary.Path
 	w.saveSource = saveSourceTag(plat, primary.Path)
+	w.hardMode = primary.HardMode
 	if k := currentKey(); k != nil {
 		w.saveKey = k.ID()
 	} else if kp := keyForPlatform(plat); kp != nil {
@@ -292,13 +296,17 @@ func (w *progressWatcher) refresh() bool {
 	if stats != nil {
 		chestDone = stats["chest"][0]
 	}
+	modeTag := "normal"
+	if primary.HardMode {
+		modeTag = "master"
+	}
 	if !w.init {
-		logInfo("save=%s", primary.Path)
+		logInfo("save=%s [%s]", primary.Path, modeTag)
 		logInfo("done: shrines %d/%d, towers %d/%d, koroks %d/%d, memories %d/%d, beasts %d/%d, chests %d",
 			doneN[0], totalN[0], doneN[1], totalN[1], doneN[2], totalN[2], doneN[3], totalN[3], doneN[4], totalN[4], chestDone)
 	} else if primary.Path != prevSave || !w.modT.Equal(prevModT) {
-		logInfo("[save] updated: %s (shrines %d, koroks %d, chests %d, gen=%s)",
-			primary.Path, doneN[0], doneN[2], chestDone, gen)
+		logInfo("[save] updated: %s [%s] (shrines %d, koroks %d, chests %d, gen=%s)",
+			primary.Path, modeTag, doneN[0], doneN[2], chestDone, gen)
 	}
 	w.init = true
 	return true
@@ -309,6 +317,8 @@ func (w *progressWatcher) loop() {
 	var lastPlatform string
 	var lastScanPath string
 	var lastScanModT time.Time
+	var lastOptModT time.Time
+	var lastSaveMode string
 	for {
 		time.Sleep(2 * time.Second)
 		if !saveEnabled.Load() {
@@ -318,19 +328,24 @@ func (w *progressWatcher) loop() {
 		if plat == nil {
 			continue
 		}
+		files := allSaveFiles(plat)
 		latest, mtime := "", time.Time{}
-		for _, p := range allSaveFiles(plat) {
+		for _, p := range files {
 			if fi, err := os.Stat(p); err == nil && fi.ModTime().After(mtime) {
 				latest, mtime = p, fi.ModTime()
 			}
 		}
+		_, optModT, _ := detectOptionHardMode(files)
+		curSaveMode := getSaveMode()
 		w.mu.Lock()
-		// 平台切换也算变化；用独立的 lastScanPath/lastScanModT 判变化，避免与解析后的主档 w.save 冲突导致每 2s 无限重解析。
+		// 平台切换 / option.sav 模式切换 / 手动模式切换也算变化；用独立状态判变化避免每 2s 无限重解析。
 		platformChanged := plat.Name() != lastPlatform
-		changed := !w.init || platformChanged || latest != lastScanPath || !mtime.Equal(lastScanModT)
+		modeChanged := curSaveMode != lastSaveMode || !optModT.Equal(lastOptModT)
+		changed := !w.init || platformChanged || modeChanged || latest != lastScanPath || !mtime.Equal(lastScanModT)
 		if latest == "" {
 			w.save, w.modT = "", time.Time{}
 			w.saveKey = ""
+			w.hardMode = false
 			w.ok = false
 		} else if changed {
 			if k := currentKey(); k != nil {
@@ -346,6 +361,10 @@ func (w *progressWatcher) loop() {
 			if w.refresh() {
 				lastPlatform = plat.Name()
 				lastScanPath, lastScanModT = latest, mtime
+				lastOptModT, lastSaveMode = optModT, curSaveMode
+			} else if modeChanged {
+				// 手动切到尚无存档的模式时同步记录模式，避免每 2s 反复刷日志
+				lastOptModT, lastSaveMode = optModT, curSaveMode
 			}
 		} else {
 			lastPlatform = plat.Name()
@@ -447,6 +466,8 @@ func (w *progressWatcher) summarize() (bool, map[string]any) {
 		"save":       w.save,
 		"saveSource": w.saveSource,
 		"saveKey":    w.saveKey,
+		"hardMode":   w.hardMode,
+		"saveMode":   getSaveMode(),
 		"saveMtime":  w.modT.Unix(),
 		"playtime":   w.playtime,
 		"koroks":     w.koroks,

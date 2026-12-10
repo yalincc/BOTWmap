@@ -444,6 +444,14 @@
     }
     h += '</div>';
 
+    /* 方案 A（2026-12-10）：神庙已通关但神庙挑战存档 flag 未点亮（BOTW 允许不对话 NPC 直接开庙）→ 卡片显式提示 */
+    if (q.cat === 'shrine' && !done && shrineMk && map && map._mkDone && map._mkDone(shrineMk)) {
+      var shrineTip = isEn
+        ? 'The shrine is already cleared, but the Shrine Quest is not yet completed in-game. Talk to the quest NPC to complete it in your Adventure Log, or mark it done manually below.'
+        : '对应神庙已通关，但游戏内尚未点亮该神庙挑战（未与接取 NPC 对话）；回 NPC 处对话即可在游戏内完成，或直接点下方手动标记隐藏。';
+      h += '<div style="margin:6px 0 8px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.42);color:#fbbf24;font-size:12px;line-height:1.45;">💡 ' + esc(shrineTip) + '</div>';
+    }
+
     /* 前置 / 解锁（key 关联制：仅在非空时渲染，空则隐藏节省卡片空间） */
     var hasReqs = !!(q.reqs && q.reqs.length);
     var hasUnlocks = !!(q.unlockList && q.unlockList.length);

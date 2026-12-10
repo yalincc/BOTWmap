@@ -1,16 +1,31 @@
 {
   "schema": 1,
-  "generated": "2026-12-09T21:24:15+0800",
+  "generated": "2026-12-10T21:29:01+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.0.1",
-    "build": "b592ba7b",
+    "version": "v4.0.2",
+    "build": "a9b82fe1",
     "notes": [
-      "统一四平台最新存档选档策略并补齐版本号识别",
-      "修复存档写盘瞬间读取失败后漏重试导致的同步延迟",
-      "升级核心一次下发全量同步数据，大幅提速宝箱与呀哈哈同步"
+      "新增普通与大师模式存档自动识别与严格隔离",
+      "新增存档页读取模式切换与当前模式标识",
+      "优化存档与重新定位页排版消除右侧滚动条"
     ],
     "files": [
+      {
+        "p": "README.txt",
+        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
+        "s": 1866
+      },
+      {
+        "p": "START-CORE.bat",
+        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
+        "s": 216
+      },
+      {
+        "p": "TROUBLESHOOTING.md",
+        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
+        "s": 13030
+      },
       {
         "p": "data/progress_points.json",
         "h": "ad9239ca4af3e957e36e50591cbef75dcc34332e860c05baa1156ea0727825ec",
@@ -23,8 +38,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "adeb80e1a48666b8264ee671bfacb52789be317cb3d5c4bfdce0004720456238",
-        "s": 8273920
+        "h": "cc1e2b3bc260d50cf5de368923ced7c0d1b04ae31b9a452f75289d7116fa789e",
+        "s": 8284160
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -33,20 +48,19 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "fd88fb0f647574668db51d187e7966a9b8322cdde7cc21ca8c5aededb09247f7",
-        "s": 13015040
+        "h": "e7af50ffec1371a35ab81244756d219f8d587939ede227848c4894e164132504",
+        "s": 13017088
       }
     ],
-    "count": 5,
-    "bytes": 21532546
+    "count": 8,
+    "bytes": 21559946
   },
   "map": {
-    "version": "v1.8.8",
-    "build": "876a7845",
+    "version": "v1.8.9",
+    "build": "11c07e81",
     "notes": [
-      "新增手动标记完成的多端同步优化",
-      "浮窗、网页及平板手机多端实时同步操作",
-      "设置页优化弹窗，新增手动标记管理设置"
+      "新增神庙已通关但挑战未点亮时的卡片提示",
+      "修复未隐藏已完成任务时画布渲染报错"
     ],
     "files": [
       {
@@ -5381,7 +5395,7 @@
       },
       {
         "p": "index.html",
-        "h": "895b7695c5c5875afdea60fdd65bcb88d28f8fd0d99a86987c1131b9059de109",
+        "h": "eae69cf79104f4f3844803d80e4322de04ab76d8c9a8061c4e14eafe25879e00",
         "s": 30727
       },
       {
@@ -5471,13 +5485,13 @@
       },
       {
         "p": "js/quest/quest-canvas.js",
-        "h": "390e18eb3f88e3ca9e2186914c3b3efc1a85be90bdba82612d397152bf2f99e4",
-        "s": 6142
+        "h": "e7c438ff21477f8d22d084800901446c2ff9d0cad26da84c0637e1414585bd86",
+        "s": 6156
       },
       {
         "p": "js/quest/quest-card.js",
-        "h": "86b3a41b854f43b68b7c25ae9b22b7a784853ae7f7ed89aed855d11706dd9b57",
-        "s": 39636
+        "h": "80ba02a5ed23a06e163d53d70488ac9cba77cdface69e13ecd8a6b2c571ec0bf",
+        "s": 40529
       },
       {
         "p": "js/quest/quest-data.js",
@@ -5521,8 +5535,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "9595e2020dbb52efdaca044d67fdab41ca186ac12f0e4470f4273e2ed7ce7560",
-        "s": 129548
+        "h": "82e0e8b2b210e0d3fb2194eff6f802446cdfd64377b08418540583af17cb3050",
+        "s": 129901
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6271,7 +6285,7 @@
       }
     ],
     "count": 1244,
-    "bytes": 13409203,
+    "bytes": 13410463,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

@@ -17,7 +17,7 @@ import (
 )
 
 // appVersion 只在发布那一刻改（项目铁律：没 push 前不另起版本号）。
-const appVersion = "v4.0.1"
+const appVersion = "v4.0.2"
 
 // App Wails 外壳：只做三件事——拉起/停止 core、把 core 日志转给界面、报版本。
 // 定位与存档的开关全部走 core 的 /control，外壳不掺和业务。
@@ -339,7 +339,7 @@ func (a *App) CleanupStaleCore() string {
 // SaveInfo 从 status.json 读当前存档信息（对齐 v3.3.4：一次拿全 save/playtime/saveMtime/saveSource）。
 // 直接读状态文件而不是走 /pos，避免 core 版本差异导致字段缺失。
 func (a *App) SaveInfo() map[string]any {
-	out := map[string]any{"save": "", "saveSource": "", "saveMtime": 0, "playtime": 0, "key": "", "emuVer": ""}
+	out := map[string]any{"save": "", "saveSource": "", "saveMtime": 0, "playtime": 0, "key": "", "emuVer": "", "hardMode": false, "saveMode": "auto"}
 	buf, err := os.ReadFile(filepath.Join(a.workDir, "status.json"))
 	if err != nil {
 		return out
@@ -364,7 +364,7 @@ func (a *App) SaveInfo() map[string]any {
 		out["saveMtime"] = int64(v)
 	}
 	if p, ok := st["progress"].(map[string]any); ok {
-		for _, k := range []string{"save", "saveSource", "saveMtime", "playtime", "koroks"} {
+		for _, k := range []string{"save", "saveSource", "saveMtime", "playtime", "koroks", "hardMode", "saveMode"} {
 			if v, exists := p[k]; exists {
 				out[k] = v
 			}

@@ -49,7 +49,7 @@ export const gameVer = ref('')       // 游戏版本（暂用 core 上报）
 export const emuVer = ref('')        // 模拟器版本（暂用 core 上报）
 
 // 存档信息：直接读 status.json（对齐 v3.3.4），比 /pos 可靠
-export const saveInfo = reactive({ save: '', saveSource: '', saveMtime: 0, playtime: 0, key: '', emuVer: '' })
+export const saveInfo = reactive({ save: '', saveSource: '', saveMtime: 0, playtime: 0, key: '', emuVer: '', hardMode: false, saveMode: 'auto' })
 export async function refreshSaveInfo() {
   const w = window
   if (!w.go?.main?.App?.SaveInfo) return saveInfo
@@ -213,7 +213,7 @@ export async function ensureFreshStart() {
   mapArmed = false
 }
 
-// syncAutoSaveOpt 把本地保存的「自动同步存档」开关同步给 core 的 /control。
+// syncAutoSaveOpt 把本地保存的「自动同步存档」开关与存档模式同步给 core。
 async function syncAutoSaveOpt() {
   let enabled = true
   try {
@@ -221,6 +221,10 @@ async function syncAutoSaveOpt() {
     enabled = o.autoSave !== false
   } catch (e) { /* 忽略 */ }
   await setSaveSync(enabled)
+  const savedMode = localStorage.getItem('xnavi.saveMode') || 'auto'
+  if (savedMode === 'normal' || savedMode === 'master') {
+    try { await jpost('/save-dirs', { saveMode: savedMode }) } catch (e) { /* 忽略 */ }
+  }
 }
 
 export async function setSaveSync(enabled) {
@@ -386,8 +390,9 @@ export async function initLogs() {
   }
 }
 
-// ---- 模拟器存档目录（存档页用）----
+// ---- 模拟器存档目录与模式（存档页用）----
 export const saveDirs = reactive({ savagewind: '', cemu: '', ryujinx: '', eden: '' })
+export const saveMode = ref(localStorage.getItem('xnavi.saveMode') || 'auto')
 
 export async function loadSaveDirs() {
   if (!api.value && !(await discover())) return
@@ -398,8 +403,23 @@ export async function loadSaveDirs() {
       saveDirs.cemu = j.cemu || ''
       saveDirs.ryujinx = j.ryujinx || ''
       saveDirs.eden = j.eden || ''
+      if (j.saveMode) saveMode.value = j.saveMode
     }
   } catch (e) { /* 老 core 没这个端点，忽略 */ }
+}
+
+export async function setSaveModePref(mode) {
+  const m = (mode === 'normal' || mode === 'master') ? mode : 'auto'
+  saveMode.value = m
+  try { localStorage.setItem('xnavi.saveMode', m) } catch (e) {}
+  if (!api.value && !(await discover())) return false
+  try {
+    await jpost('/save-dirs', { saveMode: m })
+    await refresh()
+    await refreshSaveInfo()
+    await refreshProgress()
+    return true
+  } catch (e) { return false }
 }
 
 export async function applySaveDirs() {

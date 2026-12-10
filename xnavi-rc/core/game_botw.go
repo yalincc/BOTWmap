@@ -365,13 +365,24 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 		// 6 个轮转槽里可能混着空档/新档（日志 `done: shrines 0/136`），其坐标是
 		// 初始位置（实测锚点 (-1026.5, 252.3, 1803.2)，玩家在 5000 米外的阿卡莱），
 		// 拿它当扫描中心会让整轮定位全废（±120m 只命中 391 条 → 全堆兜底锁伪坐标）。
-		// 选档策略（按 mtime 降序遍历，命中即停，只解析到答案为止）：
-		//   ① 最新档里 Playtime>0 且神庙完成数>0 的第一个 —— 正常在玩的档；
-		//   ② 兜底：最新档里 Playtime>0 的第一个（刚出初始台地、还没通关神庙）；
-		//   ③ 极端兜底：全部是空档 → 沿用旧行为（按 mtime 最新），不降低老下限。
+		// 选档策略（BOTW 普通模式 0~5 与大师模式 6~7 游戏内完全隔离、不可互读）：
+		//   1. 先确定当前模式：
+		//      - 手动指定 normal / master 时严格过滤对应模式（绝不跨模式回退）；
+		//      - auto（默认）时比较最新 option.sav(IsLastPlayHardMode) 与最新有效存档(Playtime>0)的 mtime，
+		//        以最近写入者判定当前模式，并在该模式内严格选档（避免大师初始台地 dones==0 被旧普通档截胡）。
+		//   2. 在目标模式的槽位内按 mtime 降序优先取：
+		//      ① Playtime>0 且神庙完成数>0（正常在玩）；
+		//      ② Playtime>0（刚开局初始台地，还没过第一座神庙）；
+		//      ③ 极端兜底：该模式下第一个合法存档。
 		type saveCand struct {
 			path string
 			mod  time.Time
+		}
+		type parsedCand struct {
+			path   string
+			mod    time.Time
+			anchor *SaveAnchor
+			dones  int
 		}
 		var cands []saveCand
 		for _, f := range files {
@@ -380,15 +391,63 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 			}
 		}
 		sort.Slice(cands, func(i, j int) bool { return cands[i].mod.After(cands[j].mod) })
-		var strong, played *SaveAnchor
+
+		var parsed []parsedCand
+		var newestPlayed *parsedCand
 		for _, c := range cands {
 			entries, a := parseGameData(c.path)
 			if a == nil {
 				continue
 			}
 			dones := shrineDoneCount(entries)
-			if a.Playtime == 0 || dones == 0 {
-				logAnchorSkip(c.path, a.Playtime, dones)
+			pc := parsedCand{path: c.path, mod: c.mod, anchor: a, dones: dones}
+			parsed = append(parsed, pc)
+			if newestPlayed == nil && a.Playtime > 0 {
+				cp := pc
+				newestPlayed = &cp
+			}
+		}
+		if len(parsed) == 0 {
+			return nil
+		}
+
+		mode := getSaveMode()
+		var wantHard bool
+		switch mode {
+		case "master":
+			wantHard = true
+		case "normal":
+			wantHard = false
+		default: // auto
+			optHard, optMod, optOK := detectOptionHardMode(files)
+			if optOK && (newestPlayed == nil || optMod.After(newestPlayed.mod)) {
+				wantHard = optHard
+			} else if newestPlayed != nil {
+				wantHard = newestPlayed.anchor.HardMode
+			} else {
+				wantHard = parsed[0].anchor.HardMode
+			}
+		}
+
+		var pool []parsedCand
+		for _, pc := range parsed {
+			if pc.anchor.HardMode == wantHard {
+				pool = append(pool, pc)
+			}
+		}
+		if len(pool) == 0 {
+			if mode == "master" || mode == "normal" {
+				return nil
+			}
+			// auto 模式下若 option.sav 指向的模式尚无任何槽位（如删档残留），温和回退至全部候选
+			pool = parsed
+		}
+
+		var strong, played *SaveAnchor
+		for _, pc := range pool {
+			a := pc.anchor
+			if a.Playtime == 0 || pc.dones == 0 {
+				logAnchorSkip(pc.path, a.Playtime, pc.dones)
 			}
 			if a.Playtime == 0 {
 				continue
@@ -396,7 +455,7 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 			if played == nil {
 				played = a
 			}
-			if dones > 0 {
+			if pc.dones > 0 {
 				strong = a
 				break
 			}
@@ -409,12 +468,7 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 			logSaveFreshness(played)
 			return []*SaveAnchor{played}
 		}
-		for _, c := range cands {
-			if _, a := parseGameData(c.path); a != nil {
-				return []*SaveAnchor{a}
-			}
-		}
-		return nil
+		return []*SaveAnchor{pool[0].anchor}
 	default: // Ryujinx / 兜底
 		var out []*SaveAnchor
 		seen := map[[3]int32]int{}

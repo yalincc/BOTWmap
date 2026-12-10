@@ -869,9 +869,21 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.8';
+  const APP_VERSION = '1.8.9';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.8.9',
+      date: '2026-12-10',
+      zh: [
+        '新增神庙已通关但挑战未点亮卡片提示',
+        '修复未隐藏已完成任务时的绘制报错'
+      ],
+      en: [
+        'Added shrine quest hint when the shrine is already cleared',
+        'Fixed canvas rendering error for completed quests'
+      ]
+    },
     {
       ver: 'v1.8.8',
       date: '2026-12-09',

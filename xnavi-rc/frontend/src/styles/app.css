@@ -507,6 +507,7 @@
     .fb-snap b { color: var(--text-secondary); font-weight: 600; }
     .diag-detail { padding: 7px 10px; border-radius: 8px; background: var(--subtle-bg); font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.75; white-space: normal; width: 100%; }
     .row-active { background: var(--accent-soft); border-radius: 6px; }
+    .save-dirs .row { border-bottom: none; padding: 3px 12px; min-height: 31px; }
     /* 更新卡片说明文字单独第二行，不截断 */
     /* 说明文字对齐标题文字（缩进到图标右侧 45px，与按钮行一致），行距收紧 */
     .upd-desc { padding: 2px 12px 6px 45px; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.35; white-space: normal; }

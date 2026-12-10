@@ -201,6 +201,21 @@ const saveMtimeText = computed(() => {
   const d = new Date(t * 1000)
   return d.toLocaleString('zh-CN', { hour12: false })
 })
+const saveShortName = computed(() => {
+  const p = (core.saveInfo.save || '').replace(/\\/g, '/')
+  if (!p) return ''
+  const parts = p.split('/').filter(Boolean)
+  return parts.length >= 2 ? parts.slice(-2).join('/') : (parts[0] || '')
+})
+const saveRelTime = computed(() => {
+  const t = core.saveInfo.saveMtime
+  if (!t) return ''
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - t)
+  if (diff < 60) return '刚刚'
+  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`
+  return `${Math.floor(diff / 86400)}天前`
+})
 function playtimeText(v) {
   if (!v || v <= 0) return '—'
   const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60)
@@ -209,6 +224,11 @@ function playtimeText(v) {
 async function saveOneDir(d) {
   const ok = await core.saveDir(d.key, core.saveDirs[d.key])
   showToast(ok ? `${d.label} 存档目录已保存` : '保存失败')
+}
+async function changeSaveMode(mode) {
+  const ok = await core.setSaveModePref(mode)
+  const label = mode === 'master' ? '仅大师模式' : (mode === 'normal' ? '仅普通模式' : '自动识别')
+  showToast(ok ? `存档模式已切换为：${label}` : `已记住模式：${label}（启动核心后生效）`)
 }
 
 async function refreshProcs() {
@@ -533,7 +553,7 @@ function copyText(t) {
             <div class="row">
               <span class="row-lbl">常用地点</span>
               <div class="row-ctl" style="flex-wrap:wrap;">
-                <button v-for="p in PRESETS" :key="p.name" class="chip-btn" :title="`${p.name} (${p.x}, ${p.y}, ${p.z})`" @click="usePreset(p)">{{ p.name }} ({{ p.x }}, {{ p.z }})</button>
+                <button v-for="p in PRESETS" :key="p.name" class="chip-btn" :title="`${p.name} (${p.x}, ${p.y}, ${p.z})`" @click="usePreset(p)">{{ p.name }}</button>
               </div>
             </div>
           </div>
@@ -546,9 +566,17 @@ function copyText(t) {
           <div class="card">
             <div class="row">
               <span class="row-lbl">存档信息</span>
-              <div class="row-ctl">
-                <span class="hint" v-if="core.saveInfo.save">{{ core.saveInfo.emuVer || core.emuVer.value || platformText }} · {{ saveMtimeText }} · 游玩 {{ playtimeText(core.saveInfo.playtime) }}</span>
-                <span class="hint" v-else>未检测到存档（点开始定位后读取）</span>
+              <div class="row-ctl" style="gap:6px;">
+                <span class="hint" v-if="core.saveInfo.save" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" :title="`${core.saveInfo.emuVer || core.emuVer.value || platformText} · ${saveMtimeText} · 游玩 ${playtimeText(core.saveInfo.playtime)}`">
+                  <b :style="{ color: core.saveInfo.hardMode ? '#f87171' : '#34d399' }">{{ core.saveInfo.hardMode ? '大师模式' : '普通模式' }}</b>
+                  · {{ saveShortName }} · {{ saveRelTime }}
+                </span>
+                <span class="hint" v-else style="flex:1; min-width:0;">未检测到存档</span>
+                <select class="field" :value="core.saveMode.value" @change="changeSaveMode($event.target.value)" style="flex:0 0 auto; width:auto; height:24px; padding:0 6px; font-size:12px;" title="切换存档读取模式：默认自动识别普通/大师模式">
+                  <option value="auto">自动识别</option>
+                  <option value="normal">仅普通</option>
+                  <option value="master">仅大师</option>
+                </select>
               </div>
             </div>
             <div class="row">

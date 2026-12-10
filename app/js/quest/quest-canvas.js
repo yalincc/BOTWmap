@@ -62,7 +62,7 @@
           ctx.fillStyle = D.CAT_COLOR[ql] || '#888';
           ctx.fill();
         }
-        if (done) global.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, QD.srcOf(q.key) === 'manual');
+        if (done) global.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, global.QuestDone.srcOf(q.key) === 'manual');
         ctx.restore();
         if (map.registerIconBox) map.registerIconBox(sx, sy, size / 2, size / 2);
         var zoomOk = map.isTaskLabelZoomOk ? map.isTaskLabelZoomOk() : (scale >= 0.45);

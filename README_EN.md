@@ -68,7 +68,7 @@ Want to watch your character walk across the map in real time? Pair the map with
 
 ## Version
 
-Web app **v1.8.8** · xnavi (independent versioning) **v4.0.1** — see [Releases](https://github.com/yalincc/BOTWmap/releases) and [CHANGELOG.md](CHANGELOG.md).
+Web app **v1.8.9** · xnavi (independent versioning) **v4.0.2** — see [Releases](https://github.com/yalincc/BOTWmap/releases) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer
 

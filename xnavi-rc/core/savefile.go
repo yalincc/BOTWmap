@@ -18,14 +18,47 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 const (
-	playerPositionHash = 0xA40BA103         // PLAYER_POSITION
-	playtimeHash       = 0x73C29681         // PlayTime
-	korokCounterHash   = 0x8A94E07A         // HiddenKorok_Number
-	botwTitleID        = "01007EF00011E000" // BOTW Switch 标题 ID（Eden 存档根过滤用）
+	playerPositionHash   = 0xA40BA103         // PLAYER_POSITION
+	playtimeHash         = 0x73C29681         // PlayTime
+	korokCounterHash     = 0x8A94E07A         // HiddenKorok_Number
+	hardModeEnabledHash  = 0xE51256E2         // AoC_HardMode_Enabled (game_data.sav)
+	lastPlayHardModeHash = 0x63AC9976         // IsLastPlayHardMode (option.sav)
+	botwTitleID          = "01007EF00011E000" // BOTW Switch 标题 ID（Eden 存档根过滤用）
 )
+
+// saveModeOverride 存档模式选择："auto"（自动识别）| "normal"（仅普通模式）| "master"（仅大师模式）。
+var (
+	saveModeMu       sync.RWMutex
+	saveModeOverride = "auto"
+)
+
+func getSaveMode() string {
+	saveModeMu.RLock()
+	defer saveModeMu.RUnlock()
+	if saveModeOverride == "" {
+		return "auto"
+	}
+	return saveModeOverride
+}
+
+func setSaveMode(m string) {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case "normal":
+		m = "normal"
+	case "master", "hard":
+		m = "master"
+	default:
+		m = "auto"
+	}
+	saveModeMu.Lock()
+	saveModeOverride = m
+	saveModeMu.Unlock()
+}
 
 // validSaveVersions 存档格式版本号（Switch/Wii U/Savage Wind 共用，仅字节序相反）。
 var validSaveVersions = []uint32{0x24E2, 0x24EE, 0x2588, 0x29C0, 0x2A46, 0x3EF8, 0x3EF9, 0x471A, 0x471B, 0x471E, 0x4730}
@@ -36,7 +69,66 @@ type SaveAnchor struct {
 	Path       string
 	Playtime   uint32
 	Koroks     uint32
+	HardMode   bool
 	Pos        [3]float32 // (X, alt, Z) 内存序
+}
+
+// isHardModeSave 判断单个 game_data.sav 是否为大师模式存档：
+// 优先读存档内 AoC_HardMode_Enabled 标志（最权威，不依赖目录结构），
+// 缺失时兜底看父槽位目录名（BOTW 固定 0~5 为普通模式，6~7 为大师模式）。
+func isHardModeSave(path string, entries map[uint32]uint32) bool {
+	if v, ok := entries[hardModeEnabledHash]; ok {
+		return v != 0
+	}
+	slot := filepath.Base(filepath.Dir(path))
+	return slot == "6" || slot == "7"
+}
+
+// detectOptionHardMode 读取存档根目录的 option.sav 中 IsLastPlayHardMode 标志。
+// BOTW 在标题界面切换大师/普通模式时会立即写入 option.sav，早于玩家在游戏内手动存档。
+func detectOptionHardMode(savePaths []string) (hard bool, mod time.Time, ok bool) {
+	seen := map[string]bool{}
+	var candidates []string
+	for _, p := range savePaths {
+		dir1 := filepath.Dir(p)
+		dir2 := filepath.Dir(dir1)
+		for _, d := range []string{dir2, dir1} {
+			opt := filepath.Join(d, "option.sav")
+			low := strings.ToLower(filepath.Clean(opt))
+			if seen[low] {
+				continue
+			}
+			seen[low] = true
+			candidates = append(candidates, opt)
+		}
+	}
+	for _, opt := range candidates {
+		fi, err := os.Stat(opt)
+		if err != nil || fi.IsDir() {
+			continue
+		}
+		if ok && !fi.ModTime().After(mod) {
+			continue
+		}
+		data, err := readFileShared(opt)
+		if err != nil || len(data) < 0x14 {
+			continue
+		}
+		little := detectEndian(data)
+		u32 := binary.BigEndian.Uint32
+		if little {
+			u32 = binary.LittleEndian.Uint32
+		}
+		for o := 0x0C; o+8 <= len(data); o += 8 {
+			if u32(data[o:]) == lastPlayHardModeHash {
+				hard = u32(data[o+4:]) != 0
+				mod = fi.ModTime()
+				ok = true
+				break
+			}
+		}
+	}
+	return hard, mod, ok
 }
 
 // detectEndian 按头部版本字段判定：返回 true=小端（Switch），false=大端（Wii U/Cemu）。
@@ -107,6 +199,7 @@ func parseGameData(path string) (map[uint32]uint32, *SaveAnchor) {
 		Path:       path,
 		Playtime:   entries[playtimeHash],
 		Koroks:     entries[korokCounterHash],
+		HardMode:   isHardModeSave(path, entries),
 		Pos:        pos,
 	}
 }

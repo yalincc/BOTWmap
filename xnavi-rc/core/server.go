@@ -505,6 +505,8 @@ func (s *server) handlePos(w http.ResponseWriter, r *http.Request) {
 			payload["save"] = psum["save"]
 			payload["saveSource"] = psum["saveSource"]
 			payload["saveKey"] = psum["saveKey"]
+			payload["hardMode"] = psum["hardMode"]
+			payload["saveMode"] = psum["saveMode"]
 			payload["saveMtime"] = psum["saveMtime"]
 			payload["playtime"] = psum["playtime"]
 			payload["koroks"] = psum["koroks"]
