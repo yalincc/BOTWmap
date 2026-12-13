@@ -1,31 +1,16 @@
 {
   "schema": 1,
-  "generated": "2026-12-10T21:29:01+0800",
+  "generated": "2026-12-13T17:37:58+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.0.2",
-    "build": "a9b82fe1",
+    "version": "v4.0.3",
+    "build": "570d24e5",
     "notes": [
-      "新增普通与大师模式存档自动识别与严格隔离",
-      "新增存档页读取模式切换与当前模式标识",
-      "优化存档与重新定位页排版消除右侧滚动条"
+      "修复 Cemu 多内存块时杂块抢锁导致的无法定位",
+      "修复 Eden 原地微小抖动误判走动导致的红点错位",
+      "新增高级设置连接页「地图来源」在线与本地切换开关"
     ],
     "files": [
-      {
-        "p": "README.txt",
-        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
-        "s": 1866
-      },
-      {
-        "p": "START-CORE.bat",
-        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
-        "s": 216
-      },
-      {
-        "p": "TROUBLESHOOTING.md",
-        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
-        "s": 13030
-      },
       {
         "p": "data/progress_points.json",
         "h": "ad9239ca4af3e957e36e50591cbef75dcc34332e860c05baa1156ea0727825ec",
@@ -38,8 +23,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "cc1e2b3bc260d50cf5de368923ced7c0d1b04ae31b9a452f75289d7116fa789e",
-        "s": 8284160
+        "h": "c79eeb575b96cb253c6081ffef22e0b358830d158d393f6b9702e61b77a1be4c",
+        "s": 8287744
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -48,12 +33,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "e7af50ffec1371a35ab81244756d219f8d587939ede227848c4894e164132504",
-        "s": 13017088
+        "h": "104d0fb802ab15f12a7ce435a8c816d086c7f0e062d22bcaaf7be8efe0594ac5",
+        "s": 13017600
       }
     ],
-    "count": 8,
-    "bytes": 21559946
+    "count": 5,
+    "bytes": 21548930
   },
   "map": {
     "version": "v1.8.9",

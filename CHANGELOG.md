@@ -20,6 +20,19 @@
 
 ---
 
+## [xnavi v4.0.3] - 2026-12-13 Cemu/Eden 定位修复与连接页地图来源开关
+
+> **摘要（Release 正文用这几条）**
+> - 修复 Cemu 多内存块时杂块抢锁导致的无法定位
+> - 修复 Eden 原地微小抖动误判走动导致的红点错位
+> - 新增高级设置连接页「地图来源」在线与本地切换开关
+
+- **Cemu 多块候选择优（Debug #1）**：`platform_cemu.go` `cemuRWBlocks` 按 `AllocationBase` 去重并按块大小降序；`watch_cemu.go` `Acquire()` 收集全部块的 L0 候选，经 `pickCemuL0Pool` 优先大世界坐标（淘汰杂块原点小浮点），多候选交 `PickOffset` 按存档距离裁决，修复杂块抢锁误入神庙态导致的「一直找不到」。
+- **Eden 走动仲裁与冻结判定收严（Debug #2）**：`watch_eden.go` 移除无净位移下限的 `c.micro >= 2` 分支，走动仲裁统一要求相对初始点净位移 `≥0.5m`（`edenArbitrationConfirmed`），彻底封死 0.1m 网格内静态双副本原地乒乓假验证；`lastMoveAt` 改为相对 `moveAnchor` 真实位移 `≥0.5m` 才刷新，活槽检测阈值同步提至 `0.5m`，恢复 15s 冻结自愈。
+- **连接页地图来源开关（Debug #3）**：`AdvancedView.vue` 在「高级 → 连接」页顶部新增「地图来源」（`优先本地` / `在线`）胶囊开关，与小地图浮窗弹窗绑定同一个 `core.overlay.config.source` 双向即时同步。
+
+---
+
 ## [BOTWmap v1.8.9] - 2026-12-10 神庙任务已通关提示与已完成任务绘制修复
 
 > **摘要（Release 正文用这几条）**
