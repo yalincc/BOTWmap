@@ -178,6 +178,11 @@ async function saveMapDir() {
 function openMapDir() {
   try { window.go?.main?.App?.OpenMapDir?.() } catch (e) { openAppDir() }
 }
+async function setMapSource(src) {
+  if (core.overlay.config.source === src) return
+  await core.updateOverlayConfig({ source: src })
+  showToast(src === 'online' ? '已切换为在线地图' : '已切换为优先本地地图')
+}
 // 当前存档落在哪个目录（用于高亮"在干活"的那一行）
 const activeDirKey = computed(() => {
   // core 直接上报存档所属平台，最可靠
@@ -625,6 +630,16 @@ function copyText(t) {
       <div v-else-if="tab === 'conn'" class="adv-pane">
         <div class="adv-scroll">
           <div class="card">
+            <div class="row">
+              <span class="row-lbl">地图来源</span>
+              <div class="row-ctl">
+                <span class="zoom-pills">
+                  <button class="zoom-pill" :class="{ active: core.overlay.config.source !== 'online' }" @click="setMapSource('local')">优先本地</button>
+                  <button class="zoom-pill" :class="{ active: core.overlay.config.source === 'online' }" @click="setMapSource('online')">在线</button>
+                </span>
+                <span class="hint">打开地图与浮窗共用，无离线包自动用在线</span>
+              </div>
+            </div>
             <div class="row">
               <span class="row-lbl">本地端口</span>
               <div class="row-ctl">
