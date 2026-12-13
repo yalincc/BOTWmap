@@ -20,6 +20,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -247,12 +248,24 @@ func cemuRWBlocks(h uintptr, minMB float64) []MemBlock {
 			addr += 0x1000
 		}
 	}
-	var filtered []MemBlock
+	// 按 AllocationBase 去重（保留该预留空间内最大已提交区大小）并按大小降序，
+	// 确保真正的 Wii U 4GB 内存空间排在杂块（GPU/缓存等）之前。
+	byBase := make(map[uintptr]uintptr)
 	for _, b := range out {
-		if b.Size >= minSize {
-			filtered = append(filtered, b)
+		if b.Size >= minSize && b.Size > byBase[b.Base] {
+			byBase[b.Base] = b.Size
 		}
 	}
+	filtered := make([]MemBlock, 0, len(byBase))
+	for base, sz := range byBase {
+		filtered = append(filtered, MemBlock{Base: base, Size: sz})
+	}
+	sort.Slice(filtered, func(i, j int) bool {
+		if filtered[i].Size != filtered[j].Size {
+			return filtered[i].Size > filtered[j].Size
+		}
+		return filtered[i].Base < filtered[j].Base
+	})
 	return filtered
 }
 

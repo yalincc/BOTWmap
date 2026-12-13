@@ -23,9 +23,15 @@ import (
 type candSlot struct {
 	addr  uintptr
 	init  [3]float32
-	last  [3]float32 // 最近一次采样位置（微动仲裁用）
-	micro int        // 连续微动（0.05~10m 单步）计数
+	last  [3]float32 // 最近一次采样位置
 	addrs []uintptr  // 组内全部副本地址（真身环形缓冲逐帧轮换槽位，仲裁需全读）
+}
+
+// edenArbitrationConfirmed 走动仲裁唯一硬标准：相对初始位置净位移 >=0.5m（且 <150m）。
+// 0.1m 网格同组静态副本最大内部间距为 sqrt(3)*0.1 ≈ 0.173m，要求 >=0.5m 可彻底封死原地双副本乒乓假验证（Debug #2）。
+func edenArbitrationConfirmed(initPos, curPos [3]float32) bool {
+	d := dist3(curPos, initPos)
+	return d >= 0.5 && d < 150.0
 }
 
 type EdenTracker struct {
@@ -121,7 +127,9 @@ func (t *EdenTracker) Start(ctx context.Context) {
 	var probeEntrance [3]float32
 	probeSince := time.Time{}
 	lastProbeScan := time.Time{}
-	lastMoveAt := time.Now() // 最近一次观测到真身移动（冻结检测用）
+	lastMoveAt := time.Now() // 最近一次观测到真身真实位移（>=0.5m，冻结检测用）
+	var moveAnchor [3]float32
+	hasMoveAnchor := false
 	// 游戏是否已加载到模拟器（每秒判一次）：区分"游戏没开/未加载完"与
 	// "游戏在跑但没装信标模组"，避免模组注入模式在启动阶段被误判回退。
 	gameReady := false
@@ -144,6 +152,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 		probeSince = time.Time{}
 		lastProbeScan = time.Time{}
 		lastMoveAt = time.Now()
+		hasMoveAnchor = false
 		goUnlocked(reason)
 	}
 
@@ -309,6 +318,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 			holdLogged = false
 			lockSince = time.Now()
 			lastMoveAt = time.Now()
+			moveAnchor, hasMoveAnchor = cur, true
 			lastUnverifiedHint = time.Time{}
 			trackAddrs = addrsByCell[edenMotionKey(best.P)]
 			cands = nil
@@ -329,6 +339,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 		holdLogged = false
 		lockSince = time.Now()
 		lastMoveAt = time.Now()
+		moveAnchor, hasMoveAnchor = cur, true
 		lastUnverifiedHint = time.Time{}
 		trackAddrs = addrsByCell[edenMotionKey(best.P)]
 
@@ -581,6 +592,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 				if !isShrine && !frozenEcho {
 					shrineProbeActive = false
 					lastMoveAt = time.Now()
+					moveAnchor, hasMoveAnchor = cur, true
 					logInfo("Eden 探测期间读到大世界新位置 -> 锁定仍有效，恢复跟随 (%.1f, %.1f, %.1f) / Live world read during probe, resuming",
 						cur[0], cur[1], cur[2])
 					prev = cur
@@ -634,7 +646,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 			if verified && !isShrine && hasLastWorld && time.Since(lastMoveAt) > 15*time.Second {
 				anyAlive := false
 				for _, a := range trackAddrs {
-					if p, okP := readEdenActor(h, a); okP && dist3(p, cur) >= 0.05 && dist3(p, cur) < 30.0 {
+					if p, okP := readEdenActor(h, a); okP && dist3(p, cur) >= 0.5 && dist3(p, cur) < 30.0 {
 						anyAlive = true
 						break
 					}
@@ -647,6 +659,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 					continue
 				}
 				lastMoveAt = time.Now() // 有活槽证据，重置计时继续观察
+				moveAnchor, hasMoveAnchor = cur, true
 			}
 
 			// 神庙内部试炼场本地尺度挂起
@@ -687,8 +700,8 @@ func (t *EdenTracker) Start(ctx context.Context) {
 
 			// 多候选走动仲裁（防驿站等多 NPC 场景误锁静止 NPC）
 			// 真身是环形缓冲：每帧写入不同槽位，旧帧冻结。因此对组内全部副本
-			// 地址读取，取“离上次位置最近且确有变化”的活槽；累计位移 >=0.5m
-			// 或连续 2 次微动即确认。锁定候选本身也参与（不再跳过）。
+			// 地址读取，取“离上次位置最近且确有变化”的活槽；相对初始位置净位移
+			// >=0.5m（且 <150m）才确认（杜绝同组 0.05~0.17m 静态副本原地乒乓假验证）。
 			if !verified && len(cands) > 0 {
 				for ci := range cands {
 					c := &cands[ci]
@@ -715,15 +728,15 @@ func (t *EdenTracker) Start(ctx context.Context) {
 					if bestStep < 0 {
 						continue
 					}
-					c.micro++
 					c.last = bestP
-					dCand := dist3(bestP, c.init)
-					if (dCand >= 0.5 && dCand < 150.0) || (c.micro >= 2 && dCand < 150.0) {
+					if edenArbitrationConfirmed(c.init, bestP) {
 						lockedAddr = bestAddr
 						cur = bestP
 						verified = true
 						trackAddrs = c.addrs
 						cands = nil
+						moveAnchor, hasMoveAnchor = cur, true
+						lastMoveAt = time.Now()
 						setLock(lockedAddr, true, 1, "eden-move-confirm")
 						logOK("Eden 走动仲裁成功！真身锁定 Addr: 0x%X (%.1f, %.1f, %.1f) -> 【已完全锁定】 / Movement arbitration confirmed! Locked at 0x%X -> [Fully locked]",
 							lockedAddr, cur[0], cur[1], cur[2], lockedAddr)
@@ -746,6 +759,7 @@ func (t *EdenTracker) Start(ctx context.Context) {
 				publishState(true, cur[0], cur[1], cur[2], verified, 1, "player")
 				prev = cur
 				lastMoveAt = time.Now()
+				moveAnchor, hasMoveAnchor = cur, true
 				if !isShrine {
 					lastWorldPos = cur
 					hasLastWorld = true
@@ -773,7 +787,6 @@ func (t *EdenTracker) Start(ctx context.Context) {
 			// 正常跟随与移动确认
 			if hasPrev && delta >= 0.5 {
 				moveN++
-				lastMoveAt = time.Now()
 				if moveN >= 3 && !verified {
 					verified = true
 					cands = nil
@@ -784,8 +797,12 @@ func (t *EdenTracker) Start(ctx context.Context) {
 			} else {
 				moveN = 0
 			}
-			if hasPrev && delta >= 0.05 {
-				lastMoveAt = time.Now() // 微动也算活体证据（冻结检测用）
+			// 冻结检测只认相对锚点真正离开原地 >=0.5m（避免原地 0.05~0.17m 静态副本乒乓无限续命）
+			if !hasMoveAnchor {
+				moveAnchor, hasMoveAnchor = cur, true
+			} else if dist3(cur, moveAnchor) >= 0.5 {
+				lastMoveAt = time.Now()
+				moveAnchor = cur
 			}
 
 			// 提示机制：若锁定后持续未确认走动，友好提醒用户

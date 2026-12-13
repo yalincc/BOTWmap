@@ -125,11 +125,32 @@ func (c *cemuPlug) Read(addr uintptr) ([3]float32, bool) {
 	return d, ok
 }
 
+// pickCemuL0Pool 从全部 L0 命中候选中按语义过滤：
+// 大世界坐标（!isShrineScale）天然优先于神庙小坐标（防止杂块原点附近的引擎小浮点抢锁）；
+// 仅当全部候选均为神庙本地尺度时（玩家确实在试炼场内启动），才返回神庙候选。
+func pickCemuL0Pool(cands []OffsetCand) []OffsetCand {
+	if len(cands) == 0 {
+		return nil
+	}
+	var world []OffsetCand
+	for _, cd := range cands {
+		if !isShrineScale(cd.Pos) {
+			world = append(world, cd)
+		}
+	}
+	if len(world) > 0 {
+		return world
+	}
+	return cands
+}
+
 // Acquire L0 配置单 + 内置固定偏移秒锁；连续未命中或主动触发扩大扫描时，降级到 L1 内存结构扫描。
 func (c *cemuPlug) Acquire() (uintptr, [3]float32, int, bool) {
 	forceL1 := cemuForceL1Flag.Swap(false)
 
-	// L0：合并 profiles/*.json 中的 Cemu 偏移与内置 KnownOffsets
+	// L0：合并 profiles/*.json 中的 Cemu 偏移与内置 KnownOffsets，
+	// 收集全部块命中候选再择优（大世界优先于神庙小坐标，多候选由 PickOffset 按存档距离裁决），
+	// 避免 Cemu 多 ≥256MB 块并存时被排在前面的杂块小浮点抢锁（Debug #1）。
 	if !forceL1 {
 		var offsets []uintptr
 		seen := map[uintptr]bool{}
@@ -146,16 +167,26 @@ func (c *cemuPlug) Acquire() (uintptr, [3]float32, int, bool) {
 			}
 		}
 
+		var cands []OffsetCand
 		for _, blk := range c.p.Blocks(256.0) {
 			for _, off := range offsets {
 				addr := blk.Base + off
 				if d, ok := readCemuActor(c.p.Handle(), addr); ok {
-					c.l0Fails = 0
-					c.pendingSave = false
-					c.hasLastPos = false
-					return addr, d, 1, true
+					cands = append(cands, OffsetCand{Addr: addr, Pos: d})
 				}
 			}
+		}
+		if pool := pickCemuL0Pool(cands); len(pool) > 0 {
+			best := pool[0]
+			if len(pool) > 1 {
+				if picked, _, ok := currentGame.PickOffset(pool, c.p); ok {
+					best = picked
+				}
+			}
+			c.l0Fails = 0
+			c.pendingSave = false
+			c.hasLastPos = false
+			return best.Addr, best.Pos, len(pool), true
 		}
 		c.l0Fails++
 	}
