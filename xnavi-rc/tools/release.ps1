@@ -176,6 +176,8 @@ $genArgs = @(
     "--nav-version", $Version,
     "--nav-notes-from-changelog", (Join-Path $repoDir "CHANGELOG.md"),
     "--nav-program", "xnavi",
+    "--tiles-dir", (Join-Path $repoDir "app"),
+    "--tiles-version", "v1",
     "--out", $updOut
 )
 if ($MapVersion) {
@@ -283,5 +285,15 @@ print(f"MANIFEST OK: nav={man['nav']['version']} build={man['nav'].get('build')}
 
 $verifyScript | & python - $updOut $stageDir $navZip $pkgZip $withMapFlag
 if ($LASTEXITCODE -ne 0) { throw "发布产物自检未通过！" }
+
+# 若本地存在调试测试目录（RELEASE/xnavi-Debug 或 RELEASE/xnavi-v4.0.0-Debug），顺手同步最新 exe 便于真机测试
+foreach ($dbgName in @("xnavi-Debug", "xnavi-v4.0.0-Debug")) {
+    $debugDir = Join-Path $relDir $dbgName
+    if (Test-Path $debugDir) {
+        Copy-Item $guiExe  (Join-Path $debugDir "xnavi.exe") -Force
+        Copy-Item $coreExe (Join-Path $debugDir "xnavi-core.exe") -Force
+        Write-Host "已同步最新 exe 到 $debugDir" -ForegroundColor DarkCyan
+    }
+}
 
 Write-Host "`n全部完成！产物位于 $relDir，清单位于 $updOut" -ForegroundColor Green

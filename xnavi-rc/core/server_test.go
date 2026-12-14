@@ -10,7 +10,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -121,4 +124,58 @@ func hasJSONKey(body, key string) bool {
 	}
 	_, ok := m[key]
 	return ok
+}
+
+func TestHasLocalMapDirStrictValidation(t *testing.T) {
+	write := func(p, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. 真实生产阈值：残缺目录/0字节/小 pack 必须拒挂
+	partial := t.TempDir()
+	write(filepath.Join(partial, "index.html"), strings.Repeat("H", 2048))
+	write(filepath.Join(partial, "js", "map.js"), strings.Repeat("J", 2048))
+	write(filepath.Join(partial, "assets", "tiles", "1_0_0.webp"), "W")
+	write(filepath.Join(partial, "assets", "tiles", "tiles_idx.js"), strings.Repeat("I", 2048))
+	for _, fn := range coreRequiredPackTiles {
+		write(filepath.Join(partial, "assets", "tiles", fn), "SMALL")
+	}
+	if hasLocalMapDir(partial) {
+		t.Fatal("残缺小 pack 目录不应通过 hasLocalMapDir")
+	}
+
+	// 2. 调低阈值验证双形态兼容
+	oldPack, oldIdx, oldCore, oldLoose := coreMinPackFileSize, coreMinTilesIdxSize, coreMinMapCoreSize, coreMinLooseWebpCount
+	coreMinPackFileSize, coreMinTilesIdxSize, coreMinMapCoreSize, coreMinLooseWebpCount = 16, 16, 8, 6
+	defer func() {
+		coreMinPackFileSize, coreMinTilesIdxSize, coreMinMapCoreSize, coreMinLooseWebpCount = oldPack, oldIdx, oldCore, oldLoose
+	}()
+
+	packDir := t.TempDir()
+	write(filepath.Join(packDir, "index.html"), "INDEX-HTML")
+	write(filepath.Join(packDir, "js", "map.js"), "MAP-JS-CODE")
+	write(filepath.Join(packDir, "assets", "tiles", "1_0_0.webp"), "W")
+	write(filepath.Join(packDir, "assets", "tiles", "tiles_idx.js"), strings.Repeat("I", 32))
+	for _, fn := range coreRequiredPackTiles {
+		write(filepath.Join(packDir, "assets", "tiles", fn), strings.Repeat("P", 32))
+	}
+	if !hasLocalMapDir(packDir) {
+		t.Fatal("完整 .pack 目录应通过 hasLocalMapDir")
+	}
+
+	looseDir := t.TempDir()
+	write(filepath.Join(looseDir, "index.html"), "INDEX-HTML")
+	write(filepath.Join(looseDir, "js", "map.js"), "MAP-JS-CODE")
+	for _, s := range []string{"1_0_0.webp", "2_0_0.webp", "4_0_0.webp", "5_0_0.webp", "6_0_0.webp", "7_0_0.webp"} {
+		write(filepath.Join(looseDir, "assets", "tiles", s), "W")
+	}
+	if !hasLocalMapDir(looseDir) {
+		t.Fatal("完整散装 .webp 老整合包目录应通过 hasLocalMapDir")
+	}
 }

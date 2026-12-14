@@ -41,8 +41,55 @@ NAV_SKIP_SUFFIX = (".log", ".err", ".tmp")
 
 MAP_SKIP_FILES = {".DS_Store", "Thumbs.db", ".gitattributes"}
 MAP_SKIP_SUFFIX = (".tmp",)
-# 瓦片单独走 zip（本地 10096 个 webp，放不进 EdgeOne），update/ 是站点更新目录，均不进地图文件级清单
+# 瓦片单独走 tiles 段（63 个 .pack + tiles_idx.js + z1~z3 低倍 webp），update/ 是站点更新目录，均不进 map 段
 MAP_SKIP_DIRS = {"tiles", "update"}
+
+
+def is_pack_tile_file(fn):
+    """线上 .pack 瓦片形态白名单：tiles_idx.js + 6 个 *.pack + z1~z3 低倍 *.webp（共 63 个文件）。"""
+    low = fn.lower()
+    if low.endswith(".pack") or fn == "tiles_idx.js":
+        return True
+    return low.endswith(".webp") and len(low) >= 2 and low[0] in ("1", "2", "3") and low[1] == "_"
+
+
+def collect_pack_tiles(app_root):
+    """从 app_root/assets/tiles 枚举线上 .pack 瓦片形态（相对 app_root 路径：assets/tiles/...）。"""
+    tiles_dir = os.path.join(os.path.abspath(app_root), "assets", "tiles")
+    if not os.path.isdir(tiles_dir):
+        raise SystemExit(f"找不到瓦片目录：{tiles_dir}")
+    out = []
+    for fn in sorted(os.listdir(tiles_dir)):
+        if not is_pack_tile_file(fn):
+            continue
+        full = os.path.join(tiles_dir, fn)
+        if not os.path.isfile(full):
+            continue
+        out.append((f"assets/tiles/{fn}", full, os.path.getsize(full)))
+    pack_count = sum(1 for rel, _, _ in out if rel.endswith(".pack"))
+    has_idx = any(rel == "assets/tiles/tiles_idx.js" for rel, _, _ in out)
+    if pack_count < 6 or not has_idx:
+        raise SystemExit(f"瓦片目录不完整（pack={pack_count}, idx={has_idx}）：{tiles_dir}")
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def build_tiles_pack_section(app_root, version, files_url):
+    entries = []
+    for rel, full, size in collect_pack_tiles(app_root):
+        entries.append({"p": rel, "h": sha256_of(full), "s": size})
+    total = sum(e["s"] for e in entries)
+    digest = hashlib.sha256("".join(sorted(e["h"] for e in entries)).encode()).hexdigest()[:8]
+    base = files_url if files_url.endswith("/") else files_url + "/"
+    return {
+        "version": version,
+        "build": digest,
+        "filesUrl": base,
+        "urlMode": "path",
+        "files": entries,
+        "count": len(entries),
+        "bytes": total,
+    }
 
 
 def notes_from_changelog(path, program, version):
@@ -171,9 +218,10 @@ def main():
     ap.add_argument("--map-notes-file")
     ap.add_argument("--map-notes-from-changelog")
     ap.add_argument("--map-program", default="BOTWmap")
-    ap.add_argument("--tiles-zip", help="瓦片整包 zip（pack_tiles.py 的产物）")
-    ap.add_argument("--tiles-version")
-    ap.add_argument("--tiles-url", help="zip 的下载地址（GitHub Release / 网盘直链）")
+    ap.add_argument("--tiles-dir", help="app 目录（自动扫描 assets/tiles/ 下的 .pack + tiles_idx.js + z1~z3 低倍 webp）")
+    ap.add_argument("--tiles-zip", help="瓦片整包 zip（兼容旧模式）")
+    ap.add_argument("--tiles-version", default="v1")
+    ap.add_argument("--tiles-url", help="zip 的下载地址（仅 --tiles-zip 模式）")
     ap.add_argument("--out", required=True)
     ap.add_argument("--base-url", default="https://botw.yalin.site/update/files/", help="导航 blob 基址（内容寻址）")
     ap.add_argument("--map-files-url", default="https://botw.yalin.site/", help="地图文件基址（在线地图站点根，app/ 已部署于此）")
@@ -181,13 +229,14 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
 
-    if not a.nav_dir and not a.map_dir and not a.tiles_zip:
-        print("至少要给 --nav-dir / --map-dir / --tiles-zip 之一", file=sys.stderr)
+    if not a.nav_dir and not a.map_dir and not a.tiles_dir and not a.tiles_zip:
+        print("至少要给 --nav-dir / --map-dir / --tiles-dir / --tiles-zip 之一", file=sys.stderr)
         return 2
 
     out = os.path.abspath(a.out)
     files_dir = os.path.join(out, "files")
     os.makedirs(files_dir, exist_ok=True)
+    dst = os.path.join(out, "manifest.json")
 
     def read_notes(p):
         if not p:
@@ -195,11 +244,22 @@ def main():
         with io.open(p, encoding="utf-8") as f:
             return [ln.strip() for ln in f if ln.strip()]
 
+    old_man = {}
+    if os.path.isfile(dst):
+        try:
+            with io.open(dst, encoding="utf-8") as f:
+                old_man = json.load(f)
+        except Exception:
+            old_man = {}
+
     man = {
         "schema": 1,
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "filesUrl": a.base_url if a.base_url.endswith("/") else a.base_url + "/",
     }
+    for sec in ("nav", "map", "tiles"):
+        if sec in old_man:
+            man[sec] = old_man[sec]
 
     nav_notes = read_notes(a.nav_notes_file)
     if not nav_notes and a.nav_notes_from_changelog:
@@ -229,7 +289,12 @@ def main():
             print(f"map  {man['map']['version']}: {man['map']['count']} 个文件 / "
                   f"{man['map']['bytes']/1048576:.2f} MB，新增 {n} 个 blob")
 
-    if a.tiles_zip:
+    if a.tiles_dir:
+        man["tiles"] = build_tiles_pack_section(a.tiles_dir, a.tiles_version or "v1", a.map_files_url)
+        if not a.quiet:
+            print(f"tiles {man['tiles']['version']}: {man['tiles']['count']} 个文件 / "
+                  f"{man['tiles']['bytes']/1048576:.2f} MB (pack 模式)")
+    elif a.tiles_zip:
         if not a.tiles_url:
             print("警告：没给 --tiles-url，客户端不知道去哪下瓦片", file=sys.stderr)
         zp = os.path.abspath(a.tiles_zip)
@@ -243,9 +308,9 @@ def main():
             print(f"tiles {man['tiles']['version']}: "
                   f"{man['tiles']['size']/1048576:.1f} MB，sha {man['tiles']['sha256'][:12]}…")
 
-    dst = os.path.join(out, "manifest.json")
     with io.open(dst, "w", encoding="utf-8", newline="\n") as f:
         json.dump(man, f, ensure_ascii=False, indent=2)
+        f.write("\n")
     if not a.quiet:
         print("manifest ->", dst)
     return 0

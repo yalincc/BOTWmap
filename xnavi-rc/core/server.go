@@ -162,9 +162,87 @@ type server struct{}
 // cwd ≠ exe 目录，只看 cwd 会出现"用户明明解压到 exe 同目录却仍找不到"的翻车。
 var botwRoots = []string{
 	`app`,
-	`E:\WorkSpace\BOTWmap\app`,
 	`..\BOTWmap\app`,
 	`..\..\BOTWmap\app`,
+}
+
+// 强校验本地离线地图目录（与 GUI 侧 updater.go 口径一致）：
+// 防止残缺 app/（只有 index.html 无瓦片，或 0 字节坏包）被挂载到 /botw/ 导致手机扫码黑屏。
+var (
+	coreRequiredPackTiles = []string{
+		"tiles_z4_5.pack",
+		"tiles_z6.pack",
+		"tiles_z7_0.pack",
+		"tiles_z7_1.pack",
+		"tiles_z7_2.pack",
+		"tiles_z7_3.pack",
+	}
+	coreMinPackFileSize   int64 = 1 << 20
+	coreMinTilesIdxSize   int64 = 1024
+	coreMinMapCoreSize    int64 = 1024
+	coreMinLooseWebpCount       = 9000
+)
+
+func coreFileAtLeast(p string, minSize int64) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir() && st.Size() >= minSize
+}
+
+func hasLocalMapDir(root string) bool {
+	if root == "" {
+		return false
+	}
+	if !coreFileAtLeast(filepath.Join(root, "index.html"), coreMinMapCoreSize) {
+		return false
+	}
+	if !coreFileAtLeast(filepath.Join(root, "js", "map.js"), coreMinMapCoreSize) {
+		return false
+	}
+	tilesDir := filepath.Join(root, "assets", "tiles")
+	// 形态 1：新 .pack 形态
+	if coreFileAtLeast(filepath.Join(tilesDir, "1_0_0.webp"), 1) &&
+		coreFileAtLeast(filepath.Join(tilesDir, "tiles_idx.js"), coreMinTilesIdxSize) {
+		allPacks := true
+		for _, fn := range coreRequiredPackTiles {
+			if !coreFileAtLeast(filepath.Join(tilesDir, fn), coreMinPackFileSize) {
+				allPacks = false
+				break
+			}
+		}
+		if allPacks {
+			return true
+		}
+	}
+	// 形态 2：老整合包散装 .webp 形态（z1/z2 样本 + z4~z7 每层至少 1 张非空 .webp + 总数 >= 9000）
+	if !coreFileAtLeast(filepath.Join(tilesDir, "1_0_0.webp"), 1) ||
+		!coreFileAtLeast(filepath.Join(tilesDir, "2_0_0.webp"), 1) {
+		return false
+	}
+	entries, err := os.ReadDir(tilesDir)
+	if err != nil {
+		return false
+	}
+	webpCount := 0
+	var highLevels uint8
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		low := strings.ToLower(name)
+		if !strings.HasSuffix(low, ".webp") {
+			continue
+		}
+		webpCount++
+		if len(low) >= 2 && low[1] == '_' && low[0] >= '4' && low[0] <= '7' {
+			bit := uint8(1 << (low[0] - '0'))
+			if highLevels&bit == 0 && coreFileAtLeast(filepath.Join(tilesDir, name), 1) {
+				highLevels |= bit
+			}
+		}
+	}
+	const wantHighLevels = (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7)
+	return webpCount >= coreMinLooseWebpCount && (highLevels&wantHighLevels) == wantHighLevels
 }
 
 // botwFS BOTWmap 静态文件处理器（StripPrefix "/botw"：/botw → 首页，相对路径资源照常）
@@ -232,7 +310,7 @@ func resolveBotwFS() http.Handler {
 		if abs, err := filepath.Abs(c); err == nil {
 			c = abs
 		}
-		if fi, err := os.Stat(c); err == nil && fi.IsDir() {
+		if hasLocalMapDir(c) {
 			if botwFS != nil && strings.EqualFold(botwFSRoot, c) {
 				return botwFS
 			}
