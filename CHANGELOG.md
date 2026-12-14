@@ -20,6 +20,18 @@
 
 ---
 
+## [xnavi v4.1.1] - 2026-12-14 反馈邮箱与 Savage Wind 权限诊断优化
+
+> **摘要（Release 正文用这几条）**
+> - 新增反馈弹窗可选联系邮箱，便于作者直接回复跟进
+> - 优化 Savage Wind 内存探测提示，权限不足时明确引导
+> - 补充 Savage Wind 进程探测错误码日志，提升排障效率
+
+- **反馈弹窗可选联系邮箱**：`FeedbackModal.vue`、`useCore.js` 与 `diagnostics.go` 新增选填 `contact` 邮箱字段；云端 `node-functions/api/diag.js` 写入摘要元数据与正文，且合法邮箱自动设置为邮件 `replyTo`，在邮箱中可直接回复用户（兼容旧版不传该字段）。
+- **Savage Wind 探测错误码与权限不足提示**：`savagewind_mem.go`、`keys_savagewind.go` 与 `key.go` 透传 `OpenProcess` / `ReadProcessMemory` 的 Win32 错误码；`watch.go` 在候选未就绪时输出各 PID 失败环节与错误码，遇到 `ERROR_ACCESS_DENIED (5)` 明确提示以管理员身份运行 xnavi 或改用普通权限启动游戏。
+
+---
+
 ## [xnavi v4.1.0] - 2026-12-14 软件内一键安装完整离线地图与单包发布
 
 > **摘要（Release 正文用这几条）**

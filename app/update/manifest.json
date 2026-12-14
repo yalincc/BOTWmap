@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "generated": "2026-12-14T20:37:47+0800",
+  "generated": "2026-12-14T23:24:27+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.1.0",
-    "build": "139af92d",
+    "version": "v4.1.1",
+    "build": "365b1e45",
     "notes": [
-      "新增软件内一键下载安装完整离线地图（断网与手机镜像均可直接用）",
-      "优化本地离线地图完整性检测，修复残缺目录导致地图黑屏bug",
-      "兼容旧版散装离线地图包，优化更新页状态显示与下载进度提示"
+      "新增反馈弹窗可选联系邮箱，便于作者直接回复跟进",
+      "优化 Savage Wind 内存探测提示，权限不足时明确引导",
+      "补充 Savage Wind 进程探测错误码日志，提升排障效率"
     ],
     "files": [
       {
@@ -38,8 +38,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "86f781a95d599a192c5abc8d8aa0f087a79deb5459a449f0dc05e7f71a42e7e6",
-        "s": 8291328
+        "h": "572c62eda0ecec922e3e53c7c0fe0e23a2bee46d3789c0c3a2792eca2bce0df3",
+        "s": 8294400
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -48,12 +48,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "1329445f0832103df2edeeb3b7df0a5e9e98740821db977ff487ceb3cb8140ea",
-        "s": 13037056
+        "h": "8f785bfc970cc750e50a31d8416f0aa4fe9b7ec4912893a7dd651a065ec4080c",
+        "s": 13037568
       }
     ],
     "count": 8,
-    "bytes": 21587082
+    "bytes": 21590666
   },
   "tiles": {
     "version": "v1",
