@@ -21,7 +21,9 @@ import (
 type Candidate struct {
 	PID        uint32
 	Exe        string
-	GameLoaded bool // 是否已加载游戏内存（模拟器=有 ≥256MB guest 块；SW=guest 基址可读）
+	GameLoaded bool   // 是否已加载游戏内存（模拟器=有 ≥256MB guest 块；SW=guest 基址可读）
+	ProbeErr   uint32 // 探测失败时的 Win32 错误码（0=无错误；5=拒绝访问；299=部分读取失败）
+	ProbeStep  string // 失败环节："open" | "read" | ""
 }
 
 // Key 一把钥匙。

@@ -31,14 +31,19 @@ func (k *savageWindKey) Probe() []Candidate {
 	}
 	out := make([]Candidate, 0, len(pids))
 	for _, pid := range pids {
-		h := openProcessRO(pid)
+		h, openErr := openProcessROErr(pid)
 		if h == 0 {
-			out = append(out, Candidate{PID: pid, Exe: "savagewind.exe"})
+			out = append(out, Candidate{PID: pid, Exe: "savagewind.exe", ProbeStep: "open", ProbeErr: openErr})
 			continue
 		}
-		_, loaded := readProcess(h, chainGuestBase, 16)
+		_, loaded, readErr := readProcessErr(h, chainGuestBase, 16)
 		syscall.CloseHandle(h)
-		out = append(out, Candidate{PID: pid, Exe: "savagewind.exe", GameLoaded: loaded})
+		c := Candidate{PID: pid, Exe: "savagewind.exe", GameLoaded: loaded}
+		if !loaded {
+			c.ProbeStep = "read"
+			c.ProbeErr = readErr
+		}
+		out = append(out, c)
 	}
 	return out
 }

@@ -240,8 +240,8 @@ func (a *App) NetworkCheck() map[string]any {
 }
 
 // UploadDiagnostics 把脱敏诊断摘要 POST 到中转接口发往作者（沿用旧版 API）。
-// tags = 用户选的问题标签，note = 补充说明。
-func (a *App) UploadDiagnostics(tags, note string) string {
+// tags = 用户选的问题标签，note = 补充说明，contact = 可选回复邮箱。
+func (a *App) UploadDiagnostics(tags, note, contact string) string {
 	env := a.collectEnvDiag()
 	diagText, _ := env["summary"].(string)
 	// status.json 只带排障需要的字段，避免整包历史和坐标刷屏
@@ -279,6 +279,7 @@ func (a *App) UploadDiagnostics(tags, note string) string {
 		"version":  appVersion,
 		"tags":     strings.TrimSpace(tags),
 		"note":     strings.TrimSpace(note),
+		"contact":  strings.TrimSpace(contact),
 		"info":     a.buildDiagInfoText(),
 		"diag":     diagText,
 		"status":   statusBrief,

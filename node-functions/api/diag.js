@@ -192,6 +192,7 @@ export async function onRequestPost(context) {
     const version = String(body.version || 'unknown').trim().slice(0, 32)
     const tags = normalizeTags(body.tags)
     const note = String(body.note || '').trim().slice(0, 300)
+    const contact = String(body.contact || '').trim().slice(0, 120)
     const info = String(body.info || '').slice(0, 8000)
     const diag = String(body.diag || '').slice(0, 4000)
     const statusJson = String(body.status || '').slice(0, 16000)
@@ -251,7 +252,7 @@ export async function onRequestPost(context) {
       if (now - ts >= DEDUP_WINDOW_MS) recentFingerprints.delete(k)
     }
     const contentFp = createHash('sha256')
-      .update(`${ipKey}|${game}|${version}|${tags}|${note}`)
+      .update(`${ipKey}|${game}|${version}|${tags}|${note}|${contact}`)
       .digest('hex')
     const lastSentAt = recentFingerprints.get(contentFp)
     if (lastSentAt && now - lastSentAt < DEDUP_WINDOW_MS) {
@@ -282,6 +283,7 @@ export async function onRequestPost(context) {
       `emulator=${emu}`,
       `hostname=${host || '-'}`,
       `tags=${tags || '-'}`,
+      `contact=${contact || '-'}`,
       ''
     ].join('\n')
 
@@ -289,6 +291,7 @@ export async function onRequestPost(context) {
       dedupInfo,
       metaBlock,
       tags ? `问题标签：${tags}\n` : '',
+      contact ? `联系邮箱：${contact}\n` : '',
       note ? `用户描述：\n${note}\n` : '',
       pcProfile ? `=== pcProfile (L1 配置单) ===\n${pcProfile}\n` : '',
       `=== 环境自检 ===\n${diag || '(无)'}\n`,
@@ -299,12 +302,16 @@ export async function onRequestPost(context) {
     ].filter(Boolean).join('\n')
 
     const to = env.QQ_TO || user
-    await getTransporter(user, pass).sendMail({
+    const mailOpts = {
       from: `"Xnavi Diag" <${user}>`,
       to,
       subject,
       text
-    })
+    }
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+      mailOpts.replyTo = contact
+    }
+    await getTransporter(user, pass).sendMail(mailOpts)
     globalDayCount += 1
     ipDayCounts.set(ipKey, ipUsed + 1)
     recentFingerprints.set(contentFp, now)

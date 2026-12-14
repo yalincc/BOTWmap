@@ -9,6 +9,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -19,8 +21,10 @@ var (
 	knownBlocks        []uintptr
 
 	// swShellPresent 当前有 savagewind.exe 进程但读不到 guest 内存（空壳/启动中）。
+	// swAccessDenied 当前存在 savagewind.exe 进程但 OpenProcess 报 ERROR_ACCESS_DENIED (5)。
 	// 只用于把"未检测到模拟器"那句提示改写成 PC 版口径。
 	swShellPresent atomic.Bool
+	swAccessDenied atomic.Bool
 )
 
 func guestRamBase() uintptr {
@@ -215,6 +219,7 @@ func stateMachine() {
 	// ★ S2b: Savage Wind 是独立的一把钥匙 —— 命中就用它建管道，模拟器那条路一行不碰。
 	// 纪律来源：TOTK 并进来把 BOTW 定位搞坏过，多套策略必须按平台隔离。
 	swKey := &savageWindKey{}
+	lastSWProbeSummary := ""
 	swActive := func(pid uint32) bool {
 		cands := swKey.Probe()
 		var pick *Candidate
@@ -237,9 +242,27 @@ func stateMachine() {
 			}
 		}
 		if pick == nil {
-			// 有同名进程但读不到 guest 内存 = SWMM+ 的空壳或正在启动，
-			// 记下来供"未检测到模拟器"那句话改写，别让 PC 用户看到误导提示。
+			// 有同名进程但读不到 guest 内存 = 权限不足 / SWMM+ 空壳 / 正在启动，
+			// 记下来供"未检测到模拟器"那句话改写，并把各 PID 失败码落一行日志便于排障。
 			swShellPresent.Store(len(cands) > 0)
+			denied := false
+			if len(cands) > 0 {
+				parts := make([]string, 0, len(cands))
+				for _, c := range cands {
+					if c.ProbeStep == "open" && c.ProbeErr == 5 {
+						denied = true
+					}
+					parts = append(parts, fmt.Sprintf("pid=%d(%s err=%d)", c.PID, c.ProbeStep, c.ProbeErr))
+				}
+				summary := strings.Join(parts, ", ")
+				if summary != lastSWProbeSummary {
+					lastSWProbeSummary = summary
+					logInfo("[probe] savagewind 候选未就绪: %s", summary)
+				}
+			} else {
+				lastSWProbeSummary = ""
+			}
+			swAccessDenied.Store(denied)
 			if activeTracker != nil && currentPlatName == swKey.ID() {
 				stopActive()
 				currentPlatName = ""
@@ -249,6 +272,9 @@ func stateMachine() {
 			}
 			return false
 		}
+		swShellPresent.Store(false)
+		swAccessDenied.Store(false)
+		lastSWProbeSummary = ""
 		if activeTracker == nil || currentPlatName != swKey.ID() {
 			stopActive()
 			currentPlatName = swKey.ID()
@@ -352,6 +378,8 @@ func stateMachine() {
 					lastWaitLog = time.Now()
 					if fid != "" && fid != swKey.ID() {
 						logWarn("已指定 %s，但没检测到它的进程 —— 请启动 %s 并进入游戏（10 秒后重试）", keyDisplayName(fid), keyDisplayName(fid))
+					} else if swAccessDenied.Load() {
+						logWarn("检测到 Savage Wind 进程，但无权读取内存（权限不足，错误 5）—— 请右键以管理员身份运行 xnavi，或以普通权限启动游戏")
 					} else if swShellPresent.Load() {
 						logWarn("检测到 Savage Wind 进程，尚未就绪（启动中或已退出）—— 等它加载完游戏即可")
 					} else {

@@ -230,27 +230,46 @@ func findProcessPIDsByQuery(want string) []uint32 {
 	return pids
 }
 
-func openProcessRO(pid uint32) syscall.Handle {
-	h, _, _ := pOpenProcess.Call(processQueryInformation|processVMRead, 0, uintptr(pid))
+func openProcessROErr(pid uint32) (syscall.Handle, uint32) {
+	h, _, err := pOpenProcess.Call(processQueryInformation|processVMRead, 0, uintptr(pid))
 	if h == 0 {
-		return 0
+		if en, ok := err.(syscall.Errno); ok {
+			return 0, uint32(en)
+		}
+		return 0, 0
 	}
-	return syscall.Handle(h)
+	return syscall.Handle(h), 0
 }
 
-func readProcess(h syscall.Handle, addr uintptr, n int) ([]byte, bool) {
+func openProcessRO(pid uint32) syscall.Handle {
+	h, _ := openProcessROErr(pid)
+	return h
+}
+
+func readProcessErr(h syscall.Handle, addr uintptr, n int) ([]byte, bool, uint32) {
 	if h == 0 || n <= 0 {
-		return nil, false
+		return nil, false, 0
 	}
 	buf := make([]byte, n)
 	var read uintptr
-	r, _, _ := pReadProcessMemory.Call(
+	r, _, err := pReadProcessMemory.Call(
 		uintptr(h), addr,
 		uintptr(unsafe.Pointer(&buf[0])), uintptr(n),
 		uintptr(unsafe.Pointer(&read)),
 	)
 	runtime.KeepAlive(buf)
-	return buf, r != 0 && int(read) == n
+	if r != 0 && int(read) == n {
+		return buf, true, 0
+	}
+	if en, ok := err.(syscall.Errno); ok {
+		return buf, false, uint32(en)
+	}
+	return buf, false, 0
+}
+
+func readProcess(h syscall.Handle, addr uintptr, n int) ([]byte, bool) {
+	buf, ok, _ := readProcessErr(h, addr, n)
+	return buf, ok
 }
 
 // swProcessExePath 取进程 exe 全路径（改名避免与主干的 processExePath 冲突）。
