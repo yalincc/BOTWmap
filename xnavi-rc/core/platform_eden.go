@@ -166,14 +166,32 @@ func (p *edenPlatform) SaveRoots() []string {
 	}
 	if edenExe != "" {
 		dir := filepath.Dir(edenExe)
+		for _, ini := range []string{
+			filepath.Join(dir, "user", "config", "qt-config.ini"),
+			filepath.Join(dir, "..", "user", "config", "qt-config.ini"),
+		} {
+			if nd := parseEdenNandDir(ini); nd != "" {
+				add(filepath.Join(nd, "user", "save"))
+			}
+		}
 		add(filepath.Join(dir, "user", "nand", "user", "save"))
 		add(filepath.Join(dir, "..", "user", "nand", "user", "save"))
 		add(filepath.Join(dir, "user", "save"))
 		add(filepath.Join(dir, "..", "..", "user", "nand", "user", "save"))
 	}
 
-	// P2: 检查 %APPDATA%/Eden/user/nand/user/save 及 %APPDATA%/yuzu/nand/user/save
+	// P2: 检查 %APPDATA%/Eden/user/nand/user/save 及 %APPDATA%/yuzu/nand/user/save（含 qt-config.ini 自定义路径）
 	if appdata := os.Getenv("APPDATA"); appdata != "" {
+		for _, ini := range []string{
+			filepath.Join(appdata, "eden", "config", "qt-config.ini"),
+			filepath.Join(appdata, "Eden", "config", "qt-config.ini"),
+			filepath.Join(appdata, "yuzu", "config", "qt-config.ini"),
+			filepath.Join(appdata, "Yuzu", "config", "qt-config.ini"),
+		} {
+			if nd := parseEdenNandDir(ini); nd != "" {
+				add(filepath.Join(nd, "user", "save"))
+			}
+		}
 		add(filepath.Join(appdata, "Eden", "user", "nand", "user", "save"))
 		add(filepath.Join(appdata, "eden", "user", "nand", "user", "save"))
 		add(filepath.Join(appdata, "yuzu", "nand", "user", "save"))
@@ -192,6 +210,25 @@ func (p *edenPlatform) SaveRoots() []string {
 		add(filepath.Join(d, "yuzu", "nand", "user", "save"))
 	}
 	return roots
+}
+
+// parseEdenNandDir 从 Eden/Yuzu 的 qt-config.ini 提取自定义 nand_directory（未设置时返回空）。
+func parseEdenNandDir(iniPath string) string {
+	data, err := os.ReadFile(iniPath)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "nand_directory=") {
+			continue
+		}
+		val := strings.TrimSpace(strings.TrimPrefix(line, "nand_directory="))
+		if val != "" && val != `""` {
+			return strings.Trim(val, `"`)
+		}
+	}
+	return ""
 }
 
 // edenFindPid 枚举全部 eden.exe 候选，返回第一个能打开句柄的进程。

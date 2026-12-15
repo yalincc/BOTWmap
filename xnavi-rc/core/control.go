@@ -145,6 +145,7 @@ func (s *server) handleControl(w http.ResponseWriter, r *http.Request) {
 		case "stop":
 			locateEnabled.Store(false)
 			swManualPID = 0
+			setForcedKey("", 0)
 			lostUntil = time.Time{}
 			relockUntil = time.Time{}
 			logInfo("/control: locate stop")
@@ -180,36 +181,39 @@ func (s *server) handleProcesses(w http.ResponseWriter, r *http.Request) {
 		PID    uint32 `json:"pid"`
 		Exe    string `json:"exe"`
 		Loaded bool   `json:"loaded"`
+		Denied bool   `json:"denied,omitempty"`
 		Key    string `json:"key"`
 	}
 	items := []item{}
 	seen := map[uint32]bool{}
-	add := func(pid uint32, exe, key string, loaded bool) {
+	add := func(pid uint32, exe, key string, loaded, denied bool) {
 		if pid == 0 || seen[pid] {
 			return
 		}
 		seen[pid] = true
-		items = append(items, item{PID: pid, Exe: exe, Loaded: loaded, Key: key})
+		items = append(items, item{PID: pid, Exe: exe, Loaded: loaded, Denied: denied, Key: key})
 	}
 	// 1) 先用探测器列出"真正加载了游戏"的进程（loaded=true 优先，手动指定才有效）。
 	for _, k := range allKeys() {
 		for _, c := range k.Probe() {
-			add(c.PID, c.Exe, k.ID(), c.GameLoaded)
+			add(c.PID, c.Exe, k.ID(), c.GameLoaded, c.ProbeStep == "open" && c.ProbeErr == 5)
 		}
 	}
 	// 2) 再补上系统里在跑、但还没加载游戏的相关进程（loaded=false，让用户看得见"系统进程"）。
-	//    只列这四款程序的进程名，不列无关系统进程，避免几十条噪音。
-	for _, pid := range findPidsLoose("cemu") {
-		add(pid, "cemu", "cemu", false)
-	}
-	for _, pid := range findPidsLoose("ryujinx") {
-		add(pid, "ryujinx", "ryujinx", false)
-	}
-	for _, pid := range findPidsLoose("eden") {
-		add(pid, "eden", "eden", false)
-	}
-	for _, pid := range findPidsLoose("savagewind") {
-		add(pid, "savagewind", "savagewind", false)
+	//    校验进程可访问性：无权访问标 denied（错误 5），已退出则跳过。
+	for _, key := range []string{"cemu", "ryujinx", "eden", "savagewind"} {
+		for _, pid := range findPidsLoose(key) {
+			if seen[pid] {
+				continue
+			}
+			h, openErr := openProcessROErr(pid)
+			if h != 0 {
+				closeHandle(uintptr(h))
+				add(pid, key, key, false, false)
+			} else if openErr == 5 {
+				add(pid, key, key, false, true)
+			}
+		}
 	}
 	writeJSON(w, map[string]any{"ok": true, "items": items})
 }

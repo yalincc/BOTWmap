@@ -352,7 +352,11 @@ func stateMachine() {
 							state.mu.Unlock()
 							if time.Since(lastWaitLog) >= 10*time.Second {
 								lastWaitLog = time.Now()
-								logWarn("已指定 %s，但没有检测到它 —— 请启动 %s 并进入游戏（10 秒后重试）", keyDisplayName(fid), keyDisplayName(fid))
+								if name, denied := emuAccessDenied(fid); denied {
+									logWarn("检测到 %s 进程，但无权读取内存（权限不足，错误 5）—— 请右键以管理员身份运行 xnavi，或以普通权限启动模拟器", name)
+								} else {
+									logWarn("已指定 %s，但没有检测到它 —— 请启动 %s 并进入游戏（10 秒后重试）", keyDisplayName(fid), keyDisplayName(fid))
+								}
 							}
 							continue
 						}
@@ -376,7 +380,9 @@ func stateMachine() {
 				// v3.2.2 诊断：模拟器未启动时用户在日志里看不到任何提示 → 10s 一次指路
 				if time.Since(lastWaitLog) >= 10*time.Second {
 					lastWaitLog = time.Now()
-					if fid != "" && fid != swKey.ID() {
+					if name, denied := emuAccessDenied(fid); denied {
+						logWarn("检测到 %s 进程，但无权读取内存（权限不足，错误 5）—— 请右键以管理员身份运行 xnavi，或以普通权限启动模拟器", name)
+					} else if fid != "" && fid != swKey.ID() {
 						logWarn("已指定 %s，但没检测到它的进程 —— 请启动 %s 并进入游戏（10 秒后重试）", keyDisplayName(fid), keyDisplayName(fid))
 					} else if swAccessDenied.Load() {
 						logWarn("检测到 Savage Wind 进程，但无权读取内存（权限不足，错误 5）—— 请右键以管理员身份运行 xnavi，或以普通权限启动游戏")
@@ -438,4 +444,34 @@ func stateMachine() {
 			}
 		}
 	}
+}
+
+// emuAccessDenied 检查指定（或任意）模拟器是否存在进程但全部因权限不足（错误 5）无法打开。
+func emuAccessDenied(fid string) (string, bool) {
+	ids := []string{"cemu", "ryujinx", "eden"}
+	if fid != "" && fid != "savagewind" {
+		ids = []string{fid}
+	}
+	for _, id := range ids {
+		pids := findPidsLoose(id)
+		if len(pids) == 0 {
+			continue
+		}
+		anyOK, anyDenied := false, false
+		for _, pid := range pids {
+			h, openErr := openProcessROErr(pid)
+			if h != 0 {
+				closeHandle(uintptr(h))
+				anyOK = true
+				break
+			}
+			if openErr == 5 {
+				anyDenied = true
+			}
+		}
+		if !anyOK && anyDenied {
+			return keyDisplayName(id), true
+		}
+	}
+	return "", false
 }

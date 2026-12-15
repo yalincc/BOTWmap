@@ -285,7 +285,7 @@ func allSaveFiles(p Platform) []string {
 			continue
 		}
 		files := findSaveFiles(root, names)
-		if p.Name() == "Eden" {
+		if p.Name() == "Eden" && edenSaveDirOverride == "" {
 			var ef []foundSave
 			for _, f := range files {
 				if strings.Contains(strings.ToUpper(f.logicalPath), botwTitleID) {

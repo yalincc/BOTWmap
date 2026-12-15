@@ -20,6 +20,19 @@
 
 ---
 
+## [xnavi v4.1.2] - 2026-12-15 模拟器权限诊断、Eden 存档路径修复与 FAQ
+
+> **摘要（Release 正文用这几条）**
+> - 统一模拟器权限不足（错误 5）提示与进程列表权限校验
+> - 修复停止定位后手动指定未复位及 Eden 自定义路径读档问题
+> - 新增随包 `FAQ.txt` 常见问题排查指南（支持在线更新拉取）
+
+- **模拟器权限不足统一诊断与进程校验**：`watch.go` 新增 `emuAccessDenied`，当 Cemu / Ryujinx / Eden 进程存在但全部因权限不足（`ERROR_ACCESS_DENIED (5)`）无法打开时，统一输出权限提示；`control.go` `GET /processes` 对宽松匹配进程校验可访问性，无权限进程在 `AdvancedView.vue` 下拉框标为 `无权限(请管理员运行xnavi)` 且禁用点选，已退出进程不再列入；`/control: locate stop` 时调用 `setForcedKey("", 0)` 防止误选后卡死。
+- **Eden 存档探测与手工指定修复**：`platform_eden.go` `SaveRoots()` 补充解析 Eden/Yuzu `qt-config.ini` 的自定义 `nand_directory`；`savefile.go` 在用户已在 GUI 手工指定 Eden 存档目录时跳过 `01007EF00011E000` 路径过滤。
+- **随包 `FAQ.txt` 常见问题文档**：新增 `xnavi-rc/docs/FAQ.txt` 并接入 `release.ps1` 白名单，通过在线 `update` 自动下发至用户程序目录。
+
+---
+
 ## [xnavi v4.1.1] - 2026-12-14 反馈邮箱与 Savage Wind 权限诊断优化
 
 > **摘要（Release 正文用这几条）**

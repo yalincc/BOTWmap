@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     xnavi-rc 一键构建 → 白名单打包 → 生成更新清单 → 哈希自检脚本。
 
@@ -98,9 +98,10 @@ if (-not $DocsFrom) {
     $cand = Join-Path $relDir "xnavi-$Version"
     if (Test-Path $cand) { $DocsFrom = $cand }
 }
-$docWhitelist = @("README.txt", "START-CORE.bat", "TROUBLESHOOTING.md")
+$docWhitelist = @("README.txt", "START-CORE.bat", "TROUBLESHOOTING.md", "FAQ.txt")
 foreach ($doc in $docWhitelist) {
-    $src = if ($DocsFrom) { Join-Path $DocsFrom $doc } else { "" }
+    $repoDoc = Join-Path $rcDir "docs\$doc"
+    $src = if (Test-Path $repoDoc) { $repoDoc } elseif ($DocsFrom) { Join-Path $DocsFrom $doc } else { "" }
     if ($src -and (Test-Path $src)) {
         Copy-Item $src (Join-Path $stageDir $doc)
     } else {

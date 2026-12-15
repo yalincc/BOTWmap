@@ -1,16 +1,21 @@
 {
   "schema": 1,
-  "generated": "2026-12-14T23:24:27+0800",
+  "generated": "2026-12-15T22:57:40+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.1.1",
-    "build": "365b1e45",
+    "version": "v4.1.2",
+    "build": "085f9890",
     "notes": [
-      "新增反馈弹窗可选联系邮箱，便于作者直接回复跟进",
-      "优化 Savage Wind 内存探测提示，权限不足时明确引导",
-      "补充 Savage Wind 进程探测错误码日志，提升排障效率"
+      "统一模拟器权限不足（错误 5）提示与进程列表权限校验",
+      "修复停止定位后手动指定未复位及 Eden 自定义路径读档问题",
+      "新增随包 `FAQ.txt` 常见问题排查指南（支持在线更新拉取）"
     ],
     "files": [
+      {
+        "p": "FAQ.txt",
+        "h": "da51c92be5d26944005d38ef2f09b48e6b85aae16752fc53bdf9cc5d59e9afaa",
+        "s": 2877
+      },
       {
         "p": "README.txt",
         "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
@@ -38,8 +43,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "572c62eda0ecec922e3e53c7c0fe0e23a2bee46d3789c0c3a2792eca2bce0df3",
-        "s": 8294400
+        "h": "06fbe1db8d816e7100bd749fd7efdb4ec62c78a105e8b5ee03be6962622c37fa",
+        "s": 8299520
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -48,12 +53,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "8f785bfc970cc750e50a31d8416f0aa4fe9b7ec4912893a7dd651a065ec4080c",
+        "h": "cc5651c636dd07631897398e4faf5ad1f5a56491d6a337cc964ad68bd364d3ae",
         "s": 13037568
       }
     ],
-    "count": 8,
-    "bytes": 21590666
+    "count": 9,
+    "bytes": 21598663
   },
   "tiles": {
     "version": "v1",
