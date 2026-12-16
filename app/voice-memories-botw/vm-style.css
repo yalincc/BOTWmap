@@ -1,103 +1,328 @@
 /* ============================================================================
- * BOTWmap · 声之记忆（Voice Memories · 125 条）独立模块样式
- * 单一塞尔达金色主题 + 底栏图层开关 + 极简剧情卡（PC + 手机双端）
+ * BOTWmap · 声之记忆（Voice Memories · 125 条）独立模块样式（对齐 TOTKmap）
+ * 独立隔离：底栏入口 + 独立悬浮设置面板 + 塞尔达金色主题剧情卡（PC + 手机双端）
  * ============================================================================ */
 
+/* ---------- 底栏按钮高亮态 ---------- */
 #vmBottomBtn.vm-on {
-  border-color: #eac27e !important;
+  border-color: #f5c542 !important;
   color: #fde8bf !important;
-  background: rgba(234, 194, 126, 0.16) !important;
-  box-shadow: 0 0 10px rgba(234, 194, 126, 0.28);
+  background: rgba(245, 197, 66, 0.16) !important;
+  box-shadow: 0 0 10px rgba(245, 197, 66, 0.28);
 }
-.vm-btn-ico { color: #eac27e; margin-right: 4px; }
 
-/* 剧情卡（独立浮层，不侵入 #infoCard） */
+/* ---------- 独立悬浮设置面板（对齐 TOTKmap #vmSettingsModal） ---------- */
+#vmSettingsModal {
+  position: fixed;
+  left: 16px;
+  bottom: 58px;
+  width: 274px;
+  max-width: calc(100vw - 20px);
+  z-index: 1280;
+  border-radius: 12px;
+  background: rgba(14, 19, 27, 0.96);
+  color: #eef2f8;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 18px rgba(245, 197, 66, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vmSettingsModal.vm-hidden {
+  display: none !important;
+}
+
+.vm-set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: linear-gradient(135deg, rgba(202, 138, 4, 0.24), rgba(15, 23, 42, 0.65));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: move;
+  user-select: none;
+}
+.vm-set-head-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fde8bf;
+  letter-spacing: 0.3px;
+}
+.vm-set-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.vm-set-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.vm-set-body {
+  padding: 10px 12px 12px;
+}
+.vm-set-desc {
+  font-size: 11.2px;
+  color: #94a3b8;
+  line-height: 1.45;
+  margin-bottom: 9px;
+}
+
+.vm-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  flex-wrap: nowrap;
+}
+.vm-set-row-top {
+  margin-top: 0;
+}
+.vm-set-lbl {
+  color: #94a3b8;
+  font-size: 11.8px;
+  white-space: nowrap;
+  min-width: 48px;
+}
+#vmSettingsModal .st-options {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+#vmSettingsModal .st-opt {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#vmSettingsModal .st-opt:hover {
+  border-color: rgba(245, 197, 66, 0.55);
+  color: #fff;
+}
+#vmSettingsModal .st-opt.sel {
+  border-color: #f5c542;
+  background: rgba(245, 197, 66, 0.2);
+  color: #fde8bf;
+  font-weight: 600;
+}
+.vm-set-link {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.vm-set-link:hover {
+  color: #fde8bf;
+  text-decoration: underline;
+}
+.vm-set-cnt {
+  color: #f5c542;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 塞尔达金色主题剧情卡片（对齐 TOTKmap .vm-theme-zelda） ---------- */
 #vmCard {
   position: fixed;
   left: 50%;
   bottom: 62px;
   transform: translateX(-50%);
-  width: 460px;
+  width: 448px;
   max-width: calc(100vw - 24px);
-  max-height: 62vh;
+  max-height: 60vh;
   z-index: 1300;
   display: flex;
   flex-direction: column;
   border-radius: 14px;
   background: rgba(14, 19, 27, 0.96);
   color: #eef2f8;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.68), 0 0 24px rgba(234, 194, 126, 0.16);
+  box-shadow: 0 0 24px rgba(245, 197, 66, 0.18), 0 12px 36px rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   overflow: hidden;
-  border: 1.5px solid rgba(234, 194, 126, 0.7);
+  border: 1.5px solid rgba(245, 197, 66, 0.78);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-#vmCard.vm-hidden { display: none !important; }
-/* 打开声之记忆卡时临时收起地图自带信息卡，避免叠压 */
-#infoCard.vm-hidden-tmp { display: none !important; }
+#vmCard.vm-hidden {
+  display: none !important;
+}
+#infoCard.vm-hidden-tmp {
+  display: none !important;
+}
 
 .vm-c-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
+  padding: 10px 13px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(135deg, rgba(202, 138, 4, 0.30), rgba(15, 23, 42, 0.6));
 }
 .vm-c-avatar {
   flex: 0 0 auto;
-  width: 38px; height: 38px;
-  display: flex; align-items: center; justify-content: center;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  font-size: 20px;
-  background: rgba(234, 194, 126, 0.2);
-  border: 1.5px solid #eac27e;
+  font-size: 18px;
+  font-weight: 700;
+  background: rgba(245, 197, 66, 0.2);
+  border: 1.5px solid #f5c542;
   color: #fde047;
 }
-.vm-c-meta { flex: 1 1 auto; min-width: 0; }
-.vm-c-role { font-size: 11px; color: #f0d08a; letter-spacing: .5px; }
-.vm-c-title { font-size: 16px; font-weight: 600; color: #fff6e2; margin: 2px 0; }
-.vm-c-sub { font-size: 11px; color: #b9b2a4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vm-c-close {
-  flex: 0 0 auto;
-  border: 0; background: transparent; color: #cfc8ba;
-  font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px;
+.vm-c-meta {
+  flex: 1 1 auto;
+  min-width: 0;
 }
-.vm-c-close:hover { color: #fff; }
+.vm-c-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde047;
+  letter-spacing: 0.3px;
+}
+.vm-c-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  margin-top: 1px;
+  line-height: 1.25;
+}
+.vm-c-sub {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vm-c-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.vm-c-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
 
-.vm-c-body { padding: 14px 16px; overflow-y: auto; }
+.vm-c-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  flex: 1;
+}
 .vm-c-transcript {
-  font-size: 14px; line-height: 1.85; color: #e8e3d8;
-  letter-spacing: .3px;
-  text-align: justify;
+  font-size: 13.8px;
+  line-height: 1.72;
+  color: #f1f5f9;
+  white-space: pre-wrap;
 }
 
 .vm-c-foot {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px 11px;
+  background: rgba(0, 0, 0, 0.28);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.2);
-  flex-wrap: wrap;
 }
 .vm-play-btn {
-  border: 1px solid #eac27e; background: rgba(234, 194, 126, 0.18); color: #fde8bf;
-  border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  height: 31px;
+  padding: 0 13px;
+  border-radius: 16px;
+  border: none;
+  background: #f5c542;
+  color: #111827;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
-.vm-play-btn:hover { background: rgba(234, 194, 126, 0.3); }
-.vm-c-status { flex: 1 1 auto; font-size: 11px; color: #a9a394; min-width: 70px; }
+.vm-play-btn:hover {
+  filter: brightness(1.08);
+}
+.vm-c-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.2px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .vm-act-btn {
-  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #ddd6c8;
-  border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
-.vm-act-btn:hover { background: rgba(255, 255, 255, 0.12); }
-.vm-act-btn.vm-is-done { border-color: rgba(45, 212, 191, 0.5); color: #5eead4; }
+.vm-act-btn:hover {
+  border-color: #f5c542;
+  color: #fff;
+}
+.vm-act-btn.vm-is-done {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
 
-/* 手机窄屏 */
-@media (max-width: 640px) {
-  #vmCard { bottom: 52px; width: calc(100vw - 16px); max-height: 66vh; border-radius: 12px; }
-  .vm-c-title { font-size: 15px; }
-  .vm-c-transcript { font-size: 13px; line-height: 1.8; }
-  .vm-c-foot { padding: 8px 10px; gap: 6px; }
-  .vm-c-status { flex-basis: 100%; order: 3; text-align: center; }
+/* ---------- 手机端响应式适配（对齐 TOTKmap） ---------- */
+@media (max-width: 768px) {
+  #vmCard {
+    top: 12px;
+    bottom: auto;
+    width: min(88vw, 340px);
+    max-height: 46vh;
+    z-index: 1320;
+    border-radius: 12px;
+  }
+  .vm-c-status {
+    display: none;
+  }
+  .vm-c-foot {
+    justify-content: space-between;
+  }
+  #vmSettingsModal {
+    left: 50% !important;
+    transform: translateX(-50%);
+    bottom: 60px !important;
+    top: auto !important;
+    width: min(90vw, 310px);
+  }
 }

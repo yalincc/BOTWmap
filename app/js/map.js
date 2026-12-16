@@ -1730,6 +1730,11 @@ class BotwMap {
         const name = isEn ? (ex._name_en || (ex.camp && ex.camp.name_en) || ex._name) : (ex._name || '怪物营地');
         return { tag: isEn ? 'Camp' : '营地', name, done: false };
       }
+      if (ex.type === 'vm' && ex.item) {
+        const name = (isEn ? ex.item.title_en : (ex.item.title_zh || ex.item.title_en)) + ' (' + ex.item.no + ')';
+        const done = !!(window.BOTW_VM && typeof window.BOTW_VM.isDone === 'function' && window.BOTW_VM.isDone(ex.item.id));
+        return { tag: isEn ? 'Voice Memory' : '声之记忆', name, done };
+      }
     }
     return { tag: '•', name: '未知项', done: false };
   }
@@ -2295,6 +2300,10 @@ class BotwMap {
       if (ex.type === 'camp' && (ex.camp || ex._name)) return {
         kind: isEn ? 'Camp' : '营地',
         name: isEn ? (ex._name_en || (ex.camp && ex.camp.name_en) || ex._name) : ex._name
+      };
+      if (ex.type === 'vm' && ex.item) return {
+        kind: isEn ? 'Voice Memory' : '声之记忆',
+        name: (isEn ? ex.item.title_en : (ex.item.title_zh || ex.item.title_en)) + ' (' + ex.item.no + ')'
       };
     }
     return null;
