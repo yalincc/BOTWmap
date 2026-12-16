@@ -20,6 +20,19 @@
 
 ---
 
+## [xnavi v4.1.3] - 2026-12-16 Eden 主模块持久槽、四平台官方选档与定位稳态优化
+
+> **摘要（Release 正文用这几条）**
+> - 升级 Eden 定位为主模块持久槽，彻底修复进出神庙卡死与静物区锁错
+> - 统一四平台改用 `caption.sav` 官方保存时间选档，修复 Ryujinx 选错旧槽
+> - 优化过图读空策略为死守提示与中心区神庙出庙判定，减少误丢锁
+
+- **Eden 迁入统一主循环与 L0 主模块持久槽**：`watch_eden.go` 移除旧独立状态机与 15s/90s 冻结补丁，正式接入 `locate_loop.go`；`platform_eden.go` 新增 `edenMainBssBlocks` 与 `FindEdenBssSlots` 扫描 Switch 主模块 `.bss` 跨场景持久槽（~48MB / 43ms，大传送与进出神庙地址永不销毁，放行神庙中轴线 `x==0`），未命中时自动降级 L1 User Heap 扩大窗口并改为「高 Run 32 + 近锚点 32」混合仲裁池，根治初始台地等静物密集区持续 `verified=false`。
+- **四平台统一改用 `caption.sav` 官方保存时间选档**：`savefile.go` 新增 `readCaptionSaveTime` 解析同目录 `caption.sav` 官方 `SaveTime`（`0x0BA7CF40`，自动适配大小端）；`game_botw.go` `SaveAnchors` 按官方保存时间降序选档（缺失时回落 `mtime`），彻底根治 Ryujinx 事务批量刷盘导致永远错选 5 号旧槽；`WorldCoordOK` 补齐精确零轴贴地静态表拦截，`watch_ryujinx.go` 仲裁池同步升级为混合 64 槽。
+- **四平台定位稳态优化**：`locate_loop.go` 移除模拟器端 10s 读空自动丢锁重扫（改为过图持续 `[hold]` 死守、满 15s 打引导日志提示存档或手工校准，PC 版保留 `healthChecker` 结构失效自动重锁）；神庙出庙判据补充 `dist3(cur, shrineEntr) < 35.0` 覆盖海拉鲁中心带神庙；补齐 `TestFindEdenBssSlots` 与 `TestSaveAnchorsUsesCaptionSaveTime` 单测。
+
+---
+
 ## [xnavi v4.1.2] - 2026-12-15 模拟器权限诊断、Eden 存档路径修复与 FAQ
 
 > **摘要（Release 正文用这几条）**

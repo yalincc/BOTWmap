@@ -1,35 +1,20 @@
 {
   "schema": 1,
-  "generated": "2026-12-15T22:57:40+0800",
+  "generated": "2026-12-16T15:40:31+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.1.2",
-    "build": "085f9890",
+    "version": "v4.1.3",
+    "build": "a83f2f62",
     "notes": [
-      "统一模拟器权限不足（错误 5）提示与进程列表权限校验",
-      "修复停止定位后手动指定未复位及 Eden 自定义路径读档问题",
-      "新增随包 `FAQ.txt` 常见问题排查指南（支持在线更新拉取）"
+      "升级 Eden 定位为主模块持久槽，彻底修复进出神庙卡死与静物区锁错",
+      "统一四平台改用 `caption.sav` 官方保存时间选档，修复 Ryujinx 选错旧槽",
+      "优化过图读空策略为死守提示与中心区神庙出庙判定，减少误丢锁"
     ],
     "files": [
       {
         "p": "FAQ.txt",
         "h": "da51c92be5d26944005d38ef2f09b48e6b85aae16752fc53bdf9cc5d59e9afaa",
         "s": 2877
-      },
-      {
-        "p": "README.txt",
-        "h": "8b3adb196b507050994721dfc24b9131424b08bafdf4f91ca7c51d9a2a6b7db2",
-        "s": 1866
-      },
-      {
-        "p": "START-CORE.bat",
-        "h": "60393fa659df00b43134fa6918c15e0dd4dd8f6fd9bdc81075d8da0cd1bc28bc",
-        "s": 216
-      },
-      {
-        "p": "TROUBLESHOOTING.md",
-        "h": "2b5aafd266cd35c7461d3ee4b28ebbab89e0c11ebb1626cf9e07726ea0525bcb",
-        "s": 13030
       },
       {
         "p": "data/progress_points.json",
@@ -43,8 +28,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "06fbe1db8d816e7100bd749fd7efdb4ec62c78a105e8b5ee03be6962622c37fa",
-        "s": 8299520
+        "h": "79448e14e8b40e170dd3221278de837e566515c605244bd0a896dcecfddb3e0d",
+        "s": 8276992
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -53,12 +38,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "cc5651c636dd07631897398e4faf5ad1f5a56491d6a337cc964ad68bd364d3ae",
+        "h": "3299a03718c2b140fd5ad1574f2668bea4324704e5bd1892ace2f04b7a20a870",
         "s": 13037568
       }
     ],
-    "count": 9,
-    "bytes": 21598663
+    "count": 6,
+    "bytes": 21561023
   },
   "tiles": {
     "version": "v1",
