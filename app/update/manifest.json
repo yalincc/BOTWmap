@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-16T15:40:31+0800",
+  "generated": "2026-12-16T20:57:03+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.3",
@@ -371,11 +371,12 @@
     "bytes": 43339183
   },
   "map": {
-    "version": "v1.8.9",
-    "build": "11c07e81",
+    "version": "v1.9.0",
+    "build": "d490f2ca",
     "notes": [
-      "新增神庙已通关但挑战未点亮时的卡片提示",
-      "修复未隐藏已完成任务时画布渲染报错"
+      "新增声之记忆 125 条（塞尔达日配原声 + 官方简中台词）",
+      "支持实机跑图接近自动共鸣播报、地图标点与一键导航",
+      "底栏新增独立声之记忆设置浮窗，PC 与手机双端适配"
     ],
     "files": [
       {
@@ -5710,8 +5711,8 @@
       },
       {
         "p": "index.html",
-        "h": "eae69cf79104f4f3844803d80e4322de04ab76d8c9a8061c4e14eafe25879e00",
-        "s": 30727
+        "h": "69799faede398e46b1d86af8c65f23ebd344187d25a397ddd1b1a291cb195d8d",
+        "s": 29795
       },
       {
         "p": "js/adv-settings.js",
@@ -5775,8 +5776,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "b16d930265dc9af4c59f83aaf359963314ea695d362325394b7baa201fca4c3e",
-        "s": 84994
+        "h": "70947b364708b928c22baa06eb25e2f437f7b107909d8194a001edf5ee4bfb26",
+        "s": 85292
       },
       {
         "p": "js/main.js",
@@ -5785,8 +5786,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "ab76572f37be0c2edbfa2c0723311d1f6d6d6293b2a2151582bb36ffc2813366",
-        "s": 103480
+        "h": "e6019a339c05025881561ee728067664cfa3f96e69a215a8a49bd391049bc4f9",
+        "s": 104063
       },
       {
         "p": "js/materials.js",
@@ -5850,8 +5851,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "82e0e8b2b210e0d3fb2194eff6f802446cdfd64377b08418540583af17cb3050",
-        "s": 129901
+        "h": "59f8e839d5b2aab1eed948840469c713088c78e3fce93cf43e5594d2ee465546",
+        "s": 128837
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6042,6 +6043,646 @@
         "p": "save-edit/save-convert.js",
         "h": "9bae2aa59cb66793c288b82a27eb7739f4ccdca6e03caa0f428171455a010741",
         "s": 12714
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_001.webm",
+        "h": "6a7872a7d721cd4d69491e14e811094b4dadcd698c17177b4e4021ca548ebc29",
+        "s": 33714
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_002.webm",
+        "h": "7c2f0141399cb41affa561beb26ee8cae0bfdb53acbb1ba499ff2817229e85ad",
+        "s": 51472
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_003.webm",
+        "h": "46c673537fe0722a922de3ba00c5bd1c3f15e6eb3186dad914cff4ee08734154",
+        "s": 32376
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_004.webm",
+        "h": "fd14adf4e7d209966b29b77e1c4c91431a77cdd08810bbf246f0c4ade835c339",
+        "s": 33790
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_005.webm",
+        "h": "a5018e7967fdb867a3ea5a3d0538cd913248dae8a8c402a26bfea27646e3a125",
+        "s": 37600
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_006.webm",
+        "h": "1580f4e21322861d36abd6013e4a08eadf7e24ce3fc95ce8804b797716ac3a07",
+        "s": 32453
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_007.webm",
+        "h": "e3628012f602a1677a61eecfbc398c3e13b4fff024919103aa68a70ae9a7f81b",
+        "s": 44477
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_008.webm",
+        "h": "df835414d4e9148980f0512c21260e3e466ac6c5ea30b4258b1ee5ed379be8ea",
+        "s": 41389
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_009.webm",
+        "h": "5c122bf782d84a8122b3aff2ea2e193447fee0d61798b045859f1b539cca399c",
+        "s": 42043
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_010.webm",
+        "h": "e8a61f8fe2f5a9eea903fc788a84f9bd349f91030b214b58ec5ad69b3920839d",
+        "s": 33769
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_011.webm",
+        "h": "9de75e3e34c39572b11983fbf3eac829fc9530e05284f4f1279fd9d25b7682d1",
+        "s": 31264
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_012.webm",
+        "h": "7f21893f730bdfccd0f4d9b83deed1f36256d6c8cda7e9e4f46ef124ac764e7e",
+        "s": 37717
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_013.webm",
+        "h": "93765b1fa2f440cb466ff4ba6162abea4906265bb84ad1679dbe2ca155ea6c74",
+        "s": 36222
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_014.webm",
+        "h": "59f7e6071f8576ecc9518fe9300ad26556f58286a411bd9378a9a5cb0a2509eb",
+        "s": 28884
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_015.webm",
+        "h": "1cdbcf205690913fc7b00b3e2add2874a7d0d55f4ab14ad978d036ff51b593c8",
+        "s": 57516
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_016.webm",
+        "h": "31ce709e50434659a0ad6b260b50d298b8b9af0256a0d91e73e0da8a1f7625df",
+        "s": 48135
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_017.webm",
+        "h": "d7c8f45cb071a9c776fa2398f529fc5401b43199ec0e14aaad51fd5b46dda38c",
+        "s": 42636
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_018.webm",
+        "h": "d137778b5275a6654fa3db42e1c7304022fc888916c6a31e9417532df7a0ab66",
+        "s": 49255
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_019.webm",
+        "h": "730e1a2703114ce836c3166c1e004cdcf925bbee008e4ee80c24485fc2c91b4d",
+        "s": 52085
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_020.webm",
+        "h": "108d3fb91e618cf51a8b75f3bb64e894ce1dd6759aa68f3aaa507dc26e9d0d20",
+        "s": 40399
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_021.webm",
+        "h": "b5b8f4c51f1054b43c9cc8bafdc97568fe46bf14507f639e25d7c8d125ddd7d0",
+        "s": 42115
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_022.webm",
+        "h": "52edcb7dd725e61d40f43ec5deaacaec8742fa7b455b4c7121f4c3226fea287a",
+        "s": 50634
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_023.webm",
+        "h": "eb20be3993a6875880983121b0fe5f8e7e9e46cd4e23fb344a4576c08d795c9d",
+        "s": 41184
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_024.webm",
+        "h": "9178192b70d181a7e5f7ec502f1789b280897bf8d17ccc5f579173aada3b8c98",
+        "s": 44763
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_025.webm",
+        "h": "fba107028f6a1e3ab701d631a8bd1e4406734b381de215bc2273072ef2554383",
+        "s": 50837
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_026.webm",
+        "h": "07b31b0514f40d009ed423098fd96f0266a9dafe482c3ddeecf7d9fc0abda9ec",
+        "s": 50491
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_027.webm",
+        "h": "309d2240e75f1abb9313e436c5cc0b9d18029bc48abf582c07297e4faf274534",
+        "s": 50872
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_028.webm",
+        "h": "923181f8b395df07bf74faba39b1f80c2d336804a1bbbc24d9045d93b72b07d1",
+        "s": 48173
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_029.webm",
+        "h": "827b7cb46214e8c9826fc2f2cb055d8ea0c2ba95386d4354daeb67c4ebf29f1f",
+        "s": 42121
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_030.webm",
+        "h": "1d4a8f9fcee7c73511ae2725a2fc5baa41ce2caa6ee144593f1238a4133820c8",
+        "s": 55292
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_031.webm",
+        "h": "9e6a8c640bf638d98db0aeaf099102c3601ff9678e9085b462979f934ff88b20",
+        "s": 39158
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_032.webm",
+        "h": "43cf0cffe399913d55429c9da878328785403002ce2efbfd16df92dd88b86d73",
+        "s": 47323
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_033.webm",
+        "h": "42547e67b828c180595065144adc4fa2f27424a1209a9734e45201c29f128b76",
+        "s": 46759
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_034.webm",
+        "h": "50b5a2a38237ce718d375ff715289525018e5478aa86c029429686ee74325647",
+        "s": 49667
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_035.webm",
+        "h": "9367832e77b9e8ce3eec2cddd4dec1311309e2606da17fd4b97883281063cdfc",
+        "s": 46921
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_036.webm",
+        "h": "d05782c1c89926f8884837eb83aa68146555cceb6078e6ea6284cdc08a9f0051",
+        "s": 45929
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_037.webm",
+        "h": "da66977f7db24d5161fd123023bb95d1cada8bb76b7877ac04ea7a4cde586030",
+        "s": 43470
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_038.webm",
+        "h": "c29faaa3055b906eb9239877df897e092cf3d11b565eda488ebe2a227dd19bff",
+        "s": 41271
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_039.webm",
+        "h": "a8718082bed6a59b4b93be8ae0fb8936e1e47fb8bb73ffb70b4a220332db188f",
+        "s": 41014
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_040.webm",
+        "h": "aef158262b2f125e73805650d9f8afd14b41e94748ecfc47bc09a11ba0379311",
+        "s": 40482
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_041.webm",
+        "h": "4dbc474112ad2e6f81536ff8ef53d1bb4ea0f5818d0824894d255099d7c1a434",
+        "s": 34037
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_042.webm",
+        "h": "a6b41a65130ef5018a7d97ce14c48859550a10b7b42899fee404fa2c80535440",
+        "s": 47449
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_043.webm",
+        "h": "ef641ff67e958b1d8c590ad72c164d1920f6a5942b4f568321dcf18152d3b9cd",
+        "s": 47489
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_044.webm",
+        "h": "50e654fc2fa1c76c778c0a0fa8a74b1ddc6bcb02cc42adbc808de73b0e033196",
+        "s": 47110
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_045.webm",
+        "h": "8100f6bb623987989ee6d5e1ff6cb3327fbc5839189006df4807bdadd26d8582",
+        "s": 54440
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_046.webm",
+        "h": "8d15b686f97d65e3d76e6ee3258cc800cabb6a07fc1c6d2ff5a2f54cf3457feb",
+        "s": 55368
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_047.webm",
+        "h": "f34243e8334030936f91e67fc7bdd890e630b255ef3f6cffe466f24aeb8ed8bf",
+        "s": 49249
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_048.webm",
+        "h": "af3c44fc64fa7cf797ab70e1adfa96e074390c060ee7d5b2e959ecfe613dae9f",
+        "s": 48640
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_049.webm",
+        "h": "8a617faf91fdf3e9b76f3400c66e0c377605e1d0efc08129ba3b110c6acc82fd",
+        "s": 46742
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_050.webm",
+        "h": "decdcb09f294199f671500d5befa4389b6bff1f77ca0dcbb1157dfe20ed4989a",
+        "s": 46240
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_051.webm",
+        "h": "681c13c82848beb23c4e5f39e564257dda0556444a874e121ad26db2e593fd9b",
+        "s": 44701
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_052.webm",
+        "h": "1b57170e6a85880157bbcaf2f6813060bb328af93a5177d4e62f85bd950b32b3",
+        "s": 39437
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_053.webm",
+        "h": "1203d4e5b68187ba684c9e6cb1ed5bb758fd3c059311438094ee59b97944e968",
+        "s": 38090
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_054.webm",
+        "h": "f462ff2999906eacd4bdc4108a4c78e5c6e2f6b3a247d0490c2d7238f54cd3ce",
+        "s": 63433
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_055.webm",
+        "h": "acc14586be5543dc5096b7562c71e4539147aed00cc6143402a449406862abed",
+        "s": 47172
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_056.webm",
+        "h": "48caf2ef85d9247c99b1426452bd4c625128415a4512204c45a78d60f38949ee",
+        "s": 39182
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_057.webm",
+        "h": "f7ddb1ebb3d2b09ce71eb9f50ca4ee060058e40d779647022c3c325c3c462d4a",
+        "s": 58647
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_058.webm",
+        "h": "d38c289057a5df4ddd0f2276c1637a1d42c9493e1a301c79e30c8ed23af6a2de",
+        "s": 95990
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_059.webm",
+        "h": "fee678e293c05b387456d4a2dca933c2228ab9cb0d613563a0a99969463c4de4",
+        "s": 46608
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_060.webm",
+        "h": "3ad2391186297f46595cf4fd8d2ba7a04fde5162b48c1d8942aaf7fe2f849b6c",
+        "s": 37154
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_061.webm",
+        "h": "4d1d4f6192a678d2976129bc3444217d4d5c021f92af1bf543bc83c812e4fb60",
+        "s": 54694
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_062.webm",
+        "h": "b5e53b3876852eb3a841ed945ff46f1a71c7514fc0fa6b31c35f6aa93cb637e9",
+        "s": 61001
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_063.webm",
+        "h": "298c6f94e9c91577477aaf9982305c919618adf7c97adc6495149af0fb4f7220",
+        "s": 60014
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_064.webm",
+        "h": "0da5112c330b69f0cf6dbf27dea5823ebe24761080046dcd06060a3dce62aa75",
+        "s": 42661
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_065.webm",
+        "h": "e6e86b030d86b38ea5c2279baba0b642404aca4033fc19231bc5f2b9970e3daa",
+        "s": 45525
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_066.webm",
+        "h": "13db2a7495c2bfcdb074b4a6fd05b39fd61d9910cc2b9bf564c0d5e848e3584f",
+        "s": 40440
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_067.webm",
+        "h": "4a85500f227643f5c0d9b6e6372acced968fb7f48bf3dbf5a893e59dc8570ef7",
+        "s": 38850
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_068.webm",
+        "h": "7daae518c352872f37cf18437f9ea0079cd8040a834ad62883af138ecce0fc5b",
+        "s": 54539
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_069.webm",
+        "h": "0818f4fe247d8f80b21e49902aec31b653718c6f91c911e76f0ca1a2f356e8b4",
+        "s": 37116
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_070.webm",
+        "h": "fcedf8862b21320b06be29a8f4412ce12354861ed40c2830033b0d586ea25e01",
+        "s": 47007
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_071.webm",
+        "h": "2e64618eb642a4f508b7860d1f1ff63b13b45ff3ba766a2fc58aac02626c3d87",
+        "s": 50452
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_072.webm",
+        "h": "fccb0c5dcfc4acd7c6133276d0631d02bc0da8a9183fc92828148032b7b1f49d",
+        "s": 47567
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_073.webm",
+        "h": "301dcf04b845c4a653e0becccf669e900e4154ab1fe6b006e2720ffafb112eae",
+        "s": 55733
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_074.webm",
+        "h": "4518d4837008b2108c5a03db815dbbc001c57e5d3107671578c88a6836532be5",
+        "s": 51618
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_075.webm",
+        "h": "2f77f38e0f84eaac1dd1baa0fca44f01c353ac9b39e5c08dfb53d135971d394b",
+        "s": 52688
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_076.webm",
+        "h": "7d8d2cd0ba780f8b722fe3be16034ebd94699ebd6d48127067b6afde16f971e1",
+        "s": 48356
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_077.webm",
+        "h": "9c8da8e55f92222bf7f740f8ca244803addc61f033e2ca2cdc1e018885d4ecff",
+        "s": 50950
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_078.webm",
+        "h": "2940e862c20bea8ec73591ad0298ba8c359fd8b37e0f3e5cded336f33fcaf01d",
+        "s": 62914
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_079.webm",
+        "h": "cf13b66f10063a7cf2724a5cf2e68ed7caa8d433853703e7b61127b8fef5ed93",
+        "s": 43315
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_080.webm",
+        "h": "016ea9616f63b02c94842ed388390ef00b7acf3c9b057d0f8401dd00dfd94191",
+        "s": 58794
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_081.webm",
+        "h": "24a3af8a5e77d3d1ed3aa23d86ce0709988a0e3cc3b67483f676187170d94a1b",
+        "s": 44472
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_082.webm",
+        "h": "dd687cbf2c82deea9e7a6984564643092ebc279f494c7cf81202fb5a614f5e7d",
+        "s": 53049
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_083.webm",
+        "h": "4d6a5a2f042c91c7203a520742e2dc3dac879419ac060e13e9b24f14b6b8be00",
+        "s": 52735
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_084.webm",
+        "h": "6c57de29abe736ada565412a744f7104e4f5440fb1bb6d59bab3b7865faaf3d3",
+        "s": 46042
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_085.webm",
+        "h": "17a9df0bfb25271455a182299c1a26d300163289ab1b6db5f5a7710dbdd5b3c5",
+        "s": 43734
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_086.webm",
+        "h": "3d7abc081e8f99e85da043dd9ec3c923b8697df5187526d4ab9698b6be5581ad",
+        "s": 45037
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_087.webm",
+        "h": "d6f59e7d2dbcfbc98c0a42d39b191cbe2d51179625e9b3507123496d2b030ea2",
+        "s": 53662
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_088.webm",
+        "h": "10037fe0b4575c2a2b16ab83666dfe35d4a5beb61043a2149d6f784c34a5c837",
+        "s": 42119
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_089.webm",
+        "h": "a7a05a8331745970737598193d3e1b2c53fbd97e3dfe59f9da56d414f2745167",
+        "s": 39432
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_090.webm",
+        "h": "2252b73cdfc2237a990738e78100a3f492cbcf7fa40c33ff173892b86a0675e9",
+        "s": 44616
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_091.webm",
+        "h": "264c1b0aa04f2391da44a0b17b5dcfffd68baf8f5f4cb243bb4f1a172385a3c1",
+        "s": 53176
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_092.webm",
+        "h": "91bd399b1808d2c38ded45c05ab34b097e3d26381c3d2b6e4488ceea7e0d4055",
+        "s": 38698
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_093.webm",
+        "h": "fbe84b782b8a6ee69157777a474fabbc5f13db8b4bc1f4d6dd544b61e490cfc2",
+        "s": 52858
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_094.webm",
+        "h": "01fcf2f55dd0efb5abf8861327c89864a81a0edb0d1a48106a70f38c4580769c",
+        "s": 54649
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_095.webm",
+        "h": "8c478168a82d49e10e093d8b6ba80dc551f85c79b9304472832dd436d30d9214",
+        "s": 52878
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_096.webm",
+        "h": "5600236d4af22eaa6288d061e68ff2d565a0c810a4dbdc984e1c01d6332e147e",
+        "s": 36084
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_097.webm",
+        "h": "7999327d98f5b0fa3c9ddfdca7f7099d21988239898659691928452f01a971e1",
+        "s": 48272
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_098.webm",
+        "h": "d8aa33325b07fd27a2eefd44ba5b56eb5bf1b1fd4eaed9b65fc79009996b24be",
+        "s": 43605
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_099.webm",
+        "h": "abd04ffc7f3d3d5a78200e4a4ac1567ff8dcb952e5643523495e6b96fb9754f3",
+        "s": 42439
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_100.webm",
+        "h": "aba91b1c7a21f64765fd320b76478ea38b0cb21adc4f295d3a0c8f4dc8871b82",
+        "s": 51586
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_101.webm",
+        "h": "4704b1247f6e8e185595f32c004d3fbc5b102cddd13b32748c6b8fefc7be2c0e",
+        "s": 47977
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_102.webm",
+        "h": "526f89e656fe6c70900c3a067ec9d68804edf3bbda03b189080823f540731322",
+        "s": 43279
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_103.webm",
+        "h": "aa5f4dfaea48eebfb8e22ce74b003f1d6c828c0d48083b2c3e490bf26448e5a7",
+        "s": 34859
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_104.webm",
+        "h": "8dacffb15b9c41f1b654f8c65e92d1024a725da581b02f004cf072ed9cb6bfbf",
+        "s": 40238
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_105.webm",
+        "h": "a679283866230010ba47d52142fa8fb1d26dd829ec7f1ecb13aeb796a3ecf4e3",
+        "s": 48913
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_106.webm",
+        "h": "b9053a77233b560140088a9f9df8b1aafdea5fc4961ffe3a9b589ccd25c936a5",
+        "s": 50262
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_107.webm",
+        "h": "31ae41c44082f9a7080eae12bd08b3536a25029985f115380ba44e1db2fb2e9c",
+        "s": 40630
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_108.webm",
+        "h": "a7b323cf80dd61c97e48a5803fe278452423ee48af5a7bef6e5a4b0f8bbf9e94",
+        "s": 43924
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_109.webm",
+        "h": "88f09d8df5bd2a31c8a017ccaefc0698654b4a27fcbcc3c41035548ca4c1756d",
+        "s": 47408
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_110.webm",
+        "h": "ec510649bc3a1c1a98841ff8c7e5e458922f9a0c4e3bbe4e79513db728224bde",
+        "s": 43667
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_111.webm",
+        "h": "71553a29987940ab2c315af5b9bc8e0692ffabd04b1cf5dd906e9d95e37e55dd",
+        "s": 58549
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_112.webm",
+        "h": "f6f450042043b52732da2f9296b4aff71f3ff5c6290626bd4fbfcb6c6963f908",
+        "s": 47408
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_113.webm",
+        "h": "585e0d6d413170150f6fe3962369f536407507e8255abd08587bad378636eb27",
+        "s": 46099
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_114.webm",
+        "h": "413ab25cebffba5033ad073b6ebb4e0ea7be29d5dd4eb662a00233281fe79a47",
+        "s": 36840
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_115.webm",
+        "h": "2b10f50cfd32de0029525db2cee09a5a14c429829173837c789af3206d8b38cc",
+        "s": 29180
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_116.webm",
+        "h": "a70236b78f404a1b65c4fa94f08bfbb740ae40f47e720cb01b0fd9bfdeb2aac4",
+        "s": 44506
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_117.webm",
+        "h": "0c3a132e1064cc71c66301b464c5fc74382a7bf9438138fb75308c015c5e59e6",
+        "s": 45099
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_118.webm",
+        "h": "edcf89443615266c52ce71a6dbfbc479c91f645ffb4099074146eed63193db52",
+        "s": 44468
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_119.webm",
+        "h": "9cc651e3e489a46d360f20be8b722659db636054679e15d10cf2f9056f5528b6",
+        "s": 47368
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_120.webm",
+        "h": "a1377285fff52afb717e44c3e7cd909a2bc0091277b39a5c97759743c57a703c",
+        "s": 44004
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_121.webm",
+        "h": "45be240914ee71c6a597de68d302901223743e0556eb31a83097aa31914b11d0",
+        "s": 59765
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_122.webm",
+        "h": "b0b04e07246741d93a62a893e0c0933e99f85d9a9a1e4355bd7d98daa568741a",
+        "s": 43802
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_123.webm",
+        "h": "821e9d2ca53b74898d6738f259c90870b3ee45aa91fb72c2fa51dfd9d0ec7e08",
+        "s": 47445
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_124.webm",
+        "h": "ef2cff39dd6466a3586fd51241f078f1dce91f0a18dfb50af7ec239053dde594",
+        "s": 60086
+      },
+      {
+        "p": "voice-memories-botw/audio-ja/vm_botw_125.webm",
+        "h": "09c4b2275f19b6e21a0066a3701f0b897ce5c4e63a61620fd3631a921319fa2d",
+        "s": 57437
+      },
+      {
+        "p": "voice-memories-botw/vm-data.js",
+        "h": "78cea428b89096fab3050ba880deec6fe0f34a597f0da9a739320faf24aeae18",
+        "s": 107522
+      },
+      {
+        "p": "voice-memories-botw/vm-player.js",
+        "h": "06c6865a694026ae8304423770c44a4e46cd2c55fd121c95dfc4b18baeb2baa7",
+        "s": 36400
+      },
+      {
+        "p": "voice-memories-botw/vm-style.css",
+        "h": "c8aced798212dda8ae429f697aa7048eaa44c05880e69c2d6daf7ecc5129159c",
+        "s": 7166
       },
       {
         "p": "voice/README.md",
@@ -6599,8 +7240,8 @@
         "s": 14688
       }
     ],
-    "count": 1244,
-    "bytes": 13410463,
+    "count": 1372,
+    "bytes": 19369876,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   }

@@ -869,9 +869,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.8.9';
+  const APP_VERSION = '1.9.0';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.0',
+      date: '2026-12-16',
+      zh: [
+        '新增声之记忆 125 条（塞尔达日配原声 + 官方简中台词）',
+        '支持实机跑图接近自动共鸣播报、地图标点与一键导航',
+        '底栏新增独立声之记忆设置浮窗，PC 与手机双端适配'
+      ],
+      en: [
+        'Added 125 Voice Memories (Japanese voice + official transcripts)',
+        'Added proximity auto-play, map pins, and one-tap live navigation',
+        'Added standalone Voice Memories settings panel for desktop & mobile'
+      ]
+    },
     {
       ver: 'v1.8.9',
       date: '2026-12-10',
