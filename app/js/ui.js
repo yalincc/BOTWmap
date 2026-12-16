@@ -1287,6 +1287,10 @@ const UI = (() => {
         if (window.QuestPanel && window.QuestPanel.closeCard) window.QuestPanel.closeCard();
         window.EquipPanel.openCard(hit.ext.equip, hit.ext._p);
       }
+      /* 声之记忆标点 → 独立剧情卡（不开主信息卡） */
+      if (hit.ext.type === 'vm' && window.BOTW_VM) {
+        window.BOTW_VM.openCard(hit.ext.item, false);
+      }
       return;
     }
     if (hit.custom) {
@@ -1894,11 +1898,8 @@ const UI = (() => {
     $('zoomIn').addEventListener('click', () => { map.zoomAt(map.w / 2, map.h / 2, 1.5); });
     $('zoomOut').addEventListener('click', () => { map.zoomAt(map.w / 2, map.h / 2, 1 / 1.5); });
     $('zoomFit').addEventListener('click', () => { map.fit(); map.draw(); });
-    wirePinForm();
-    $('btnPin').addEventListener('click', () => {
-      if (map.mode === 'pin') map.setMode('browse');
-      else map.setMode('pin');
-    });
+    /* v1.9.x：自定义标记入口「标记」按钮已移除（功能精简）；
+       已有 customMarkers 数据仍正常显示，仅不再提供新增入口。 */
     if ($('btnShare')) $('btnShare').addEventListener('click', share);
     wireShare();
     $('cardClose').addEventListener('click', hideInfo);
@@ -1913,59 +1914,10 @@ const UI = (() => {
     });
   }
 
-  /* ---------- 自定义标记表单 ---------- */
-  let pinTarget = null, pinColor = '#ff5252';
-  function wirePinForm() {
-    document.querySelectorAll('#pinColors .sw').forEach(btn => {
-      btn.addEventListener('click', () => {
-        pinColor = btn.dataset.c;
-        document.querySelectorAll('#pinColors .sw').forEach(b => b.classList.remove('sel'));
-        btn.classList.add('sel');
-      });
-    });
-    $('pinOk').addEventListener('click', () => {
-      if (!pinTarget) return;
-      const name = $('pinName').value.trim();
-      const mk = map.addCustomMarker(name, pinColor, pinTarget);
-      $('pinForm').classList.add('hidden');
-      map.setMode('browse');
-      pinTarget = null;
-      toast('已添加标记：' + (name || '标记'));
-      map._selectCustom(mk);
-    });
-    $('pinCancel').addEventListener('click', () => {
-      $('pinForm').classList.add('hidden');
-      pinTarget = null;
-      map.setMode('browse');
-    });
-    $('pinName').addEventListener('keydown', e => {
-      if (e.key === 'Enter') $('pinOk').click();
-      if (e.key === 'Escape') $('pinCancel').click();
-    });
-    map._onPinClick = (sx, sy, mpx) => {
-      pinTarget = mpx;
-      pinColor = '#ff5252';
-      document.querySelectorAll('#pinColors .sw').forEach((b, i) => b.classList.toggle('sel', i === 0));
-      $('pinName').value = '';
-      const form = $('pinForm');
-      form.classList.remove('hidden');
-      const r = map.canvas.getBoundingClientRect();
-      form.style.left = Math.min(Math.max(sx - 90, 8), r.width - 200) + 'px';
-      form.style.top = Math.min(Math.max(sy - 30, 8), r.height - 180) + 'px';
-      $('pinName').focus();
-    };
-  }
-
   function onModeChange(mode) {
-    $('btnPin').classList.toggle('active', mode === 'pin');
+    /* 标记模式入口已移除；customMarkers 数据层保留供老标记显示 */
     const hint = $('modeHint');
-    if (mode === 'pin') {
-      hint.textContent = '标记模式：点击地图放置自定义标记，Esc 退出';
-      hint.classList.remove('hidden');
-    } else {
-      hint.classList.add('hidden');
-      $('btnPin').classList.remove('active');
-    }
+    if (hint) hint.classList.add('hidden');
   }
 
   /* ---------- 分享 ---------- */

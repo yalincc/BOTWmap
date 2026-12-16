@@ -6,6 +6,7 @@
 <title>旷野之息 互动地图 · 简体中文多图层版</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 6h4l3 3H9l-3-3zm10 0h10v4l-4 2-3-4-3 2V6zM5 10h5l3 3H8l-3-3zm7 4h4l3 3h-4l-3-3zm7 4h4l3 3h-4l-3-3z' fill='%23f2c94c' opacity='.9'/></svg>">
 <link rel="stylesheet" href="css/style.css?v=93&b=20261209">
+<link rel="stylesheet" href="voice-memories-botw/vm-style.css?v=1&b=20261216">
 <style>
 /* P4c：营地行图标用图钉 PNG（camp_pin）；卡片内武器清单可点（链装备卡） */
 .cp-wlink{cursor:pointer;}
@@ -122,7 +123,6 @@
 
     <!-- 底部浮动工具栏（靠左贴侧栏，对齐 TOTKmap） -->
     <div class="bottom-bar" id="bottomBar">
-      <button id="btnPin" class="tool" title="在地图上添加自定义标记" data-i18n-title="tool.pin.title"><span class="ico">📍</span><span class="label" data-i18n="tool.pin">标记</span></button>
       <button id="btnVoice" class="tool active" title="打开语音导航设置" data-i18n-title="tool.voice.title"><span class="ico">🔊</span><span class="label" data-i18n="tool.voice">语音</span></button>
       <button id="btnSettings" class="tool" title="地图设置（地名样式等）" data-i18n-title="tool.settings.title"><span class="ico">⚙️</span><span class="label" data-i18n="tool.settings">设置</span></button>
     </div>
@@ -149,23 +149,6 @@
     <div id="modeHint" class="hidden"></div>
     <div id="toast"></div>
 
-    <!-- 自定义标记表单 -->
-    <div id="pinForm" class="hidden">
-      <div class="pf-head" data-i18n="pin.title">添加自定义标记</div>
-      <input id="pinName" type="text" placeholder="标记名称" maxlength="30" data-i18n-placeholder="pin.placeholder">
-      <div id="pinColors" class="pf-colors">
-        <button class="sw" data-c="#ff5252" style="background:#ff5252"></button>
-        <button class="sw" data-c="#ffd166" style="background:#ffd166"></button>
-        <button class="sw" data-c="#7dffa0" style="background:#7dffa0"></button>
-        <button class="sw" data-c="#6fb9ff" style="background:#6fb9ff"></button>
-        <button class="sw" data-c="#b18cff" style="background:#b18cff"></button>
-        <button class="sw" data-c="#ff9ad5" style="background:#ff9ad5"></button>
-      </div>
-      <div class="pf-actions">
-        <button id="pinOk" class="primary" data-i18n="pin.ok">确定</button>
-        <button id="pinCancel" class="ghost" data-i18n="pin.cancel">取消</button>
-      </div>
-    </div>
 
     <!-- 分享弹层 -->
     <div id="shareBox" class="hidden">
@@ -310,6 +293,33 @@
         </div>
       </div>
 
+      <!-- 声之记忆（由 vm-player.js 绑定，独立模块；选中态统一用 .sel 金框加粗） -->
+      <div class="st-group" id="stVmGroup">
+        <div class="st-label"><span>声之记忆</span><span id="stVmCount" class="st-mp-cnt"></span></div>
+        <div class="st-inline">
+          <div class="st-label">自动触发</div>
+          <div class="st-options"><button type="button" class="st-opt" id="stVmTrigger">开启</button></div>
+        </div>
+        <div class="st-inline" style="margin-top:5px">
+          <div class="st-label">触发距离</div>
+          <div class="st-options" id="stVmDistOpts">
+            <button type="button" class="st-opt" data-dist="15">15m</button>
+            <button type="button" class="st-opt" data-dist="35">35m</button>
+            <button type="button" class="st-opt" data-dist="60">60m</button>
+          </div>
+        </div>
+        <div class="st-inline" style="margin-top:5px">
+          <div class="st-label">显示图标</div>
+          <div class="st-options"><button type="button" class="st-opt" id="stVmPins">开启</button></div>
+        </div>
+        <div class="st-mp-row" style="margin-top:6px">
+          <button type="button" class="st-opt st-act" id="stVmHideDone">隐藏已听</button>
+          <button type="button" class="st-opt st-act" id="stVmExport">导出记录</button>
+          <button type="button" class="st-opt st-act" id="stVmReset">重置已听</button>
+        </div>
+        <div class="st-label" style="margin-top:5px;font-size:11px;color:var(--text-dim)">已听 <span id="stVmDone">0</span> / 125</div>
+      </div>
+
       <div class="st-foot">
         <button id="btnAdvSettings" class="mini adv-entry-btn" type="button">更多高级设置</button>
         <button id="stReset" class="mini" data-i18n="settings.reset">恢复默认设置</button>
@@ -425,6 +435,9 @@
 <script src="data/marker_heights.js?v=1&b=20261122"></script>
 <script src="voice/voice-nav.js?v=7&b=20261209"></script>
 <script src="js/live.js?v=57&b=20261209"></script>
+<!-- 声之记忆 125 条（独立插拔模块；feedPos 钩子在 live.js 内） -->
+<script src="voice-memories-botw/vm-data.js?v=1&b=20261216"></script>
+<script src="voice-memories-botw/vm-player.js?v=1&b=20261216"></script>
 <script src="data/quest_save.js?v=2&b=1641016"></script>
 <!-- P4b：武器收集查找表（IsGet_Weapon 190 条，save_upload.js 反查；其余大表按需加载） -->
 <script src="data/weapon_collect_save.js?v=2&b=1641016"></script>

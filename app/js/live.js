@@ -571,6 +571,10 @@ const LIVE = (() => {
       checkKorokPathRelay();
       checkNavTargetDone();
       feedVoice(null);
+      /* 声之记忆软钩子：未加载 vm-player.js 时静默跳过；喂地图 mx/my（与标点同系） */
+      if (window.BOTW_VM && typeof window.BOTW_VM.feedPos === 'function') {
+        try { window.BOTW_VM.feedPos({ mx: p.mx, my: p.my, located: !!L.verified }); } catch (e) {}
+      }
       const key = Math.round(p.mx) + ',' + Math.round(p.my);
       if (key !== lastPosKey) {
         lastPosKey = key;

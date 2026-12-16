@@ -8,6 +8,9 @@ tools/
 /data/
 /docs/
 /tasks/
+# 原始底表/校对数据（本地维护，成品已在 app/voice-memories-botw/）
+/数据校对/
+*.miora
 
 # 系统/编辑器
 Thumbs.db

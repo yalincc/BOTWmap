@@ -1,0 +1,103 @@
+/* ============================================================================
+ * BOTWmap · 声之记忆（Voice Memories · 125 条）独立模块样式
+ * 单一塞尔达金色主题 + 底栏图层开关 + 极简剧情卡（PC + 手机双端）
+ * ============================================================================ */
+
+#vmBottomBtn.vm-on {
+  border-color: #eac27e !important;
+  color: #fde8bf !important;
+  background: rgba(234, 194, 126, 0.16) !important;
+  box-shadow: 0 0 10px rgba(234, 194, 126, 0.28);
+}
+.vm-btn-ico { color: #eac27e; margin-right: 4px; }
+
+/* 剧情卡（独立浮层，不侵入 #infoCard） */
+#vmCard {
+  position: fixed;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  width: 460px;
+  max-width: calc(100vw - 24px);
+  max-height: 62vh;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(14, 19, 27, 0.96);
+  color: #eef2f8;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.68), 0 0 24px rgba(234, 194, 126, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+  border: 1.5px solid rgba(234, 194, 126, 0.7);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vmCard.vm-hidden { display: none !important; }
+/* 打开声之记忆卡时临时收起地图自带信息卡，避免叠压 */
+#infoCard.vm-hidden-tmp { display: none !important; }
+
+.vm-c-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(202, 138, 4, 0.30), rgba(15, 23, 42, 0.6));
+}
+.vm-c-avatar {
+  flex: 0 0 auto;
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  font-size: 20px;
+  background: rgba(234, 194, 126, 0.2);
+  border: 1.5px solid #eac27e;
+  color: #fde047;
+}
+.vm-c-meta { flex: 1 1 auto; min-width: 0; }
+.vm-c-role { font-size: 11px; color: #f0d08a; letter-spacing: .5px; }
+.vm-c-title { font-size: 16px; font-weight: 600; color: #fff6e2; margin: 2px 0; }
+.vm-c-sub { font-size: 11px; color: #b9b2a4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vm-c-close {
+  flex: 0 0 auto;
+  border: 0; background: transparent; color: #cfc8ba;
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px;
+}
+.vm-c-close:hover { color: #fff; }
+
+.vm-c-body { padding: 14px 16px; overflow-y: auto; }
+.vm-c-transcript {
+  font-size: 14px; line-height: 1.85; color: #e8e3d8;
+  letter-spacing: .3px;
+  text-align: justify;
+}
+
+.vm-c-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.2);
+  flex-wrap: wrap;
+}
+.vm-play-btn {
+  border: 1px solid #eac27e; background: rgba(234, 194, 126, 0.18); color: #fde8bf;
+  border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.vm-play-btn:hover { background: rgba(234, 194, 126, 0.3); }
+.vm-c-status { flex: 1 1 auto; font-size: 11px; color: #a9a394; min-width: 70px; }
+.vm-act-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #ddd6c8;
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.vm-act-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.vm-act-btn.vm-is-done { border-color: rgba(45, 212, 191, 0.5); color: #5eead4; }
+
+/* 手机窄屏 */
+@media (max-width: 640px) {
+  #vmCard { bottom: 52px; width: calc(100vw - 16px); max-height: 66vh; border-radius: 12px; }
+  .vm-c-title { font-size: 15px; }
+  .vm-c-transcript { font-size: 13px; line-height: 1.8; }
+  .vm-c-foot { padding: 8px 10px; gap: 6px; }
+  .vm-c-status { flex-basis: 100%; order: 3; text-align: center; }
+}
