@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	"os"
+	"sort"
 	"sync"
 	"time"
 )
@@ -227,9 +228,28 @@ func (r *ryujinxPlug) scanNear(center [3]float32, radius float32) bool {
 	r.lockedAddr = best.Addr
 	r.cur = best.P
 	r.copies = len(groups)
+	// 混合入池：前 32 组按 Run 排序，另保留 32 组距锚点最近的未入池组，防静物密集区把真玩家挤出仲裁池。
 	r.cands = r.cands[:0]
-	for i := 0; i < len(groups) && i < 5; i++ {
-		r.cands = append(r.cands, candSlot{addr: groups[i].Addr, init: groups[i].P})
+	added := make(map[string]struct{}, 64)
+	addCand := func(g EdenHit) {
+		k := edenMotionKey(g.P)
+		if _, ok := added[k]; ok {
+			return
+		}
+		added[k] = struct{}{}
+		r.cands = append(r.cands, candSlot{addr: g.Addr, init: g.P})
+	}
+	for i := 0; i < len(groups) && len(r.cands) < 32; i++ {
+		addCand(groups[i])
+	}
+	if len(groups) > 32 {
+		byDist := append([]EdenHit(nil), groups...)
+		sort.Slice(byDist, func(i, j int) bool {
+			return dist3(byDist[i].P, center) < dist3(byDist[j].P, center)
+		})
+		for i := 0; i < len(byDist) && len(r.cands) < 64; i++ {
+			addCand(byDist[i])
+		}
 	}
 	return true
 }

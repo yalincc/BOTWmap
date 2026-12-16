@@ -5,7 +5,11 @@
 
 package main
 
-import "testing"
+import (
+	"encoding/binary"
+	"math"
+	"testing"
+)
 
 func TestEdenMotionPredicates(t *testing.T) {
 	var zero edenMotion
@@ -136,5 +140,43 @@ func TestEdenArbitrationConfirmed(t *testing.T) {
 	// 超大跳变 >=150m 必须拒绝
 	if edenArbitrationConfirmed(initPos, [3]float32{4451.4, 232.7, -2745.5}) {
 		t.Fatal(">=150m jump must not confirm arbitration")
+	}
+}
+
+// TestFindEdenBssSlots 验证主模块 .bss 全局持久槽签名识别：
+// 1. 合法大世界坐标 + 单位朝向 + (0,1,0) + 双 FOV 命中；
+// 2. 神庙中轴线 x==0 放行；
+// 3. 精确零坐标 / 非单位朝向 / 不一致 FOV 全部拦截。
+func TestFindEdenBssSlots(t *testing.T) {
+	writeSlot := func(dst []byte, pos [3]float32, dir [3]float32, flags [3]float32, fov1, fov2 float32) {
+		vals := []float32{
+			pos[0], pos[1], pos[2],
+			dir[0], dir[1], dir[2],
+			flags[0], flags[1], flags[2],
+			fov1, fov2,
+		}
+		for i, v := range vals {
+			binary.LittleEndian.PutUint32(dst[i*4:], math.Float32bits(v))
+		}
+	}
+
+	buf := make([]byte, 0x180)
+	// #0 合法大世界持久槽 @ +0x00
+	writeSlot(buf[0x00:], [3]float32{-1433.87, 140.12, -589.50}, [3]float32{-0.3176, 0, 0.9482}, [3]float32{0, 1, 0}, 0.8727, 0.8727)
+	// #1 合法神庙中轴线 x==0 @ +0x40
+	writeSlot(buf[0x40:], [3]float32{0, 6.40, 27.96}, [3]float32{0, -0.1122, -0.9937}, [3]float32{0, 1, 0}, 0.8727, 0.8727)
+	// #2 精确零向量（必须拒绝）@ +0x80
+	writeSlot(buf[0x80:], [3]float32{0, 0, 0}, [3]float32{0, 0, 1}, [3]float32{0, 1, 0}, 0.8727, 0.8727)
+	// #3 非单位朝向（必须拒绝）@ +0xC0
+	writeSlot(buf[0xC0:], [3]float32{100, 50, 200}, [3]float32{2, 0, 0}, [3]float32{0, 1, 0}, 0.8727, 0.8727)
+	// #4 双 FOV 不相等（必须拒绝）@ +0x100
+	writeSlot(buf[0x100:], [3]float32{100, 50, 200}, [3]float32{0, 0, 1}, [3]float32{0, 1, 0}, 0.8727, 1.0)
+
+	hits := FindEdenBssSlots(buf, 0x1000)
+	if len(hits) != 2 {
+		t.Fatalf("expected 2 valid .bss slots, got %d: %+v", len(hits), hits)
+	}
+	if hits[0].Addr != 0x1000 || hits[1].Addr != 0x1040 {
+		t.Fatalf("unexpected hit addrs: %+v", hits)
 	}
 }

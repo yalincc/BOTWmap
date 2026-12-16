@@ -225,9 +225,17 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 				}
 				readFail++
 				if readFail >= 100 {
-					logWarn("%s 坐标连续读取失败 10s，释放旧锁重新扫描 / read failed 10s, rescanning", name)
-					reset(name + " read failed 10s")
-					continue
+					// 仅对支持结构自证的平台（PC 版）在持续读空且结构失效时自动重锁；
+					// 模拟器端遵守「死守不超时丢锁」纪律，15s 时仅打引导日志交由用户存档或手工校准。
+					if hc, okHC := p.(healthChecker); okHC {
+						if !hc.Healthy() {
+							logWarn("%s 坐标连续读取失败且结构失效，释放旧锁重新扫描 / read failed & unhealthy, rescanning", name)
+							reset(name + " read failed & unhealthy")
+							continue
+						}
+					} else if readFail == 150 {
+						logWarn("%s 坐标已持续读取为空 15s（过图/黑屏请耐心等待；若已正常游玩，请在游戏内按【+】存档或点击「重新定位 / 手工校准」） / read empty 15s (save in-game or use Relocate if not loading)", name)
+					}
 				}
 				if !holdLogged {
 					logInfo("%s 场景加载或瞬态过渡 -> 保持上一位置 / loading or transient -> holding", name)
@@ -246,7 +254,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 
 			// 4. 神庙进出（所有平台一致）
 			if shrineMode {
-				if !isShrineLocal {
+				if !isShrineLocal || (hasShrineEntr && dist3(cur, shrineEntr) < 35.0) {
 					shrineMode = false
 					hasShrineEntr = false
 					logInfo("%s 角色离开试炼场 -> 恢复大世界追踪 (%.1f, %.1f, %.1f) / left shrine",

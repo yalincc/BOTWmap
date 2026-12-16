@@ -28,6 +28,7 @@ const (
 	korokCounterHash     = 0x8A94E07A         // HiddenKorok_Number
 	hardModeEnabledHash  = 0xE51256E2         // AoC_HardMode_Enabled (game_data.sav)
 	lastPlayHardModeHash = 0x63AC9976         // IsLastPlayHardMode (option.sav)
+	captionSaveTimeHash  = 0x0BA7CF40         // SaveTime (caption.sav, Unix 秒级时间戳)
 	botwTitleID          = "01007EF00011E000" // BOTW Switch 标题 ID（Eden 存档根过滤用）
 )
 
@@ -71,6 +72,31 @@ type SaveAnchor struct {
 	Koroks     uint32
 	HardMode   bool
 	Pos        [3]float32 // (X, alt, Z) 内存序
+}
+
+// readCaptionSaveTime 读取同目录 caption.sav 中 BOTW 官方写入的 SaveTime（0x0BA7CF40，Unix 秒）。
+// 这是游戏读档界面排序的唯一真源，可彻底免疫 Ryujinx 事务提交把 0~5 槽 mtime 全部刷成同一秒的问题。
+func readCaptionSaveTime(gameDataPath string) (time.Time, bool) {
+	capPath := filepath.Join(filepath.Dir(gameDataPath), "caption.sav")
+	data, err := readFileShared(capPath)
+	if err != nil || len(data) < 0x14 {
+		return time.Time{}, false
+	}
+	little := detectEndian(data)
+	u32 := binary.BigEndian.Uint32
+	if little {
+		u32 = binary.LittleEndian.Uint32
+	}
+	for o := 0x0C; o+8 <= len(data); o += 8 {
+		if u32(data[o:]) == captionSaveTimeHash {
+			ts := u32(data[o+4:])
+			if ts == 0 {
+				return time.Time{}, false
+			}
+			return time.Unix(int64(ts), 0), true
+		}
+	}
+	return time.Time{}, false
 }
 
 // isHardModeSave 判断单个 game_data.sav 是否为大师模式存档：

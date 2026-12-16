@@ -275,6 +275,7 @@ func edenFindPid() uint32 {
 // ---------- Eden User Heap 内存枚举 ----------
 
 const (
+	guestBssHi  = uintptr(0x1000000000) // 主模块 / subsdk 静态段上限（排除 >=0x10_0000_0000 线程栈与 >=0x20_0000_0000 堆）
 	guestHeapLo = uintptr(0x2000000000)
 	guestHeapHi = uintptr(0x3000000000)
 )
@@ -376,6 +377,93 @@ func edenHeapBlocks(h uintptr, minMB float64) []MemBlock {
 	return enum(0, uintptr(0x7FFFFFFFFFFF), true)
 }
 
+// edenMainBssBlocks 枚举 Switch 主模块 / subsdk 静态段（[arenaLow, arenaLow+guestBssHi)，~48MB）。
+// 用于 L0 极速扫描跨传送/跨神庙永不销毁的全局持久槽。
+func edenMainBssBlocks(h uintptr) []MemBlock {
+	if h == 0 {
+		return nil
+	}
+	arenaLow, _, ok := findEdenDram(h)
+	if !ok {
+		return nil
+	}
+	isRW := func(mbi *MemoryBasicInformation) bool {
+		p := mbi.Protect & 0xFF
+		return (p == 0x04 /*PAGE_READWRITE*/ || p == 0x40 /*PAGE_EXECUTE_READWRITE*/) && (mbi.Protect&pageGuard == 0)
+	}
+	var blocks []MemBlock
+	addr := arenaLow
+	end := arenaLow + guestBssHi
+	for addr < end {
+		var mbi MemoryBasicInformation
+		rr, _, _ := procVirtualQueryEx.Call(h, addr, uintptr(unsafe.Pointer(&mbi)), unsafe.Sizeof(mbi))
+		if rr == 0 {
+			break
+		}
+		b, sz := mbi.BaseAddress, mbi.RegionSize
+		if mbi.State == memCommit && isRW(&mbi) && b >= arenaLow && b < end && sz >= 4096 {
+			blocks = append(blocks, MemBlock{Base: b, Size: sz})
+		}
+		nxt := b + sz
+		if nxt > addr {
+			addr = nxt
+		} else {
+			addr += 0x1000
+		}
+	}
+	return blocks
+}
+
+// EdenBssSlot 主模块 .bss 全局持久变换槽（跨大传送、跨神庙进出地址永不销毁）。
+// 实机布局（BOTW 1.6.0）：
+//   +0x00..+0x0B  (X, Y, Z) 坐标（大世界或神庙本地中轴线）
+//   +0x0C..+0x17  3D 单位朝向向量 (fx, fy, fz)，模长≈1
+//   +0x18..+0x23  固定标志 (0.0, 1.0, 0.0)
+//   +0x24..+0x2B  双 FOV 弧度（常为 0.8727 = 50°，允许任意合法 FOV）
+type EdenBssSlot struct {
+	Addr uintptr
+	Pos  [3]float32
+}
+
+// FindEdenBssSlots 在主模块静态段缓冲中按结构签名扫描全局持久槽（全量通常仅命中 ~9 条）。
+func FindEdenBssSlots(buf []byte, base uintptr) []EdenBssSlot {
+	var out []EdenBssSlot
+	for i := 0; i+0x2C <= len(buf); i += 4 {
+		v18 := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x18:]))
+		v1c := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x1C:]))
+		v20 := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x20:]))
+		if v18 != 0 || v1c != 1.0 || v20 != 0 {
+			continue
+		}
+		fov1 := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x24:]))
+		fov2 := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x28:]))
+		if math.IsNaN(float64(fov1)) || math.IsNaN(float64(fov2)) || fov1 < 0.2 || fov1 > 2.0 || math.Abs(float64(fov1-1.0)) < 0.01 || math.Abs(float64(fov1-fov2)) > 0.001 {
+			continue
+		}
+		fx := float64(math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x0C:])))
+		fy := float64(math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x10:])))
+		fz := float64(math.Float32frombits(binary.LittleEndian.Uint32(buf[i+0x14:])))
+		n2 := fx*fx + fy*fy + fz*fz
+		if math.IsNaN(n2) || math.Abs(n2-1.0) > 0.02 {
+			continue
+		}
+		x := math.Float32frombits(binary.LittleEndian.Uint32(buf[i:]))
+		y := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+4:]))
+		z := math.Float32frombits(binary.LittleEndian.Uint32(buf[i+8:]))
+		if !ShrineCoordOK(x, y, z) {
+			continue
+		}
+		if math.Abs(float64(x)) > 7000 || math.Abs(float64(z)) > 7000 || y < -600 || y > 5000 {
+			continue
+		}
+		out = append(out, EdenBssSlot{
+			Addr: base + uintptr(i),
+			Pos:  [3]float32{x, y, z},
+		})
+	}
+	return out
+}
+
 // edenGameReady 判断游戏是否已加载进模拟器：存在大块（≥256MB）已提交可读写内存。
 // 用于区分"游戏没开或未加载完"与"游戏在跑但没装信标模组"，避免模组注入模式
 // 在启动阶段被误判为缺失模组而误回退。
@@ -420,8 +508,8 @@ func WorldCoordOK(x, y, z float32) bool {
 	if math.Abs(fx) < 10 && math.Abs(fz) < 10 && math.Abs(fy) < 5 {
 		return false
 	}
-	// ③ 排除轴上退化坐标（参数表特征：X≈0 / alt≈1）
-	if (x == 0 || z == 0) && math.Abs(fy-1.0) < 0.01 {
+	// ③ 排除轴上退化坐标（参数表特征：X==0 或 Z==0 且贴地低空 |y|<5）
+	if (x == 0 || z == 0) && math.Abs(fy) < 5.0 {
 		return false
 	}
 	// ④ 排除 (0, 0, Z) 或 (X, 0, 0) 等退化标志位向量（如骑乘/盾滑时外观槽被置为 (0, 0, Z)）

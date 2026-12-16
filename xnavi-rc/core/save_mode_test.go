@@ -142,3 +142,41 @@ func TestSaveAnchorsMasterNormalIsolation(t *testing.T) {
 		t.Fatalf("scenario 4 (forced master on normal-only dir): want empty, got %+v", anchors)
 	}
 }
+
+// TestSaveAnchorsUsesCaptionSaveTime 回归 Ryujinx 事务批量刷盘场景：
+// 槽 5 的文件 mtime 晚于槽 1（同秒顺序写盘），但 caption.sav 的官方 SaveTime
+// 显示槽 1 才是真正最新保存的槽位 → 必须选中槽 1，不受文件 mtime 干扰。
+func TestSaveAnchorsUsesCaptionSaveTime(t *testing.T) {
+	defer setSaveMode("auto")
+	setSaveMode("auto")
+
+	root := t.TempDir()
+	now := time.Now()
+	slot1 := filepath.Join(root, "1", "game_data.sav")
+	slot5 := filepath.Join(root, "5", "game_data.sav")
+
+	// 模拟 Ryujinx 顺序刷盘：slot5 的文件系统 mtime 晚 20ms
+	makeTestGameData(t, slot1, 322961, false, true, now)
+	makeTestGameData(t, slot5, 320157, false, true, now.Add(20*time.Millisecond))
+
+	writeCaption := func(gameDataPath string, saveUnix uint32) {
+		capPath := filepath.Join(filepath.Dir(gameDataPath), "caption.sav")
+		buf := make([]byte, 0x14)
+		binary.LittleEndian.PutUint32(buf[0:], 0x4730)
+		binary.LittleEndian.PutUint32(buf[0x0C:], captionSaveTimeHash)
+		binary.LittleEndian.PutUint32(buf[0x10:], saveUnix)
+		if err := os.WriteFile(capPath, buf, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// caption.sav 官方保存时间：slot1 是刚存的，slot5 是几天前的旧档
+	writeCaption(slot1, uint32(now.Unix()))
+	writeCaption(slot5, uint32(now.Add(-48*time.Hour).Unix()))
+
+	g := &gameBotw{}
+	plat := &savePlatform{name: "Ryujinx", roots: []string{root}}
+	anchors := g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != slot1 {
+		t.Fatalf("want slot1 (%s) via caption.sav SaveTime, got %+v", slot1, anchors)
+	}
+}

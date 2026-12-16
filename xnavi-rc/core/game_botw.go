@@ -375,8 +375,10 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 		//      ② Playtime>0（刚开局初始台地，还没过第一座神庙）；
 		//      ③ 极端兜底：该模式下第一个合法存档。
 		type saveCand struct {
-			path string
-			mod  time.Time
+			path     string
+			mod      time.Time // 文件系统 mtime（用于与 option.sav 比较）
+			saveTime time.Time // 官方排序时间：优先 caption.sav SaveTime，缺失时回落 mod
+			hasCap   bool
 		}
 		type parsedCand struct {
 			path   string
@@ -387,10 +389,23 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 		var cands []saveCand
 		for _, f := range files {
 			if fi, err := os.Stat(f); err == nil {
-				cands = append(cands, saveCand{f, fi.ModTime()})
+				st := fi.ModTime()
+				capT, hasCap := readCaptionSaveTime(f)
+				if hasCap {
+					st = capT
+				}
+				cands = append(cands, saveCand{path: f, mod: fi.ModTime(), saveTime: st, hasCap: hasCap})
 			}
 		}
-		sort.Slice(cands, func(i, j int) bool { return cands[i].mod.After(cands[j].mod) })
+		sort.Slice(cands, func(i, j int) bool {
+			if cands[i].hasCap && cands[j].hasCap && !cands[i].saveTime.Equal(cands[j].saveTime) {
+				return cands[i].saveTime.After(cands[j].saveTime)
+			}
+			if !cands[i].saveTime.Equal(cands[j].saveTime) {
+				return cands[i].saveTime.After(cands[j].saveTime)
+			}
+			return cands[i].mod.After(cands[j].mod)
+		})
 
 		var parsed []parsedCand
 		var newestPlayed *parsedCand
