@@ -243,13 +243,13 @@ var (
 // publishBeacon 发布信标坐标；场内局部坐标时改为锚定入口。
 func publishBeacon(b Beacon, source string) {
 	pos := [3]float32{b.X, b.Y, b.Z}
-	// 插件声明的状态（神庙/试炼）优先；坐标呈局部尺度时同样视为场内。
+	// 插件声明的状态（神庙/试炼）优先；坐标落入水平本地尺度且远离大世界位置时同样视为场内。
 	declared := b.State == stShrine || b.State == stTrial
-	local := isShrineScale(pos)
+	local := isShrineBox(pos)
 	// 与最后已知世界坐标相距足够远才算"尺度突变"，避免大世界原点附近的
-	// 玩家被误判进场内。
+	// 玩家被误判进场内；同时排除恰好放在原点盒内的传送标注器。
 	far := beaconHasWorld && dist3(beaconWorldPos, pos) > 150
-	inTrial := declared || (local && far)
+	inTrial := declared || (local && far && !isWarpMarkerHit(pos))
 
 	// 已在场内时，只有回到明确的世界尺度才退出，避免切换场景的过渡帧把
 	// 局部坐标当成世界坐标发布出去。

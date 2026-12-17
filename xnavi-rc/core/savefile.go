@@ -26,9 +26,9 @@ const (
 	playerPositionHash   = 0xA40BA103         // PLAYER_POSITION
 	playtimeHash         = 0x73C29681         // PlayTime
 	korokCounterHash     = 0x8A94E07A         // HiddenKorok_Number
-	hardModeEnabledHash  = 0xE51256E2         // AoC_HardMode_Enabled (game_data.sav)
+	hardModeEnabledHash  = 0xE51256E2         // AoC_HardMode_Enabled (caption.sav)
 	lastPlayHardModeHash = 0x63AC9976         // IsLastPlayHardMode (option.sav)
-	captionSaveTimeHash  = 0x0BA7CF40         // SaveTime (caption.sav, Unix 秒级时间戳)
+	captionSaveTimeHash  = 0x0BA7CF40         // SaveTime (caption.sav, 本地墙钟秒级时间戳)
 	botwTitleID          = "01007EF00011E000" // BOTW Switch 标题 ID（Eden 存档根过滤用）
 )
 
@@ -74,13 +74,25 @@ type SaveAnchor struct {
 	Pos        [3]float32 // (X, alt, Z) 内存序
 }
 
-// readCaptionSaveTime 读取同目录 caption.sav 中 BOTW 官方写入的 SaveTime（0x0BA7CF40，Unix 秒）。
-// 这是游戏读档界面排序的唯一真源，可彻底免疫 Ryujinx 事务提交把 0~5 槽 mtime 全部刷成同一秒的问题。
-func readCaptionSaveTime(gameDataPath string) (time.Time, bool) {
+// captionMeta 同目录 caption.sav 中 BOTW 官方写入的元数据。
+// 实机字节验证（2026-12-17 Savage Wind）：
+//   - SaveTime（0x0BA7CF40）存的是本地墙钟秒（如 UTC+8 比文件 mtime 快 +28800s），
+//     仅可与另一份 caption.sav 的 SaveTime 同口径比较，严禁与文件 mtime 跨口径混排；
+//   - AoC_HardMode_Enabled（0xE51256E2）仅存在于 caption.sav（普通=0 / 大师=1），不在 game_data.sav 中。
+type captionMeta struct {
+	saveTime time.Time
+	hasTime  bool
+	hardMode bool
+	hasHard  bool
+}
+
+// readCaptionMeta 一次读取同目录 caption.sav 的 SaveTime 与 AoC_HardMode_Enabled。
+func readCaptionMeta(gameDataPath string) captionMeta {
+	var m captionMeta
 	capPath := filepath.Join(filepath.Dir(gameDataPath), "caption.sav")
 	data, err := readFileShared(capPath)
 	if err != nil || len(data) < 0x14 {
-		return time.Time{}, false
+		return m
 	}
 	little := detectEndian(data)
 	u32 := binary.BigEndian.Uint32
@@ -88,21 +100,38 @@ func readCaptionSaveTime(gameDataPath string) (time.Time, bool) {
 		u32 = binary.LittleEndian.Uint32
 	}
 	for o := 0x0C; o+8 <= len(data); o += 8 {
-		if u32(data[o:]) == captionSaveTimeHash {
-			ts := u32(data[o+4:])
-			if ts == 0 {
-				return time.Time{}, false
+		switch u32(data[o:]) {
+		case captionSaveTimeHash:
+			if ts := u32(data[o+4:]); ts != 0 {
+				m.saveTime = time.Unix(int64(ts), 0)
+				m.hasTime = true
 			}
-			return time.Unix(int64(ts), 0), true
+		case hardModeEnabledHash:
+			m.hardMode = u32(data[o+4:]) != 0
+			m.hasHard = true
+		}
+		if m.hasTime && m.hasHard {
+			break
 		}
 	}
-	return time.Time{}, false
+	return m
 }
 
-// isHardModeSave 判断单个 game_data.sav 是否为大师模式存档：
-// 优先读存档内 AoC_HardMode_Enabled 标志（最权威，不依赖目录结构），
-// 缺失时兜底看父槽位目录名（BOTW 固定 0~5 为普通模式，6~7 为大师模式）。
+// readCaptionSaveTime 读取同目录 caption.sav 中 BOTW 官方写入的 SaveTime（0x0BA7CF40）。
+// 这是游戏读档界面排序的唯一真源，可彻底免疫 Ryujinx 事务提交把 0~5 槽 mtime 全部刷成同一秒的问题。
+func readCaptionSaveTime(gameDataPath string) (time.Time, bool) {
+	m := readCaptionMeta(gameDataPath)
+	return m.saveTime, m.hasTime
+}
+
+// isHardModeSave 判断单个存档槽位是否为大师模式：
+//  1. 优先读同目录 caption.sav 中的 AoC_HardMode_Enabled（0xE51256E2，实机真源，不依赖目录名）；
+//  2. 其次兼容 entries 中可能出现的同 hash（老单测/特殊导出）；
+//  3. 缺失时兜底看父槽位目录名（BOTW 固定 0~5 为普通模式，6~7 为大师模式）。
 func isHardModeSave(path string, entries map[uint32]uint32) bool {
+	if m := readCaptionMeta(path); m.hasHard {
+		return m.hardMode
+	}
 	if v, ok := entries[hardModeEnabledHash]; ok {
 		return v != 0
 	}

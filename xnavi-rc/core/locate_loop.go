@@ -250,11 +250,11 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 			readFail = 0
 			holdLogged = false
 			cur := d
-			isShrineLocal := isShrineScale(cur)
+			inShrineBox := isShrineBox(cur)
 
-			// 4. 神庙进出（所有平台一致）
+			// 4. 神庙进出（所有平台一致：纯水平尺度 + 单拍跳变 >100m，不限海拔 Y）
 			if shrineMode {
-				if !isShrineLocal || (hasShrineEntr && dist3(cur, shrineEntr) < 35.0) {
+				if !inShrineBox {
 					shrineMode = false
 					hasShrineEntr = false
 					logInfo("%s 角色离开试炼场 -> 恢复大世界追踪 (%.1f, %.1f, %.1f) / left shrine",
@@ -269,7 +269,7 @@ func runLocateLoop(ctx context.Context, stop <-chan struct{}, rescan <-chan *Res
 				}
 				continue
 			}
-			if isShrineLocal && hasPrev && !isShrineScale(prev) && dist3(cur, prev) > 100.0 {
+			if inShrineBox && hasPrev && !isShrineBox(prev) && dist3(cur, prev) > 100.0 && !isWarpMarkerHit(cur) {
 				shrineMode = true
 				shrineEntr = prev
 				hasShrineEntr = true

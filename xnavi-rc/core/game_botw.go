@@ -398,10 +398,10 @@ func (g *gameBotw) SaveAnchors(p Platform) []*SaveAnchor {
 			}
 		}
 		sort.Slice(cands, func(i, j int) bool {
+			// caption.sav SaveTime 为本地墙钟秒（UTC+8 比文件 mtime 快 +28800s），
+			// 仅当双方均具备 caption.sav 时同口径比较 saveTime；任一方缺失时统一回落文件 mod（UTC），
+			// 防止误删/替换导致缺 caption.sav 的新槽被旧槽压死 8 小时。
 			if cands[i].hasCap && cands[j].hasCap && !cands[i].saveTime.Equal(cands[j].saveTime) {
-				return cands[i].saveTime.After(cands[j].saveTime)
-			}
-			if !cands[i].saveTime.Equal(cands[j].saveTime) {
 				return cands[i].saveTime.After(cands[j].saveTime)
 			}
 			return cands[i].mod.After(cands[j].mod)

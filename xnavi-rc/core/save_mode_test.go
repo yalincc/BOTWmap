@@ -180,3 +180,91 @@ func TestSaveAnchorsUsesCaptionSaveTime(t *testing.T) {
 		t.Fatalf("want slot1 (%s) via caption.sav SaveTime, got %+v", slot1, anchors)
 	}
 }
+
+// TestCaptionHardModeOverridesSlotName 回归 Debug 54#（实机字节铁证）：
+// 真实 BOTW 存档中 AoC_HardMode_Enabled(0xE51256E2) 在 caption.sav 而不在 game_data.sav。
+// 即使目录名不是 "6"/"7"（如用户手改为 "07"），也必须凭 caption.sav 正确识别为大师模式。
+func TestCaptionHardModeOverridesSlotName(t *testing.T) {
+	root := t.TempDir()
+	now := time.Now()
+	slot07 := filepath.Join(root, "07", "game_data.sav")
+
+	// 构造不含 0xE51256E2 的真实 game_data.sav
+	if err := os.MkdirAll(filepath.Dir(slot07), 0755); err != nil {
+		t.Fatal(err)
+	}
+	var buf []byte
+	putU32 := func(v uint32) {
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], v)
+		buf = append(buf, b[:]...)
+	}
+	putU32(0x471E)
+	putU32(0xFFFFFFFF)
+	putU32(1)
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(1000))
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(200))
+	putU32(playerPositionHash)
+	putU32(math.Float32bits(1500))
+	putU32(playtimeHash)
+	putU32(1200)
+	if err := os.WriteFile(slot07, buf, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 同目录 caption.sav 写入 SaveTime + AoC_HardMode_Enabled=1
+	capPath := filepath.Join(filepath.Dir(slot07), "caption.sav")
+	capBuf := make([]byte, 0x1C)
+	binary.LittleEndian.PutUint32(capBuf[0:], 0x4730)
+	binary.LittleEndian.PutUint32(capBuf[0x0C:], captionSaveTimeHash)
+	binary.LittleEndian.PutUint32(capBuf[0x10:], uint32(now.Unix()+28800))
+	binary.LittleEndian.PutUint32(capBuf[0x14:], hardModeEnabledHash)
+	binary.LittleEndian.PutUint32(capBuf[0x18:], 1)
+	if err := os.WriteFile(capPath, capBuf, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, anchor := parseGameData(slot07)
+	if anchor == nil || !anchor.HardMode {
+		t.Fatalf("slot 07 with caption AoC_HardMode_Enabled=1 should be HardMode=true, got %+v", anchor)
+	}
+}
+
+// TestSaveAnchorsNoCrossTimezoneMix 回归 Debug 54#（+28800s 跨口径混排）：
+// 槽 6 为 10 分钟前的旧手动档且有 caption.sav（UTC+8 墙钟秒比 UTC mtime 快 +28800s），
+// 槽 7 为刚写入的新自动档但缺失 caption.sav → 必须退回同口径 mtime 比较选中槽 7，
+// 绝不可被槽 6 的 +8 小时 SaveTime 压死。
+func TestSaveAnchorsNoCrossTimezoneMix(t *testing.T) {
+	defer setSaveMode("auto")
+	setSaveMode("auto")
+
+	root := t.TempDir()
+	now := time.Now()
+	slot6 := filepath.Join(root, "6", "game_data.sav")
+	slot7 := filepath.Join(root, "7", "game_data.sav")
+
+	oldT := now.Add(-10 * time.Minute)
+	makeTestGameData(t, slot6, 1000, true, true, oldT)
+	makeTestGameData(t, slot7, 1600, true, true, now)
+
+	// 仅槽 6 有 caption.sav，且 SaveTime 按真实 BOTW 存 UTC+8 墙钟秒（+28800s）
+	cap6 := filepath.Join(filepath.Dir(slot6), "caption.sav")
+	buf := make([]byte, 0x1C)
+	binary.LittleEndian.PutUint32(buf[0:], 0x4730)
+	binary.LittleEndian.PutUint32(buf[0x0C:], captionSaveTimeHash)
+	binary.LittleEndian.PutUint32(buf[0x10:], uint32(oldT.Unix()+28800))
+	binary.LittleEndian.PutUint32(buf[0x14:], hardModeEnabledHash)
+	binary.LittleEndian.PutUint32(buf[0x18:], 1)
+	if err := os.WriteFile(cap6, buf, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &gameBotw{}
+	plat := &savePlatform{name: "Savage Wind", roots: []string{root}}
+	anchors := g.SaveAnchors(plat)
+	if len(anchors) != 1 || anchors[0].Path != slot7 {
+		t.Fatalf("want newer slot7 (%s) via same-scale mtime fallback, got %+v", slot7, anchors)
+	}
+}

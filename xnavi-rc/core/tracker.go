@@ -132,15 +132,33 @@ func dist3(a, b [3]float32) float32 {
 	return float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
 }
 
-// isShrineScale 严格的神庙试炼场地下本地尺度判定。
-// 物理核心判据：
-//  1. 垂直海拔：海拔 Y < 50m（海拉鲁平原中心大世界地面海拔普遍在 Y=100m~138m，平原之塔 Y≈250m，
-//     大世界原点周边地表绝无可能 Y<50m；神庙试炼场地板恒在 Y∈[-10m, 45m] 处于地下空间）；
-//  2. 水平范围：|X| < 300m && |Z| < 300m（涵盖 DLC 罗塔·奇格尔神庙 Z=108.9m 等超长长廊神庙及剑之试炼大厅）。
-func isShrineScale(pos [3]float32) bool {
-	return float64(pos[1]) < 50.0 &&
-		math.Abs(float64(pos[0])) < 300.0 &&
+// isShrineBox 神庙/试炼场水平本地尺度判定（|X| < 300m && |Z| < 300m，不限海拔 Y）。
+// 物理依据：全海拉鲁 158 个官方传送点在 |X|<500, |Z|<500 内数量为 0，
+// 且多层/升降型神庙（如达科·塔瓦神庙实测 Y=131.5m）内部海拔可远超 50m；
+// 运行时配合“上一拍在盒外 + 单拍跳变 >100m”可覆盖全部神庙且不误伤海拉鲁中心步行。
+func isShrineBox(pos [3]float32) bool {
+	return math.Abs(float64(pos[0])) < 300.0 &&
 		math.Abs(float64(pos[2])) < 300.0
+}
+
+// isShrineScale 严格低空神庙尺度判定（Y < 50m 且在 isShrineBox 内）。
+// 仅用于无前值上下文的场景（冷启动猜测是否在神庙内、Cemu L0 杂块小浮点降权），
+// 避免在海拉鲁平原中心（地表 Y≈100m~138m）冷启动时误判；运行时进出庙一律用 isShrineBox。
+func isShrineScale(pos [3]float32) bool {
+	return float64(pos[1]) < 50.0 && isShrineBox(pos)
+}
+
+// isWarpMarkerHit 坐标是否命中存档中的 DLC 传送标注器（5m 内），
+// 用于排除玩家恰好把传送标注器放在海拉鲁中心 |X|<300, |Z|<300 内的极少数情况。
+func isWarpMarkerHit(pos [3]float32) bool {
+	if progress == nil {
+		return false
+	}
+	progress.mu.RLock()
+	ok := progress.ok
+	marker := progress.warpMarker
+	progress.mu.RUnlock()
+	return ok && marker != ([3]float32{}) && dist3(pos, marker) <= 5.0
 }
 
 // formatDestName 识别传送或神庙位置对应的地标名称。
