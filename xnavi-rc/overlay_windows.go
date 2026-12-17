@@ -38,6 +38,10 @@ var (
 	ovProcAdjustWindowRectEx       = ovUser32.NewProc("AdjustWindowRectEx")
 	ovProcSetWindowPos             = ovUser32.NewProc("SetWindowPos")
 	ovProcShowWindow               = ovUser32.NewProc("ShowWindow")
+	ovProcIsWindowVisible          = ovUser32.NewProc("IsWindowVisible")
+	ovProcGetWindow                = ovUser32.NewProc("GetWindow")
+	ovProcSetTimer                 = ovUser32.NewProc("SetTimer")
+	ovProcKillTimer                = ovUser32.NewProc("KillTimer")
 	ovProcGetWindowLongPtrW          = ovUser32.NewProc("GetWindowLongPtrW")
 	ovProcSetWindowLongPtrW          = ovUser32.NewProc("SetWindowLongPtrW")
 	ovProcSetLayeredWindowAttributes = ovUser32.NewProc("SetLayeredWindowAttributes")
@@ -70,6 +74,7 @@ const (
 	ovWSExToolWindow  = uintptr(0x00000080)
 	ovWSExLayered     = uintptr(0x00080000)
 	ovWSExTransparent = uintptr(0x00000020)
+	ovWSExNoActivate  = uintptr(0x08000000)
 
 	ovHWNDTopmost      = ^uintptr(0) // -1
 	ovSWPNoSize        = 0x0001
@@ -85,7 +90,11 @@ const (
 	ovWMClose      = 0x0010
 	ovWMDestroy    = 0x0002
 	ovWMQuit       = 0x0012
+	ovWMTimer      = 0x0113
 	ovWMHotkey     = 0x0312
+	ovGWHwndPrev     = uintptr(3)
+	ovTopmostTimerID = uintptr(1)
+	ovTopmostTickMs  = uintptr(500)
 	ovWMApplyState  = 0x8001 // WM_APP + 1
 	ovWMSetBounds   = 0x8002 // WM_APP + 2
 	ovWMNavigate    = 0x8003 // WM_APP + 3
@@ -176,6 +185,20 @@ func isWindowAlive(hwnd uintptr) bool {
 	}
 	r, _, _ := ovProcIsWindow.Call(hwnd)
 	return r != 0
+}
+
+// ensureTopmostIfCovered 检查浮窗上方是否存在其他可见窗口（如无边框全屏游戏切前台被 DWM 提权），
+// 仅当确实被压住时重新置顶，平时零操作、不闪屏、不抢焦点。
+func ensureTopmostIfCovered(hwnd uintptr) {
+	if vis, _, _ := ovProcIsWindowVisible.Call(hwnd); vis == 0 {
+		return
+	}
+	for prev, _, _ := ovProcGetWindow.Call(hwnd, ovGWHwndPrev); prev != 0; prev, _, _ = ovProcGetWindow.Call(prev, ovGWHwndPrev) {
+		if vis, _, _ := ovProcIsWindowVisible.Call(prev); vis != 0 {
+			_, _, _ = ovProcSetWindowPos.Call(hwnd, ovHWNDTopmost, 0, 0, 0, 0, ovSWPNoMove|ovSWPNoSize|ovSWPNoActivate)
+			return
+		}
+	}
 }
 
 func getClientScreenRect(hwnd uintptr) (winRect, bool) {
@@ -324,6 +347,13 @@ func (m *overlayManager) handleMsg(hwnd uintptr, msg uint32, wparam, lparam uint
 		}
 		return true, 0
 
+	case ovWMTimer:
+		if wparam == ovTopmostTimerID {
+			ensureTopmostIfCovered(hwnd)
+			return true, 0
+		}
+		return false, 0
+
 	case ovWMClose:
 		m.mu.Lock()
 		m.saveClientBoundsLocked(hwnd)
@@ -332,6 +362,7 @@ func (m *overlayManager) handleMsg(hwnd uintptr, msg uint32, wparam, lparam uint
 		return true, 0
 
 	case ovWMDestroy:
+		_, _, _ = ovProcKillTimer.Call(hwnd, ovTopmostTimerID)
 		m.mu.Lock()
 		ch := m.chromium
 		m.chromium = nil
@@ -422,6 +453,9 @@ func (m *overlayManager) applyStateOnUIThread(hwnd uintptr) {
 	}
 
 	ex := ovWSExTopmost | ovWSExToolWindow
+	if locked {
+		ex |= ovWSExNoActivate
+	}
 	wantLayered := opacity < 100 || (locked && clickThrough)
 	if wantLayered {
 		ex |= ovWSExLayered
@@ -597,7 +631,7 @@ func (m *overlayManager) Open(a *App) OverlayStatus {
 
 		hInst, _, _ := ovProcGetModuleHandleW.Call(0)
 		title := syscall.StringToUTF16Ptr("BOTWmap 小地图浮窗")
-		exStyle := ovWSExTopmost | ovWSExToolWindow
+		exStyle := ovWSExTopmost | ovWSExToolWindow | ovWSExNoActivate
 		if cfg.Opacity < 100 || cfg.ClickThrough {
 			exStyle |= ovWSExLayered
 		}
@@ -676,6 +710,7 @@ func (m *overlayManager) Open(a *App) OverlayStatus {
 
 		_, _, _ = ovProcShowWindow.Call(hwnd, ovSWShowNoActivate)
 		_, _, _ = ovProcSetWindowPos.Call(hwnd, ovHWNDTopmost, 0, 0, 0, 0, ovSWPNoMove|ovSWPNoSize|ovSWPNoActivate|ovSWPFrameChanged)
+		_, _, _ = ovProcSetTimer.Call(hwnd, ovTopmostTimerID, ovTopmostTickMs, 0)
 		m.applyShapeRgnOnUIThread(hwnd, true, cfg.Shape, ch)
 
 		ready <- struct {
