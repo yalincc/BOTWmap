@@ -20,6 +20,19 @@
 
 ---
 
+## [xnavi v4.1.4] - 2026-12-17 高海拔神庙锚定、大师档识别与浮窗置顶优化
+
+> **摘要（Release 正文用这几条）**
+> - 修复多层与高海拔神庙进出定位偏移到海拉鲁中心
+> - 修复大师档模式识别与缺表时自动存档不同步问题
+> - 优化小地图浮窗无边框全屏置顶，并在 FAQ 补充设置指南
+
+- **高海拔神庙进出锚定修复（Debug #53）**：`tracker.go` 拆分 `isShrineBox`（`|X|<300 && |Z|<300`，不限海拔）专用于运行时进出神庙，原 `isShrineScale`（`Y<50`）仅留给无前值冷启动与 Cemu L0 杂块筛选；`locate_loop.go` 撤回 35m 冗余出庙补丁并同步排除原点盒内 DLC 传送标注器，`beacon.go` 同步改用 `isShrineBox`，彻底解决达科·塔瓦等立体多层神庙（实测 `Y=131.5m`）进出偏移至海拉鲁中心。
+- **大师档识别与同口径选档修复（Debug #54）**：实机字节验证 `AoC_HardMode_Enabled`（`0xE51256E2`）位于 `caption.sav` 而非 `game_data.sav`，且 `SaveTime` 存本地墙钟秒（UTC+8 比文件 `mtime` 快 `+28800s`）；`savefile.go` 新增 `readCaptionMeta` 优先读取 `caption.sav` 官方大师标志，`game_botw.go` 改为仅双方均具备 `caption.sav` 时比较 `SaveTime`、任一方缺失则回落同口径文件 `mtime`，消除缺 `caption.sav` 时新自动存档被压死 8 小时。
+- **浮窗无边框全屏置顶优化与 FAQ（Debug #55）**：`overlay_windows.go` 锁定态补充 `WS_EX_NOACTIVATE` 并新增 500ms 轻量 Z-order 置顶保活（仅被可见窗口压住时重顶，不闪屏、不抢焦点）；`xnavi-rc/docs/FAQ.txt` 补充 N 卡 Vulkan 无边框全屏置顶设置指南（NVIDIA 控制面板将「Vulkan/OpenGL 现行方法」设为「优先在 DXGI 交换链上分层」）。
+
+---
+
 ## [BOTWmap v1.9.0] - 2026-12-16 声之记忆（125 条）独立模块上线
 
 > **摘要（Release 正文用这几条）**
