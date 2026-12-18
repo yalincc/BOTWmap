@@ -1,14 +1,12 @@
 {
   "schema": 1,
-  "generated": "2026-12-17T17:37:10+0800",
+  "generated": "2026-12-18T12:34:37+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.1.4",
-    "build": "66a2edb1",
+    "version": "v4.1.5",
+    "build": "83e65edc",
     "notes": [
-      "修复多层与高海拔神庙进出定位偏移到海拉鲁中心",
-      "修复大师档模式识别与缺表时自动存档不同步问题",
-      "优化小地图浮窗无边框全屏置顶，并在 FAQ 补充设置指南"
+      "优化置顶小窗"
     ],
     "files": [
       {
@@ -28,7 +26,7 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "d230f4c5226b44df5d84324bac76ac0bebf53c2ea731dc48968f9d8ca550acf1",
+        "h": "42e5fc55f63066c5e44bffb8504a9089b350a3f4528da102b8fe99c8a6b06040",
         "s": 8278016
       },
       {
@@ -38,7 +36,7 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "98767e100520f32665bf6db363bac04f64e35813502d36ac2923d968054dc898",
+        "h": "6244a5cf4d9caff4fb767df2a00209da05491723ab3d2857a476388d80a4f2c7",
         "s": 13039104
       }
     ],

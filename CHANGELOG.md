@@ -20,6 +20,15 @@
 
 ---
 
+## [xnavi v4.1.5] - 2026-12-18 优化置顶小窗
+
+> **摘要（Release 正文用这几条）**
+> - 优化置顶小窗
+
+- **消除浮窗定时置顶误触发（Low 帧卡顿修复）**：`overlay_windows.go` `ensureTopmostIfCovered()` 新增两道过滤——跳过同为 `WS_EX_TOPMOST` 的系统辅助窗（如 Win10/11 常驻 `1×1` 的 `ThumbnailDeviceHelperWnd`）及与浮窗矩形不相交的窗口，避免每 500ms 误触发 `SetWindowPos` 扰动 DWM 合成器，彻底消除无边框全屏下的规律性 1% Low 帧掉帧。
+
+---
+
 ## [xnavi v4.1.4] - 2026-12-17 高海拔神庙锚定、大师档识别与浮窗置顶优化
 
 > **摘要（Release 正文用这几条）**
