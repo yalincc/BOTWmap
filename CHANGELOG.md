@@ -20,6 +20,15 @@
 
 ---
 
+## [BOTWmap v1.9.1] - 2026-12-18 优化离线地图连接逻辑
+
+> **摘要（Release 正文用这几条）**
+> - 优化离线地图连接逻辑
+
+- **离线页统一走同源连接**：`app/js/live.js` 将 `LIVE_MIRROR` 判定由「非 `127.0.0.1/localhost` 的 HTTP」改为 `location.pathname.indexOf('/botw/') === 0`（对齐 TOTKmap），凡由 xnavi 静态托管的 `/botw/` 离线页一律直接使用同源 `location.origin`，跳过 5 端口探测。
+
+---
+
 ## [xnavi v4.1.5] - 2026-12-18 优化置顶小窗
 
 > **摘要（Release 正文用这几条）**

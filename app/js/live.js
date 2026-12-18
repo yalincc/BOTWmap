@@ -16,11 +16,10 @@
 'use strict';
 
 // 本地追踪服务地址（v3.2.2 端口自愈 + 多端口发现，PLAN-PORT-FAILOVER）：
-//   页面由 PC 以 http 提供（手机/iPad 局域网镜像）→ 用同源 location.origin，
-//   规避浏览器对 https 页面连 http/ws 局域网地址的混合内容 + PNA/LNA 限制；
-//   其余场景（PC 本机开 https 公网站 / localhost）→ 在 127.0.0.1 的 8766~8770 中
-//   发现 xnavi（xnavi 独占绑定五端口，8766 被占时自动落后端口，见 discoverLiveAPI）。
-const LIVE_MIRROR = (location.protocol === 'http:' && !/^(127\.0\.0\.1|localhost)$/.test(location.hostname));
+//   凡由 xnavi 静态托管的 /botw/ 离线页（PC 本机 127.0.0.1 / 手机局域网 / HTTPS 隧道）
+//   一律直接用同源 location.origin（跳过 5 端口盲扫，对齐 TOTKmap）；
+//   其余场景（在线公网站）→ 在 127.0.0.1 的 8766~8770 中发现 xnavi（见 discoverLiveAPI）。
+const LIVE_MIRROR = (location.pathname.indexOf('/botw/') === 0);
 let LIVE_API = LIVE_MIRROR ? location.origin : 'http://127.0.0.1:8766';
 
 const LIVE = (() => {

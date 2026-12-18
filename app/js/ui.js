@@ -869,9 +869,19 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.0';
+  const APP_VERSION = '1.9.1';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.1',
+      date: '2026-12-18',
+      zh: [
+        '优化离线地图连接逻辑'
+      ],
+      en: [
+        'Improved offline map connection logic'
+      ]
+    },
     {
       ver: 'v1.9.0',
       date: '2026-12-16',

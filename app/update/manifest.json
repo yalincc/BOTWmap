@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-18T12:34:37+0800",
+  "generated": "2026-12-18T12:50:29+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -44,12 +44,10 @@
     "bytes": 21564108
   },
   "map": {
-    "version": "v1.9.0",
-    "build": "d490f2ca",
+    "version": "v1.9.1",
+    "build": "79321cd0",
     "notes": [
-      "新增声之记忆 125 条（塞尔达日配原声 + 官方简中台词）",
-      "支持实机跑图接近自动共鸣播报、地图标点与一键导航",
-      "底栏新增独立声之记忆设置浮窗，PC 与手机双端适配"
+      "优化离线地图连接逻辑"
     ],
     "files": [
       {
@@ -5384,7 +5382,7 @@
       },
       {
         "p": "index.html",
-        "h": "69799faede398e46b1d86af8c65f23ebd344187d25a397ddd1b1a291cb195d8d",
+        "h": "959d1a8c49ded9c36f33653f38177e644bc3f76117999e2dbc7978dc2fd53987",
         "s": 29795
       },
       {
@@ -5449,8 +5447,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "70947b364708b928c22baa06eb25e2f437f7b107909d8194a001edf5ee4bfb26",
-        "s": 85292
+        "h": "f673baa3f8aa057a0d142bb8f89e3f869b4bc901c2489ececadcbd950e3f241b",
+        "s": 85152
       },
       {
         "p": "js/main.js",
@@ -5524,8 +5522,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "59f8e839d5b2aab1eed948840469c713088c78e3fce93cf43e5594d2ee465546",
-        "s": 128837
+        "h": "e5968cde77a7198ff683c51599eec19c47ad3641bf76790ca8ae8b2fcc612001",
+        "s": 129027
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6914,7 +6912,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19369876,
+    "bytes": 19369926,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
