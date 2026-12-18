@@ -187,17 +187,35 @@ func isWindowAlive(hwnd uintptr) bool {
 	return r != 0
 }
 
-// ensureTopmostIfCovered 检查浮窗上方是否存在其他可见窗口（如无边框全屏游戏切前台被 DWM 提权），
-// 仅当确实被压住时重新置顶，平时零操作、不闪屏、不抢焦点。
+// ensureTopmostIfCovered 检查浮窗上方是否存在真正压住自己的普通可见窗口
+// （如无边框全屏游戏切前台被 DWM 提权），仅在确实被压住时重新置顶。
+// 必须跳过其他 WS_EX_TOPMOST 系统窗（如 Win10/11 常驻的 1x1 ThumbnailDeviceHelperWnd）
+// 及与浮窗矩形不相交的窗口，否则会每 500ms 必然误触发 SetWindowPos 扰动 DWM、拖垮游戏 1% Low 帧。
 func ensureTopmostIfCovered(hwnd uintptr) {
 	if vis, _, _ := ovProcIsWindowVisible.Call(hwnd); vis == 0 {
 		return
 	}
+	var ovRc winRect
+	if r, _, _ := ovProcGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&ovRc))); r == 0 {
+		return
+	}
 	for prev, _, _ := ovProcGetWindow.Call(hwnd, ovGWHwndPrev); prev != 0; prev, _, _ = ovProcGetWindow.Call(prev, ovGWHwndPrev) {
-		if vis, _, _ := ovProcIsWindowVisible.Call(prev); vis != 0 {
-			_, _, _ = ovProcSetWindowPos.Call(hwnd, ovHWNDTopmost, 0, 0, 0, 0, ovSWPNoMove|ovSWPNoSize|ovSWPNoActivate)
-			return
+		if vis, _, _ := ovProcIsWindowVisible.Call(prev); vis == 0 {
+			continue
 		}
+		ex, _, _ := ovProcGetWindowLongPtrW.Call(prev, ovGWLExStyle)
+		if ex&ovWSExTopmost != 0 {
+			continue
+		}
+		var rc winRect
+		if r, _, _ := ovProcGetWindowRect.Call(prev, uintptr(unsafe.Pointer(&rc))); r == 0 {
+			continue
+		}
+		if rc.Right <= ovRc.Left || rc.Left >= ovRc.Right || rc.Bottom <= ovRc.Top || rc.Top >= ovRc.Bottom {
+			continue
+		}
+		_, _, _ = ovProcSetWindowPos.Call(hwnd, ovHWNDTopmost, 0, 0, 0, 0, ovSWPNoMove|ovSWPNoSize|ovSWPNoActivate)
+		return
 	}
 }
 
