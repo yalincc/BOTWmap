@@ -887,9 +887,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.1';
+  const APP_VERSION = '1.9.2';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.2',
+      date: '2026-12-19',
+      zh: [
+        '新增设置「游戏模式」单选，分离大师与普通模式',
+        '修复大师模式世界等级与怪物位阶整体少算一档',
+        '同步地图 4 族黄金怪与人马，拆分「天空八爪怪」独立分类'
+      ],
+      en: [
+        'Added Game Mode toggle (Normal / Master Mode), separating both rule sets',
+        'Fixed Master Mode world level and enemy tiers being off by one rank',
+        'Synced Golden enemies and Lynels on the map; split Sky Octorok into its own category'
+      ]
+    },
     {
       ver: 'v1.9.1',
       date: '2026-12-18',

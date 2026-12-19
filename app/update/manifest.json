@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-18T12:50:29+0800",
+  "generated": "2026-12-19T16:24:12+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -44,10 +44,12 @@
     "bytes": 21564108
   },
   "map": {
-    "version": "v1.9.1",
-    "build": "79321cd0",
+    "version": "v1.9.2",
+    "build": "597c840f",
     "notes": [
-      "优化离线地图连接逻辑"
+      "新增设置「游戏模式」单选，分离大师与普通模式",
+      "修复大师模式世界等级与怪物位阶整体少算一档",
+      "同步地图 4 族黄金怪与人马，拆分「天空八爪怪」独立分类"
     ],
     "files": [
       {
@@ -5382,8 +5384,8 @@
       },
       {
         "p": "index.html",
-        "h": "959d1a8c49ded9c36f33653f38177e644bc3f76117999e2dbc7978dc2fd53987",
-        "s": 29795
+        "h": "c2897b05b3c54b5fb0c8b57694b2f99e8128849a1663f6f3d86ccf4c69a8db82",
+        "s": 30116
       },
       {
         "p": "js/adv-settings.js",
@@ -5402,8 +5404,8 @@
       },
       {
         "p": "js/chest.js",
-        "h": "4e010dea7a7d33093626ad3e18f37cf044a28aa2ecf4116c378711dc4a2748c3",
-        "s": 48761
+        "h": "3941208f54c8d92f5f0b0c855bced132a0e3db59f5719f6f0dc960ca06986c80",
+        "s": 49806
       },
       {
         "p": "js/data.js",
@@ -5422,8 +5424,8 @@
       },
       {
         "p": "js/enemy-tiers.js",
-        "h": "9ed83a5ce84f9aecb1ed29445bb6f521e7722ffe66f9daf3ef13040a6e2b6171",
-        "s": 21950
+        "h": "624da39c29821cb15d4b1442cc4abb2eb449815c489a44fb071c6770d32bf792",
+        "s": 29739
       },
       {
         "p": "js/equip.js",
@@ -5447,8 +5449,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "f673baa3f8aa057a0d142bb8f89e3f869b4bc901c2489ececadcbd950e3f241b",
-        "s": 85152
+        "h": "b969e0f61fea4cac93900d40128b956542456b6ccd2fb15445408bea3639dff4",
+        "s": 85171
       },
       {
         "p": "js/main.js",
@@ -5457,8 +5459,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "e6019a339c05025881561ee728067664cfa3f96e69a215a8a49bd391049bc4f9",
-        "s": 104063
+        "h": "1e211dbdc214941fadc7798bd9befe6b9c7181bdbc09593b3dcc5ce9a48c8e65",
+        "s": 104197
       },
       {
         "p": "js/materials.js",
@@ -5507,8 +5509,8 @@
       },
       {
         "p": "js/save_upload.js",
-        "h": "c12a6adfaf7314b07e2bdab552913d1337491d443748a51d5341b0125bc54c28",
-        "s": 36263
+        "h": "6fcbba41370d716c810da8bb617f9f3202ee599f8bbbd2df94f198654590f278",
+        "s": 37033
       },
       {
         "p": "js/spot-mark.js",
@@ -5522,8 +5524,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "e5968cde77a7198ff683c51599eec19c47ad3641bf76790ca8ae8b2fcc612001",
-        "s": 129027
+        "h": "c80567015639c931609eb6e6029a2469718c202540d7b61acf9a4931b0792d28",
+        "s": 130744
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6912,7 +6914,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19369926,
+    "bytes": 19381721,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
