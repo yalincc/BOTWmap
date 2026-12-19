@@ -426,10 +426,11 @@ const SAVE_UPLOAD = (() => {
       return;
     }
 
-    /* P3：世界档位计算（官方缩放算法）与徽标展示 */
-    let tierInfo = { points: 0, tier: 0, worldTier: 0, level: 1, chainTier: {} };
+    /* P3：世界档位计算（官方缩放算法）与徽标展示（手动上传无 caption.sav，回落当前设置的游戏模式） */
+    const saveIsMaster = !!(window.EnemyTiers && window.EnemyTiers.isMasterMode && window.EnemyTiers.isMasterMode());
+    let tierInfo = { points: 0, tier: 0, worldTier: 0, level: 1, isMaster: saveIsMaster, chainTier: {} };
     if (window.EnemyTiers && window.EnemyTiers.calcTier) {
-      tierInfo = window.EnemyTiers.calcTier(ksCnt);
+      tierInfo = window.EnemyTiers.calcTier(ksCnt, saveIsMaster);
     }
     window.__chainTier = tierInfo.chainTier;
     window.__worldTier = tierInfo.worldTier;
@@ -587,14 +588,23 @@ const SAVE_UPLOAD = (() => {
   }
 
   /* 新版 xnavi /progress 全量同步载荷消费（网页零二进制解析、零动态加载大表） */
-  function applySync(syncObj, countsObj) {
+  function applySync(syncObj, countsObj, hardMode) {
     if (!syncObj || !map) return;
     const ksCnt = syncObj.ksCnt || {};
     const lynelCnt = syncObj.lynelCnt || { junior: 0, middle: 0, senior: 0, dark: 0, gold: 0 };
 
-    let tierInfo = { points: 0, tier: 0, worldTier: 0, level: 1, chainTier: {} };
+    /* 判定游戏模式：优先采用 xnavi 存档真值 hardMode，并自动同步设置面板与大师专属图层 */
+    const hasHardMode = (typeof hardMode === 'boolean');
+    const isMaster = hasHardMode
+      ? hardMode
+      : !!(window.EnemyTiers && window.EnemyTiers.isMasterMode && window.EnemyTiers.isMasterMode());
+    if (hasHardMode && window.EnemyTiers && window.EnemyTiers.setGameMode) {
+      window.EnemyTiers.setGameMode(isMaster ? 'master' : 'normal', { skipApply: true });
+    }
+
+    let tierInfo = { points: 0, tier: 0, worldTier: 0, level: 1, isMaster: isMaster, chainTier: {} };
     if (window.EnemyTiers && window.EnemyTiers.calcTier) {
-      tierInfo = window.EnemyTiers.calcTier(ksCnt);
+      tierInfo = window.EnemyTiers.calcTier(ksCnt, isMaster);
     }
     window.__chainTier = tierInfo.chainTier;
     window.__worldTier = tierInfo.worldTier;

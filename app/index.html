@@ -216,6 +216,15 @@
         </div>
       </div>
 
+      <!-- 1.5 游戏模式（普通模式 / 大师模式：统一联动世界等级规则、大师宝箱、天空八爪怪） -->
+      <div class="st-group st-inline">
+        <div class="st-label">游戏模式</div>
+        <div class="st-options" id="stGameMode">
+          <button type="button" class="st-opt sel" data-v="normal">普通模式</button>
+          <button type="button" class="st-opt" data-v="master">大师模式</button>
+        </div>
+      </div>
+
       <!-- 2. 完成标记（单行 + 隐藏态展开类目） -->
       <div class="st-group">
         <div class="st-inline">
@@ -277,7 +286,6 @@
           <button type="button" class="st-opt" id="stExTrail" data-k="liveTrail" data-i18n="settings.extra.trail">移动轨迹</button>
           <button type="button" class="st-opt st-act" id="stExClearTrail" data-k="clearTrail" data-i18n="settings.extra.clearTrail">清轨迹</button>
           <button type="button" class="st-opt" id="stExDlcQuest" data-k="dlcQuest" data-i18n="settings.extra.dlcQuest">DLC2 一击剑怪</button>
-          <button type="button" class="st-opt" id="stExMasterMode" data-k="masterMode" data-i18n="settings.extra.masterMode">大师模式怪</button>
         </div>
       </div>
 
@@ -394,27 +402,27 @@
 <script src="data/enemy-tiers/tier-3.js?v=2&b=20261107"></script>
 <script src="data/enemy-tiers/quest.js?v=1&b=1641016"></script>
 <script src="data/enemy-tiers/hardmode.js?v=2&b=20261107"></script>
-<script src="js/enemy-tiers.js?v=10&b=20261203"></script>
+<script src="js/enemy-tiers.js?v=13&b=20261219"></script>
 <script src="js/dragon_paths.js?v=3&b=1641016"></script>
 <script src="js/supercluster.min.js"></script>
 <script src="js/regions.js?v=rn6&b=1641016"></script>
 <script src="js/adv-settings.js?v=7&b=20261208"></script>
-<script src="js/map.js?v=72&b=20261216"></script>
+<script src="js/map.js?v=74&b=20261219"></script>
 <script src="js/card-layout.js?v=12&b=20261209"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
-<script src="js/ui.js?v=119&b=20261218"></script>
+<script src="js/ui.js?v=120&b=20261219"></script>
 <script src="js/main.js?v=13&b=20261203"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=1&b=20261122"></script>
 <script src="voice/voice-nav.js?v=7&b=20261209"></script>
-<script src="js/live.js?v=58&b=20261218"></script>
+<script src="js/live.js?v=59&b=20261219"></script>
 <!-- 声之记忆 125 条（独立插拔模块；feedPos 钩子在 live.js 内） -->
 <script src="voice-memories-botw/vm-data.js?v=2&b=20261216"></script>
 <script src="voice-memories-botw/vm-player.js?v=3&b=20261216"></script>
 <script src="data/quest_save.js?v=2&b=1641016"></script>
 <!-- P4b：武器收集查找表（IsGet_Weapon 190 条，save_upload.js 反查；其余大表按需加载） -->
 <script src="data/weapon_collect_save.js?v=2&b=1641016"></script>
-<script src="js/save_upload.js?v=35&b=20261209"></script>
+<script src="js/save_upload.js?v=36&b=20261219"></script>
 <script src="data/quests.js?v=11&b=20261208"></script>
 <!-- V1.6.2 · M3：任务板块拆 5 模块（data → done → canvas → flow → panel → card），quest.js 只做装配 + 门面 -->
 <script src="js/quest/quest-data.js?v=5&b=20261208"></script>
@@ -436,7 +444,7 @@
 <script src="data/chest_trigger.js?v=4&b=20261201"></script>
 <!-- 可升级武器宝箱缩放链（生成器 source/build_chest_scaling.py，阈值 = 面板隐藏分） -->
 <script src="data/chest_scaling.js?v=1&b=20261209"></script>
-<script src="js/chest.js?v=41&b=20261209"></script>
+<script src="js/chest.js?v=42&b=20261219"></script>
 <script src="js/camp.js?v=25&b=20261208"></script>
 </body>
 </html>

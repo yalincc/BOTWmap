@@ -52,6 +52,7 @@ const CAT_CFG = {
   keese:      { color:'#7a6aa8', shape:'dot',       order:2, lz:0.9,  icon:'icons_39.png', isz:[28,28] },
   chuchu:     { color:'#6fc7ff', shape:'dot',       order:2, lz:0.9,  icon:'icons_40.png', isz:[28,28] },
   octorok:    { color:'#8d99a6', shape:'dot',       order:2, lz:0.9,  icon:'icons_41.png', isz:[28,28] },
+  airoctarock:{ color:'#6fb1d6', shape:'dot',       order:2, lz:0.9,  icon:'icons_41.png', isz:[28,28] },
   wizzrobe:   { color:'#c9a2ff', shape:'dot',       order:2, lz:0.9,  icon:'icons_42.png', isz:[28,28] },
   yiga:       { color:'#ff6b6b', shape:'dot',       order:2, lz:0.9,  icon:'icons_43.png', isz:[28,28] },
   dragon:     { color:'#f2d45c', shape:'dot',       order:2, lz:0.8,  icon:'icons_46.png' },  // 特殊怪分类：无点位，勾选显示龙飞行轨迹
@@ -67,7 +68,7 @@ const CAT_GROUP = {
   '设施地点': ['stable','village','fountain','statue','store','armor','inn','jewelry','dye','settlement'],
   '强敌·Boss': ['lynel','hinox','talus','molduga'],
   // V1.6.6：dragon 无点位、只画飞行轨迹，改由设置面板「龙飞行轨迹」开关控制
-  '普通怪物': ['guardian','bokoblin','lizalfos','chuchu','keese','moblin','pebblit','octorok','wizzrobe','yiga'],
+  '普通怪物': ['guardian','bokoblin','lizalfos','chuchu','keese','moblin','pebblit','wizzrobe','yiga','octorok','airoctarock'],
 };
 // 当前侧栏真实生效的分类白名单（彻底隔离已下线的 pot/raft/treasure/dragon 及旧任务分类，防止旧缓存幽灵复活）
 const ACTIVE_CATS = new Set(Object.values(CAT_GROUP).flat());
@@ -885,7 +886,7 @@ class BotwMap {
      >= 0.25       详查级     → 36px 图标 */
   _enemyIconScale(cat) {
     if (!this._enemyCats) {
-      this._enemyCats = new Set(['bokoblin','moblin','lizalfos','keese','chuchu','octorok','wizzrobe','yiga','dragon','pebblit']);
+      this._enemyCats = new Set(['bokoblin','moblin','lizalfos','keese','chuchu','octorok','airoctarock','wizzrobe','yiga','dragon','pebblit']);
     }
     if (!this._enemyCats.has(cat)) return null;
     const s = this.view.scale;

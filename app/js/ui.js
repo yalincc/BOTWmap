@@ -318,8 +318,12 @@ const UI = (() => {
 
   /* ---------- 图层列表 ---------- */
   const VIRTUAL_CATS = {
-    shrine_dlc: { key: 'shrine_dlc', cn: 'DLC 神庙', en: 'DLC Shrines' }
+    shrine_dlc: { key: 'shrine_dlc', cn: 'DLC 神庙', en: 'DLC Shrines' },
+    airoctarock: { key: 'airoctarock', cn: '天空八爪怪', en: 'Sky Octorok' }
   };
+  function isMasterMode() {
+    return !!(window.EnemyTiers && window.EnemyTiers.isMasterMode && window.EnemyTiers.isMasterMode());
+  }
   const CAT_LABEL_ZH = { memory: '照片记忆', lynel: '人马', talus: '岩石巨人' };
   const CAT_LABEL_EN = { memory: 'Memories', lynel: 'Lynel', talus: 'Stone Talus' };
   const K_GROUP_COLLAPSE = 'botwmap.groupCollapsed.v1';
@@ -373,6 +377,7 @@ const UI = (() => {
         const row = document.createElement('div');
         row.className = 'lrow' + (map.enabled.has(key) ? ' on' : '');
         row.dataset.cat = key;
+        if (key === 'airoctarock' && !isMasterMode()) row.style.display = 'none';
         const dispName = CAT_LABEL_ZH[key] || cat.cn;
         row.innerHTML = `
           ${cfg.icon ? `<img class="lg-ic" src="assets/icons/${cfg.icon}" alt="" loading="lazy">` : `<span class="dot" style="background:${cfg.color || '#888'}"></span>`}
@@ -399,7 +404,7 @@ const UI = (() => {
         const gname = btn.dataset.group;
         if (gname === '收集') {
           const keys = CAT_GROUP['收集'] || [];
-          const chestSubs = ['normal', 'dlc', 'hard'];
+          const chestSubs = isMasterMode() ? ['normal', 'dlc', 'hard'] : ['normal', 'dlc'];
           const chestOn = window.ChestPanel ? chestSubs.every(s => window.ChestPanel.isOn(s)) : true;
           const allOn = keys.every(k => map.enabled.has(k)) && chestOn;
           keys.forEach(k => { if (allOn) map.enabled.delete(k); else map.enabled.add(k); });
@@ -411,8 +416,8 @@ const UI = (() => {
           saveLayers(); updateLayerList(); syncExtGroupBtns(); map.draw(); renderStats();
           return;
         }
-        const keys = CAT_GROUP[gname];
-        if (!keys) return;
+        const keys = (CAT_GROUP[gname] || []).filter(k => k !== 'airoctarock' || isMasterMode());
+        if (!keys.length) return;
         const allOn = keys.length > 0 && keys.every(k => map.enabled.has(k));
         keys.forEach(k => { if (allOn) map.enabled.delete(k); else map.enabled.add(k); });
         if (map.enabled.has('seed')) ensureKoroksLoaded();
@@ -582,6 +587,7 @@ const UI = (() => {
     const wrap = $('layerList');
     if (!wrap) return;
     applyCollapsedState();
+    const master = isMasterMode();
     const defs = [
       {
         group: '收集',
@@ -590,8 +596,7 @@ const UI = (() => {
           () => map.enabled.has('memory'),
           () => !!(window.ChestPanel && window.ChestPanel.isOn('normal')),
           () => !!(window.ChestPanel && window.ChestPanel.isOn('dlc')),
-          () => !!(window.ChestPanel && window.ChestPanel.isOn('hard')),
-        ]
+        ].concat(master ? [() => !!(window.ChestPanel && window.ChestPanel.isOn('hard'))] : [])
       },
       {
         group: '装备',
@@ -631,10 +636,22 @@ const UI = (() => {
   function updateLayerList() {
     const isEn = window.I18N && window.I18N.getLang() === 'en';
     const wrap = $('layerList');
+    const master = isMasterMode();
+    // 大师模式专属行显隐同步（天空八爪怪 + 大师模式宝箱）
+    if (wrap) {
+      const airRow = wrap.querySelector('.lrow[data-cat="airoctarock"]');
+      if (airRow) airRow.style.display = master ? '' : 'none';
+      const chHardRow = wrap.querySelector('.lrow[data-cat="chest_hard"]');
+      if (chHardRow) chHardRow.style.display = master ? '' : 'none';
+    }
     // 真实统计左侧栏全部非材料可见图层（含探索/收集/任务/装备/设施/强敌/普通怪物）
     const visRows = wrap ? wrap.querySelectorAll('.lg-group:not([data-group="材料"]) .lrow') : [];
-    let shown = 0, total = visRows.length;
-    visRows.forEach(r => { if (r.classList.contains('on')) shown++; });
+    let shown = 0, total = 0;
+    visRows.forEach(r => {
+      if (r.style.display === 'none') return;
+      total++;
+      if (r.classList.contains('on')) shown++;
+    });
     $('layerCount').textContent = shown + '/' + total + (isEn ? ' Layers' : ' 图层');
     // 分组按钮状态
     const byKey = Object.assign({}, VIRTUAL_CATS);
@@ -658,13 +675,14 @@ const UI = (() => {
       if (group === '收集') continue; // 「收集」组由 syncExtGroupBtns 统一算 5 项（含宝箱 3 子类）
       const btn = wrap.querySelector(`.lg-btn[data-group="${group}"]`);
       if (!btn) continue;
-      const on = keys.filter(k => map.enabled.has(k)).length;
+      const visKeys = keys.filter(k => k !== 'airoctarock' || master);
+      const on = visKeys.filter(k => map.enabled.has(k)).length;
       if (isEn) {
-        btn.textContent = on === keys.length ? 'Clear' : (on === 0 ? 'Select' : `Select (${on}/${keys.length})`);
+        btn.textContent = on === visKeys.length ? 'Clear' : (on === 0 ? 'Select' : `Select (${on}/${visKeys.length})`);
       } else {
-        btn.textContent = on === keys.length ? '清空本组' : (on === 0 ? '全选本组' : `全选（${on}/${keys.length}）`);
+        btn.textContent = on === visKeys.length ? '清空本组' : (on === 0 ? '全选本组' : `全选（${on}/${visKeys.length}）`);
       }
-      btn.style.opacity = on === keys.length ? '1' : '0.75';
+      btn.style.opacity = on === visKeys.length ? '1' : '0.75';
     }
     syncExtGroupBtns();
     // 更新每行的名称
@@ -2423,6 +2441,7 @@ const UI = (() => {
     function syncSettings() {
       syncSettingsFn = syncSettings;
       setOptBtn('stLang', window.I18N ? window.I18N.getLang() : 'zh');
+      setOptBtn('stGameMode', isMasterMode() ? 'master' : 'normal');
       setOptBtn('stDoneMode', S.s.doneMode);
       const exDragon = $('stExDragon');
       if (exDragon) exDragon.classList.toggle('sel', !!S.s.dragonPath);
@@ -2431,9 +2450,6 @@ const UI = (() => {
       const dlcOn = !!(window.EnemyTiers && window.EnemyTiers.dlcState && (window.EnemyTiers.dlcState().quest || window.EnemyTiers.dlcState().dlc2));
       const exDlc = $('stExDlcQuest');
       if (exDlc) exDlc.classList.toggle('sel', dlcOn);
-      const masterOn = !!(window.EnemyTiers && window.EnemyTiers.dlcState && (window.EnemyTiers.dlcState().hardmode || window.EnemyTiers.dlcState().master));
-      const exMaster = $('stExMasterMode');
-      if (exMaster) exMaster.classList.toggle('sel', masterOn);
       $('stHideCats').classList.toggle('hidden', S.s.doneMode !== 'hide');
       if (chipsWrap) {
         chipsWrap.querySelectorAll('.st-chip').forEach(c => {
@@ -2468,6 +2484,21 @@ const UI = (() => {
         syncSettings();
       });
     });
+    // 游戏模式切换（普通模式 / 大师模式，联动世界等级规则、大师宝箱与天空八爪怪）
+    document.querySelectorAll('#stGameMode .st-opt').forEach(b => {
+      b.addEventListener('click', () => {
+        if (window.EnemyTiers && window.EnemyTiers.setGameMode) {
+          window.EnemyTiers.setGameMode(b.dataset.v);
+        }
+        updateLayerList();
+        syncSettings();
+        map.draw();
+      });
+    });
+    window.addEventListener('botw-game-mode-changed', () => {
+      syncSettings();
+      updateLayerList();
+    });
     // 已完成标记：灰化 / 隐藏
     document.querySelectorAll('#stDoneMode .st-opt').forEach(b => {
       b.addEventListener('click', () => {
@@ -2501,10 +2532,6 @@ const UI = (() => {
         } else if (k === 'dlcQuest') {
           const cur = !!(window.EnemyTiers && window.EnemyTiers.dlcState && (window.EnemyTiers.dlcState().quest || window.EnemyTiers.dlcState().dlc2));
           if (window.EnemyTiers && window.EnemyTiers.setDlc) window.EnemyTiers.setDlc('quest', !cur);
-          map.draw(); syncSettings();
-        } else if (k === 'masterMode') {
-          const cur = !!(window.EnemyTiers && window.EnemyTiers.dlcState && (window.EnemyTiers.dlcState().hardmode || window.EnemyTiers.dlcState().master));
-          if (window.EnemyTiers && window.EnemyTiers.setDlc) window.EnemyTiers.setDlc('hardmode', !cur);
           map.draw(); syncSettings();
         }
       });
@@ -2578,7 +2605,9 @@ const UI = (() => {
       S.s.iconNameMinPct = 1600; S.s.chestEquipNameMinPct = 1600; S.s.taskNameMinPct = 2000;
       if (window.EnemyTiers && window.EnemyTiers.setDlc) {
         window.EnemyTiers.setDlc('quest', false);
-        window.EnemyTiers.setDlc('hardmode', false);
+      }
+      if (window.EnemyTiers && window.EnemyTiers.setGameMode) {
+        window.EnemyTiers.setGameMode('normal');
       }
       map.showRegions = true;
       map.showIconNames = true;

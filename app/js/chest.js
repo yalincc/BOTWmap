@@ -302,12 +302,32 @@
   };
 
   /* 对外：装备完成态标记时会调 markPoints 同步宝箱完成 */
-  /* V1.6.6：全开 / 全关宝箱三子类（供图层面板「全选 / 清空」联动调用） */
+  function isMasterMode() {
+    return !!(window.EnemyTiers && window.EnemyTiers.isMasterMode && window.EnemyTiers.isMasterMode());
+  }
+
+  function syncMode(master) {
+    var on = (typeof master === 'boolean') ? master : isMasterMode();
+    var r = document.querySelector('#layerList .lrow[data-cat="chest_hard"]');
+    if (r) r.style.display = on ? '' : 'none';
+    if (window.__syncLayerBtns) window.__syncLayerBtns();
+    if (window.UI && typeof window.UI.updateLayerList === 'function') window.UI.updateLayerList();
+    drawExt();
+  }
+
+  /* V1.6.6：全开 / 全关宝箱子类（供图层面板「全选 / 清空」联动调用；普通模式跳过大师宝箱） */
   function setAllChest(on) {
-    SUB_ORDER.forEach(function (s) { cLayers[s] = !!on; });
+    var master = isMasterMode();
+    SUB_ORDER.forEach(function (s) {
+      if (s === 'hard' && !master && on) return;
+      cLayers[s] = !!on;
+    });
     try { localStorage.setItem(K_LAYERS, JSON.stringify(cLayers)); } catch (e) {}
     var w = document.getElementById('layerList');
-    if (w) w.querySelectorAll('.lrow[data-cat^="chest_"]').forEach(function (r) { r.classList.toggle('on', !!on); });
+    if (w) w.querySelectorAll('.lrow[data-cat^="chest_"]').forEach(function (r) {
+      if (r.dataset.cat === 'chest_hard' && !master && on) return;
+      r.classList.toggle('on', !!on);
+    });
     drawExt();
     if (!window._botwApplyingUiPrefs) try { window.dispatchEvent(new CustomEvent('botw-ui-prefs-changed')); } catch (e) {}
   }
@@ -326,6 +346,7 @@
   window.ChestPanel = {
     setAll: setAllChest,
     ensureSubOn: ensureSubOn,
+    syncMode: syncMode,
     getLayers: function () { return Object.assign({}, cLayers); },
     applyLayers: function (obj) {
       if (!obj || typeof obj !== 'object') return;
@@ -430,6 +451,7 @@
       var r = document.createElement('div');
       r.className = 'lrow' + (cLayers[sub] ? ' on' : '');
       r.dataset.cat = 'chest_' + sub;
+      if (sub === 'hard' && !isMasterMode()) r.style.display = 'none';
       var iconHtml = '<img class="lg-ic" src="' + CHEST_ICON[sub] + '" alt="" loading="lazy">';
       var sname = getSubName(sub);
       r.innerHTML =
@@ -463,7 +485,11 @@
     var scale = map.view.scale;
     var size = window.CardLayout.markerSize(scale);   /* V1.6.2：随缩放自适应，最大 36px */
     var any = false;
-    SUB_ORDER.forEach(function (sub) { if (cLayers[sub]) any = true; });
+    var master = isMasterMode();
+    SUB_ORDER.forEach(function (sub) {
+      if (sub === 'hard' && !master) return;
+      if (cLayers[sub]) any = true;
+    });
     if (!any) return;
 
     var pad = 60;
@@ -471,6 +497,7 @@
     var x1 = Math.min(map.MW, (map.w + pad - map.view.x) / scale), y1 = Math.min(map.MH, (map.h + pad - map.view.y) / scale);
 
     SUB_ORDER.forEach(function (sub) {
+      if (sub === 'hard' && !master) return;
       if (!cLayers[sub]) return;
       var list = SUB[sub], color = SUB_COLOR[sub];
       var img = chestImgs[sub];
@@ -518,7 +545,9 @@
     if (!map) return null;
     var tol = (window.CardLayout.markerSize(map.view.scale) / 2 + 4) / map.view.scale;
     var best = null, bd = 1e18;
+    var master = isMasterMode();
     SUB_ORDER.forEach(function (sub) {
+      if (sub === 'hard' && !master) return;
       if (!cLayers[sub]) return;
       var list = SUB[sub];
       for (var i = 0; i < list.length; i++) {

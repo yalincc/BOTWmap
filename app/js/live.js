@@ -882,7 +882,7 @@ const LIVE = (() => {
       // 新版 xnavi：/progress 已包含全量 sync 载荷，网页直接渲染（零二进制解析、零加载大表）
       if (progJson && progJson.sync && typeof SAVE_UPLOAD !== 'undefined' && SAVE_UPLOAD.applySync) {
         try {
-          SAVE_UPLOAD.applySync(progJson.sync, progJson.counts);
+          SAVE_UPLOAD.applySync(progJson.sync, progJson.counts, progJson.hardMode);
         } catch (eSync) {
           console.warn('[live] applySync 失败:', eSync);
         }
