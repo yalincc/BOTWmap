@@ -887,9 +887,25 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.2';
+  const APP_VERSION = '1.9.3';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.3',
+      date: '2026-12-20',
+      zh: [
+        '以 romfs 官方简中重建全部 152 条任务并校对',
+        '修正 EX/寻宝宝箱与神庙挑战真实坐标',
+        '任务卡优化，完善任务流程地点',
+        '更新帮助 FAQ 页，加入 xnavi 下载地址'
+      ],
+      en: [
+        'Rebuilt and proofread all 152 quests from official romfs Chinese text',
+        'Fixed real coordinates for EX/treasure chests and shrine challenge targets',
+        'Improved quest card layout and flow locations',
+        'Updated Help & FAQ with xnavi download links'
+      ]
+    },
     {
       ver: 'v1.9.2',
       date: '2026-12-19',
@@ -2402,6 +2418,14 @@ const UI = (() => {
       if (window.BOTW_MANUAL_PROFILES) window.BOTW_MANUAL_PROFILES.refreshUI();
     });
     $('stClose').addEventListener('click', closeBox);
+    // 点击设置卡片外空白处自动关闭（与 #voiceBox / 声之记忆一致）
+    const stBtn = $('btnSettings');
+    box.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', e => {
+      if (box.classList.contains('hidden')) return;
+      if (stBtn && stBtn.contains(e.target)) return;
+      if (!box.contains(e.target)) closeBox();
+    });
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !box.classList.contains('hidden')) closeBox();
     });

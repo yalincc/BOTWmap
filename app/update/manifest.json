@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-19T16:24:12+0800",
+  "generated": "2026-12-20T16:19:50+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -44,12 +44,13 @@
     "bytes": 21564108
   },
   "map": {
-    "version": "v1.9.2",
-    "build": "597c840f",
+    "version": "v1.9.3",
+    "build": "02008258",
     "notes": [
-      "新增设置「游戏模式」单选，分离大师与普通模式",
-      "修复大师模式世界等级与怪物位阶整体少算一档",
-      "同步地图 4 族黄金怪与人马，拆分「天空八爪怪」独立分类"
+      "以 romfs 官方简中重建全部 152 条任务并校对",
+      "修正 EX/寻宝宝箱与神庙挑战真实坐标",
+      "任务卡优化，完善任务流程地点",
+      "更新帮助 FAQ 页，加入 xnavi 下载地址"
     ],
     "files": [
       {
@@ -5239,8 +5240,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "083997dbaa2d178da1db3d0716327f711cd6c5238ca0edaa162c58e7727055d8",
-        "s": 77276
+        "h": "271e6743eea6c1783c3ccc4bf95c1b459ff654374604b638058bbd1fca9216c1",
+        "s": 81167
       },
       {
         "p": "data/armors.js",
@@ -5314,8 +5315,8 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "676ff54132e192de8aafb53bca71a758bda1d22ddfb6f235e747855f325ac322",
-        "s": 17615
+        "h": "26a546bf6a9b3a6cf3f9a84fa9c31159feb419b877d681c6af6a7ad583720dbf",
+        "s": 15849
       },
       {
         "p": "data/i18n/quests_en.js",
@@ -5324,8 +5325,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "20defe9d30516a6915cef15eff78cea256d9b85bfe21136257227cb69963d710",
-        "s": 18088
+        "h": "466e22a5fddb6637ca1c16052c487078ff0f04605ca1960a2224cdae75551c74",
+        "s": 16363
       },
       {
         "p": "data/marker_heights.js",
@@ -5349,8 +5350,8 @@
       },
       {
         "p": "data/quests.js",
-        "h": "a7df5970b40140ec93f75ed030a8e0ad37723fa1441ff2b3677facda26ba2dcc",
-        "s": 184273
+        "h": "39ce741d88b7205d72e40274096595375764806ec9a709041ea27555b8d6b481",
+        "s": 157970
       },
       {
         "p": "data/save_flags.js",
@@ -5384,8 +5385,8 @@
       },
       {
         "p": "index.html",
-        "h": "c2897b05b3c54b5fb0c8b57694b2f99e8128849a1663f6f3d86ccf4c69a8db82",
-        "s": 30116
+        "h": "d3ee0df2966e5b7e90e34efcf3fc30530a5dff94ec0d96b2b1fa16bc6c38a62a",
+        "s": 27769
       },
       {
         "p": "js/adv-settings.js",
@@ -5479,8 +5480,8 @@
       },
       {
         "p": "js/quest/quest-card.js",
-        "h": "80ba02a5ed23a06e163d53d70488ac9cba77cdface69e13ecd8a6b2c571ec0bf",
-        "s": 40529
+        "h": "45ec8fb8ebd6e99d2bf5e615af358cefb9d00524379f9da15d507879eda4849c",
+        "s": 40087
       },
       {
         "p": "js/quest/quest-data.js",
@@ -5494,8 +5495,8 @@
       },
       {
         "p": "js/quest/quest-flow.js",
-        "h": "eb881afede1e8f67897ec84dd1568a1377c0681bb8c7c3e80bf5e94d24a735f4",
-        "s": 8459
+        "h": "d00b756547f31edfa231e6455e46d7138f21865f9e342aed13a94d810f7fedb0",
+        "s": 8531
       },
       {
         "p": "js/quest/quest-panel.js",
@@ -5509,8 +5510,8 @@
       },
       {
         "p": "js/save_upload.js",
-        "h": "6fcbba41370d716c810da8bb617f9f3202ee599f8bbbd2df94f198654590f278",
-        "s": 37033
+        "h": "afd65e1cab21c10ea9ba9ab34d3009c42619953a1297f3cb53c73e4527b4b88d",
+        "s": 36585
       },
       {
         "p": "js/spot-mark.js",
@@ -5524,8 +5525,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "c80567015639c931609eb6e6029a2469718c202540d7b61acf9a4931b0792d28",
-        "s": 130744
+        "h": "c61f8aac36cf5216fd2f3761d5caf5acfe82f917c1fa9f64ea8a2cab953c5dcb",
+        "s": 131760
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6549,8 +6550,8 @@
       },
       {
         "p": "voice/voice-nav.js",
-        "h": "6d0850650e43b0abce4601ab1e71dc52f7611610c654a886a6dd97975b99234a",
-        "s": 32489
+        "h": "9444f938a5beeb741e51279ec986a5380c6af92eb3a79f57b3f415132aa5af43",
+        "s": 33636
       },
       {
         "p": "voice/yujie/all_done.mp3",
@@ -6914,7 +6915,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19381721,
+    "bytes": 19354816,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },

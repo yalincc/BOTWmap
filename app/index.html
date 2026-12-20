@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>旷野之息 互动地图 · 简体中文多图层版</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 6h4l3 3H9l-3-3zm10 0h10v4l-4 2-3-4-3 2V6zM5 10h5l3 3H8l-3-3zm7 4h4l3 3h-4l-3-3zm7 4h4l3 3h-4l-3-3z' fill='%23f2c94c' opacity='.9'/></svg>">
-<link rel="stylesheet" href="css/style.css?v=93&b=20261209">
+<link rel="stylesheet" href="css/style.css?v=101&b=20261220">
 <link rel="stylesheet" href="voice-memories-botw/vm-style.css?v=3&b=20261216">
 <style>
 /* P4c：营地行图标用图钉 PNG（camp_pin）；卡片内武器清单可点（链装备卡） */
@@ -82,21 +82,16 @@
           <button id="btnSaveEdit" type="button" class="su-edit" aria-label="修改本地存档" title="修改本地存档" data-i18n-aria="save.editBtn" data-i18n-title="save.editBtn" onclick="window.open('save-edit/editor.html?v=13','_blank')">🛠</button>
           <span class="su-edit-tip" id="suEditTip" data-i18n="save.editBtn">修改本地存档</span>
         </span>
-        <span class="su-help" id="suHelp" tabindex="0" role="button" aria-label="存档在哪里" data-i18n-aria="save.help">?</span>
-      </div>
-      <div class="su-tip hidden" id="suTip">
-        <b data-i18n-html="save.tip.file">存档文件：game_data.sav（Switch 与 Wii U·Cemu 同名，上传自动识别端序）</b>
-        <div data-i18n-html="save.tip.ryu">Ryujinx（Switch 模拟器）：<br><code>%APPDATA%\Ryujinx\bis\user\save\0000000000000008\0\1\game_data.sav</code></div>
-        <div class="su-tip-sub" data-i18n-html="save.tip.ryuSub">进入游戏 ID 目录 <code>0000000000000008\0</code> 后还有一层存档槽文件夹（0、1、2…），挑文件修改时间最新的 <code>game_data.sav</code>；找不到时 Win+R 输入 <code>%APPDATA%\Ryujinx\bis\user\save</code> 逐步进入。</div>
-        <div data-i18n-html="save.tip.cemu">Cemu（Wii U）：<br><code>%APPDATA%\Cemu\mlc01\usr\save\00050000\101c9300\user\80000001\1\game_data.sav</code></div>
-        <div class="su-tip-sub" data-i18n-html="save.tip.cemuSub">同样先进入存档槽文件夹（0、1、2…）再挑 <code>game_data.sav</code>；<code>101c9300</code> 为日版（中文补丁一般基于日版 rom），美版 <code>101c9400</code>、欧版 <code>101c9500</code>。文件只在浏览器内解析，不会上传。</div>
-        <div class="su-tip-sub" data-i18n-html="save.tip.master">大师模式存档位于 <code>6</code>、<code>7</code> 号槽文件夹（普通模式为 <code>0</code>~<code>5</code> 号槽）。</div>
+        <span class="su-edit-wrap">
+          <span class="su-help" id="suHelp" tabindex="0" role="button" aria-label="帮助 FAQ" data-i18n-aria="save.helpTip">?</span>
+          <span class="su-edit-tip" data-i18n="save.helpTip">帮助 FAQ</span>
+        </span>
       </div>
       <input type="file" id="saveFile" accept=".sav" hidden>
     </div>
 
     <footer class="side-foot">
-      <p class="foot-version"><span>BOTWMAP 1.9.2 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告" data-i18n="foot.changelog" data-i18n-title="foot.changelog.title">📢 更新公告</button></p>
+      <p class="foot-version"><span>BOTWMAP 1.9.3 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告" data-i18n="foot.changelog" data-i18n-title="foot.changelog.title">📢 更新公告</button></p>
       <p>GitHub <a href="https://github.com/yalincc/BOTWmap" target="_blank" rel="noopener">https://github.com/yalincc/BOTWmap</a></p>
     </footer>
   </aside>
@@ -160,36 +155,35 @@
       <button id="sbCopy" class="primary" data-i18n="share.copy">复制链接</button>
     </div>
 
-    <!-- 帮助弹窗（Q&A） -->
+    <!-- 帮助弹窗（Q&A + xnavi 导航下载） -->
     <div id="helpBox" class="hidden">
-      <div class="sb-head"><span data-i18n="help.title">使用帮助 · Q&A</span>
+      <div class="sb-head"><span data-i18n="help.title">帮助 · FAQ</span>
         <button id="hbClose" class="card-close" title="关闭" data-i18n-title="common.close">×</button>
       </div>
       <div class="hq">
-        <h4 data-i18n="help.q1">📂 加载存档（网页上传 / 自动同步）</h4>
-        <p data-i18n-html="help.a1_1">存档文件：<code>game_data.sav</code>（Switch 与 Wii U·Cemu 同名，上传后自动识别端序），拖进左侧面板或点「加载存档」即可，<b>文件只在浏览器内解析，不会上传</b>。</p>
-        <p data-i18n="help.a1_2">常见存档位置：</p>
-        <p data-i18n-html="help.a1_3">Cemu：<code>%APPDATA%\Cemu\mlc01\usr\save\00050000\101c9300\user\80000001\&lt;槽&gt;\game_data.sav</code><br>Ryujinx / Eden：<code>%APPDATA%\Ryujinx\bis\user\save\...\01007EF00011E000\&lt;槽&gt;\game_data.sav</code></p>
-        <p class="hq-note" data-i18n-html="help.a1_note">中间的用户/标题 ID 目录每个人不一样；找不到时按 <code>Win + R</code> 粘贴上面的根路径回车，逐层进到 <code>game_data.sav</code> 为止。<code>101c9300</code> 为日版（中文补丁一般基于日版 rom），美版 <code>101c9400</code>、欧版 <code>101c9500</code>。</p>
+        <div class="xnavi-dl-card">
+          <div class="xnavi-dl-head">
+            <span class="xnavi-dl-title" data-i18n="dl.title">🧭 xnavi 实时导航下载</span>
+            <a class="xnavi-author" href="https://space.bilibili.com/437993101?spm_id_from=333.1007.0.0" target="_blank" rel="noopener" title="打开 B站主页">疋林@Bilibili ↗</a>
+          </div>
+          <p class="xnavi-dl-desc" data-i18n-html="dl.desc">四平台合一（<b>Cemu / Ryujinx / Eden / Savage Wind</b>），解压运行 <code>xnavi.exe</code> 即可实时红点跟随、存档自动同步，支持软件内一键安装离线地图。</p>
+          <div class="xnavi-dl-btns">
+            <a class="xnavi-dl-btn primary" href="https://github.com/yalincc/BOTWmap/releases" target="_blank" rel="noopener">GitHub</a>
+            <a class="xnavi-dl-btn" href="https://pan.baidu.com/s/1KMQ2Bmebb_Q_Kybodb7Zcg?pwd=7pzi" target="_blank" rel="noopener" title="提取码：7pzi">百度网盘</a>
+            <a class="xnavi-dl-btn" href="https://pan.quark.cn/s/acc2ad02a43e" target="_blank" rel="noopener">夸克网盘</a>
+            <a class="xnavi-dl-btn" href="https://qm.qq.com/q/CInBOJfpew" target="_blank" rel="noopener">交流QQ群</a>
+          </div>
+        </div>
+        <h4 data-i18n="help.q1">📂 存档与进度同步</h4>
+        <p data-i18n-html="help.a1_1">打开 <b>xnavi</b> 后自动检测存档并同步游戏进度；也可点「加载存档」手动选择 <code>game_data.sav</code>（本地解析不上传）。</p>
         <hr>
-        <h4 data-i18n="help.q2">🔄 进度是怎么同步的</h4>
-        <p data-i18n-html="help.a2_1">上传存档后，浏览器本地解析出神庙 / 塔 / 克洛格 / 主线回忆 / 神兽的收集状态，写进本机浏览器，<b>离线再打开也保留</b>。</p>
-        <p data-i18n-html="help.a2_2">用 <b>xnavi</b> 实时定位时，进度自动同步：xnavi 每 2 秒检查你的存档文件，<b>游戏保存后 ≤2 秒自动刷新</b>，与上传共用同一套进度；手动勾选是叠加，不会冲突，<b>以存档为准</b>。</p>
-        <hr>
-        <h4 data-i18n="help.q3">🧭 xnavi 实时定位（本机）</h4>
-        <p data-i18n-html="help.a3_1">下载 <a href="https://github.com/yalincc/BOTWmap/releases" target="_blank" rel="noopener">xnavi</a> 解压，先启动模拟器进游戏，双击 <code>xnavi.exe</code> → 开始定位。支持 <b>Cemu / Ryujinx / Eden</b> 三平台，自动识别，几秒锁定；游戏里走路/滑翔/传送，网页红点实时跟随。</p>
-        <p data-i18n-html="help.a3_2">存档自动探测；自动找不到时，在 xnavi 设置里手动填对应平台的 BOTW 存档路径即可。</p>
-        <p data-i18n-html="help.a3_3">回忆 / 克洛格标注的卡片里有「收集」按钮：开启后自动导航到离你最近的未收集点，收集完成（游戏内保存或手动勾选）自动前往下一个；底部横幅「结束」可随时退出。</p>
-        <hr>
-        <h4 data-i18n="help.q4">📁 存档 Q&A（xnavi）</h4>
-        <p data-i18n-html="help.a4_1"><b>提示 "no usable save anchor found"？</b> 找不到可用存档（定位锚点 + 进度同步都需要它）。通常是：模拟器目录不常见 → 设置里手动填存档路径；游戏还没保存过 → 进游戏存一次档。</p>
-        <p data-i18n-html="help.a4_2"><b>存档槽 0-5 加载哪个？</b> xnavi 自动取最近修改的槽（BOTW 轮转写 6 槽，最近写过的最接近当前状态）；不同槽是不同时刻的存档，不要手动指定旧槽，否则进度会显示旧数据。</p>
-        <p data-i18n-html="help.a4_3"><b>红点是读存档还是内存？</b> 读内存（只读不修改游戏），存档只做定位辅助判据 + 进度来源。</p>
-        <hr>
-        <h4 data-i18n="help.q5">❓ 常见问题</h4>
-        <p data-i18n="help.a5_1">为什么宝箱 / 英杰·EX 回忆一直是 0？—— 这两类在存档里没有逐项记录，只能手动勾选。</p>
-        <p data-i18n="help.a5_2">克洛格计数器和实际数量不一致？—— 以游戏内实际收集为准（逐项记录），计数器仅供参考。</p>
-        <p data-i18n="help.a5_3">手机上能用吗？—— 能，上传存档即可；实时定位（红点跟随）仅限本机 xnavi。</p>
+        <h4 data-i18n="help.q4">❓ 常见问题</h4>
+        <ol class="hq-list">
+          <li data-i18n-html="help.a4_1"><b>离线地图黑屏 / 缺图？</b> 独立版需在 xnavi 内点击「下载安装」离线地图包，或直接使用在线地图 <code>botw.yalin.site</code>。</li>
+          <li data-i18n-html="help.a4_2"><b>提示「未检测到本地服务」/ 无红点？</b> 先保持 xnavi 开启，再检查：① 地址栏锁图标允许<b>「设备上的应用 / 本地网络访问」</b>；② 代理绕过 <code>127.0.0.1;localhost;192.168.*</code>；③ 安全软件/加速器拦截则加白名单。</li>
+          <li data-i18n-html="help.a4_3"><b>手机镜像连不上？</b> 手机须与电脑<b>同一 WiFi</b>，用日志中的局域网 IP（<code>http://192.168.x.x:8766/botw/</code>），勿填 <code>127.0.0.1</code>；被拦则改用 <code>https://</code> 地址。</li>
+          <li data-i18n-html="help.a4_4"><b>读不到存档 / 大师模式？</b> 必选 <code>game_data.sav</code>（勿选 <code>caption/option.sav</code>）；普通槽 <code>0–5</code>、大师模式槽 <code>6–7</code>，新档请先在游戏内保存一次。</li>
+        </ol>
       </div>
     </div>
 
@@ -388,8 +382,8 @@
   </div>
 </div>
 
-<script src="data/i18n/zh.js?v=21&b=20261220"></script>
-<script src="data/i18n/en.js?v=20&b=20261220"></script>
+<script src="data/i18n/zh.js?v=26&b=20261220"></script>
+<script src="data/i18n/en.js?v=25&b=20261220"></script>
 <script src="data/i18n/quests_en.js?v=1&b=1641016"></script>
 <script src="js/i18n.js?v=5&b=20261208"></script>
 <script src="js/data.js?v=8&b=20261208"></script>
@@ -410,11 +404,11 @@
 <script src="js/map.js?v=74&b=20261219"></script>
 <script src="js/card-layout.js?v=12&b=20261209"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
-<script src="js/ui.js?v=121&b=20261219"></script>
+<script src="js/ui.js?v=123&b=20261220"></script>
 <script src="js/main.js?v=13&b=20261203"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=1&b=20261122"></script>
-<script src="voice/voice-nav.js?v=7&b=20261209"></script>
+<script src="voice/voice-nav.js?v=9&b=20261220"></script>
 <script src="js/live.js?v=59&b=20261219"></script>
 <!-- 声之记忆 125 条（独立插拔模块；feedPos 钩子在 live.js 内） -->
 <script src="voice-memories-botw/vm-data.js?v=2&b=20261216"></script>
@@ -422,15 +416,15 @@
 <script src="data/quest_save.js?v=2&b=1641016"></script>
 <!-- P4b：武器收集查找表（IsGet_Weapon 190 条，save_upload.js 反查；其余大表按需加载） -->
 <script src="data/weapon_collect_save.js?v=2&b=1641016"></script>
-<script src="js/save_upload.js?v=36&b=20261219"></script>
-<script src="data/quests.js?v=12&b=20261220"></script>
+<script src="js/save_upload.js?v=37&b=20261220"></script>
+<script src="data/quests.js?v=22&b=20261220"></script>
 <!-- V1.6.2 · M3：任务板块拆 5 模块（data → done → canvas → flow → panel → card），quest.js 只做装配 + 门面 -->
 <script src="js/quest/quest-data.js?v=5&b=20261208"></script>
 <script src="js/quest/quest-done.js?v=4&b=20261209"></script>
 <script src="js/quest/quest-canvas.js?v=9&b=20261210"></script>
-<script src="js/quest/quest-flow.js?v=3&b=1641016"></script>
+<script src="js/quest/quest-flow.js?v=5&b=20261220"></script>
 <script src="js/quest/quest-panel.js?v=7&b=20261208"></script>
-<script src="js/quest/quest-card.js?v=18&b=20261220"></script>
+<script src="js/quest/quest-card.js?v=23&b=20261220"></script>
 <script src="js/quest.js?v=25&b=1641016"></script>
 <!-- P4a：武器图鉴库（196 条，含营地来源）+ 营地刷点表（卡片内定位反查，L3 图层属 P4c） -->
 <script src="data/weapon_dex.js?v=3&b=1641016"></script>

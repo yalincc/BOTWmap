@@ -165,32 +165,23 @@ const SAVE_UPLOAD = (() => {
       });
     }
 
-    // 存档位置提示：悬停显示小气泡；点击打开完整帮助弹窗（内容可复制）
+    // 帮助 FAQ 入口：悬停由 CSS 显示精简「帮助 FAQ」气泡；点击打开完整帮助弹窗
     const help = document.getElementById('suHelp');
-    const tip = document.getElementById('suTip');
     const helpBox = document.getElementById('helpBox');
-    if (help && tip) {
-      const show = () => tip.classList.remove('hidden');
-      const hide = () => tip.classList.add('hidden');
-      help.addEventListener('mouseenter', show);
-      help.addEventListener('mouseleave', hide);
-      help.addEventListener('focus', show);
-      help.addEventListener('blur', hide);
+    if (help && helpBox) {
       help.addEventListener('click', e => {
         e.stopPropagation();
-        hide();
-        if (helpBox) helpBox.classList.remove('hidden');
+        helpBox.classList.remove('hidden');
       });
       document.addEventListener('click', e => {
-        if (helpBox && !e.target.closest('#helpBox') && !e.target.closest('.save-upload')) {
+        if (!e.target.closest('#helpBox') && !e.target.closest('#suHelp')) {
           helpBox.classList.add('hidden');
         }
-        if (!e.target.closest('.save-upload')) hide();
       });
       const hbClose = document.getElementById('hbClose');
       if (hbClose) hbClose.addEventListener('click', () => helpBox.classList.add('hidden'));
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && helpBox && !helpBox.classList.contains('hidden')) {
+        if (e.key === 'Escape' && !helpBox.classList.contains('hidden')) {
           helpBox.classList.add('hidden');
         }
       });

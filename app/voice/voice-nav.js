@@ -523,6 +523,19 @@
           '</select>' +
         '</div>' +
       '</div>' +
+      '<div class="xnavi-dl-card">' +
+        '<div class="xnavi-dl-head">' +
+          '<span class="xnavi-dl-title" id="vnDlTitle">🧭 xnavi 实时导航下载</span>' +
+          '<a class="xnavi-author" href="https://space.bilibili.com/437993101?spm_id_from=333.1007.0.0" target="_blank" rel="noopener" title="打开 B站主页">疋林@Bilibili ↗</a>' +
+        '</div>' +
+        '<p class="xnavi-dl-desc">语音导航需配合本机 xnavi 使用（四平台合一 · 自动同步进度）</p>' +
+        '<div class="xnavi-dl-btns">' +
+          '<a class="xnavi-dl-btn primary" href="https://github.com/yalincc/BOTWmap/releases" target="_blank" rel="noopener">GitHub</a>' +
+          '<a class="xnavi-dl-btn" href="https://pan.baidu.com/s/1KMQ2Bmebb_Q_Kybodb7Zcg?pwd=7pzi" target="_blank" rel="noopener" title="提取码：7pzi">百度网盘</a>' +
+          '<a class="xnavi-dl-btn" href="https://pan.quark.cn/s/acc2ad02a43e" target="_blank" rel="noopener">夸克网盘</a>' +
+          '<a class="xnavi-dl-btn" href="https://qm.qq.com/q/CInBOJfpew" target="_blank" rel="noopener">交流QQ群</a>' +
+        '</div>' +
+      '</div>' +
       '<div class="vn-foot">' +
         '<button type="button" id="vnResetBtn" class="mini">恢复默认</button>' +
       '</div>';

@@ -447,8 +447,8 @@
     /* 方案 A（2026-12-10）：神庙已通关但神庙挑战存档 flag 未点亮（BOTW 允许不对话 NPC 直接开庙）→ 卡片显式提示 */
     if (q.cat === 'shrine' && !done && shrineMk && map && map._mkDone && map._mkDone(shrineMk)) {
       var shrineTip = isEn
-        ? 'The shrine is already cleared, but the Shrine Quest is not yet completed in-game. Talk to the quest NPC to complete it in your Adventure Log, or mark it done manually below.'
-        : '对应神庙已通关，但游戏内尚未点亮该神庙挑战（未与接取 NPC 对话）；回 NPC 处对话即可在游戏内完成，或直接点下方手动标记隐藏。';
+        ? 'Shrine cleared, but the Shrine Quest is not yet complete.'
+        : '神庙已通关，但神庙挑战任务尚未完成。';
       h += '<div style="margin:6px 0 8px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.42);color:#fbbf24;font-size:12px;line-height:1.45;">💡 ' + esc(shrineTip) + '</div>';
     }
 
@@ -482,7 +482,11 @@
     if (descText) tips += '<div class="tk-sec-b">' + esc(descText).replace(/\n/g, '<br>') + '</div>';
     if (q.npc) {
       var npcText = (isEn && NPC_EN[q.npc]) ? NPC_EN[q.npc] : q.npc;
-      tips += '<div class="tk-kv"><span class="tk-k">' + tStart + '</span><span class="tk-v">' + (isEn ? 'Talk to ' : '对话') + esc(npcText) + '</span></div>';
+      var nonPersonRe = /(日记|石碑|神庙|声音|联动|自动|宝箱|碑文|信件|书籍)/;
+      var npcPrefix = isEn
+        ? (nonPersonRe.test(q.npc) ? '' : 'Talk to ')
+        : (nonPersonRe.test(q.npc) ? '' : '对话');
+      tips += '<div class="tk-kv"><span class="tk-k">' + tStart + '</span><span class="tk-v">' + npcPrefix + esc(npcText) + '</span></div>';
     }
     if (noteText) tips += '<div class="tk-kv"><span class="tk-k">' + tNote + '</span><span class="tk-v">' + esc(noteText).replace(/\n/g, '<br>') + '</span></div>';
     if (q.reward) {
@@ -498,7 +502,7 @@
     if (flowList.length) {
       var QNUM = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫','⑬','⑭','⑮','⑯','⑰','⑱','⑲','⑳'];
       var typeCn = (global.QuestFlow && global.QuestFlow.typeCn) ? global.QuestFlow.typeCn : function (t) { return t; };
-      var TYPE_EN = { take: 'Start', deliver: 'Deliver', battle: 'Battle', npc: 'Key NPC', other: 'Other' };
+      var TYPE_EN = { take: 'Start', deliver: 'Deliver', shrine: 'Shrine', chest: 'Chest', battle: 'Battle', npc: 'Key NPC', other: 'Other' };
       var ACT_EN = {
         '接取': 'Start',
         '交付': 'Turn In',
@@ -529,24 +533,18 @@
       var fpts = flowList.map(function (f, i) {
         var typeLabel = isEn ? (TYPE_EN[f.type] || f.type) : typeCn(f.type);
         var label = isEn ? translateFlowNote(f.note, f.type) : (f.note || typeLabel);
-        var tipText = typeLabel + (isEn ? ' · Click to locate' : ' · 点击定位');
-        return '<span class="fp fp-t-' + f.type + '" data-q-pt="' + i + '" title="' + tipText + '">' +
-          '<span class="num">' + (QNUM[i] || (i + 1)) + '</span><span class="txt">' + esc(label) + '</span></span>';
+        var numCh = QNUM[i] || (i + 1);
+        var tipText = label + (label !== typeLabel ? (' · ' + typeLabel) : '');
+        return '<span class="fp fp-t-' + f.type + '" data-q-pt="' + i + '" title="' + esc(tipText) + '">' +
+          '<span class="num">' + numCh + '</span>' +
+          '<span class="txt">' + esc(label) + '</span>' +
+          (label !== typeLabel ? '<span class="fp-badge">' + esc(typeLabel) + '</span>' : '') +
+          '<span class="tip">' + esc(tipText) + '</span></span>';
       }).join('');
       var tFlowPts = global.I18N ? global.I18N.t('quest.flowPts', '流程地点') : '流程地点';
       var spotsUnit = isEn ? ' spots' : ' 处';
       h += '<div class="tk-sec"><div class="tk-sec-t">' + tFlowPts + '<span class="tk-src">' + flowList.length + spotsUnit + '</span></div><div class="flow-pts">' + fpts + '</div></div>';
     }
-
-    /* 完成状态来源 */
-    var srcText = src === 'save'
-      ? (global.I18N ? global.I18N.t('quest.saveSync', '完成状态：存档自动同步（游戏内为准）') : '完成状态：存档自动同步（游戏内为准）')
-      : src === 'manual'
-        ? (global.I18N ? global.I18N.t('quest.manualMark', '完成状态：手动标记') : '完成状态：手动标记')
-        : q.flag
-          ? (global.I18N ? global.I18N.t('quest.unmarkedWithFlag', '完成状态：未标记（支持存档同步，也可手动标记）') : '完成状态：未标记（支持存档同步，也可手动标记）')
-          : (global.I18N ? global.I18N.t('quest.unmarked', '完成状态：未标记（无存档标志，可手动标记）') : '完成状态：未标记（无存档标志，可手动标记）');
-    h += '<div class="qcard-src">' + srcText + '</div>';
 
     /* 底部操作 */
     h += '</div><div class="tk-actions">';
@@ -569,7 +567,7 @@
       h += '<button type="button" class="btn act tk-ghost' + (flowOn ? ' is-on' : '') + '" id="qcardFlow">' + flowBtnText + '</button>';
     }
     if (done && src === 'save') {
-      h += '<button type="button" class="btn done is-done" disabled>' + (global.I18N ? global.I18N.t('quest.doneSave', '已完成 ✓（存档）') : '已完成 ✓（存档）') + '</button>';
+      h += '<button type="button" class="btn done is-done" disabled>' + (global.I18N ? global.I18N.t('quest.doneSave', '已完成（存档）') : '已完成（存档）') + '</button>';
     } else {
       var doneBtnText = done
         ? (global.I18N ? global.I18N.t('card.undone', '取消完成') : '取消完成')

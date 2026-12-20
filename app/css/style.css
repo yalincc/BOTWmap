@@ -457,6 +457,39 @@ body.sidebar-collapsed .bottom-bar { left: 50%; }
   z-index: 30; pointer-events: none; }
 .su-edit-wrap:hover .su-edit-tip, .su-edit-wrap:focus-within .su-edit-tip { display: block; }
 
+/* xnavi 导航下载卡片（#helpBox 与 #voiceBox 共用） */
+.xnavi-dl-card {
+  margin: 0 0 12px; padding: 10px 11px; border-radius: 8px;
+  background: rgba(242,201,76,.06); border: 1px solid rgba(242,201,76,.26);
+}
+.xnavi-dl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.xnavi-dl-title { font-size: 12.5px; font-weight: 700; color: var(--gold-lite); }
+.xnavi-author {
+  font-size: 11px; color: #fb7299; text-decoration: none; white-space: nowrap;
+  padding: 2px 7px; border-radius: 999px; background: rgba(251,114,153,.12);
+  border: 1px solid rgba(251,114,153,.32); transition: .15s;
+}
+.xnavi-author:hover { background: rgba(251,114,153,.22); color: #fff; }
+.xnavi-dl-desc { font-size: 11.5px; color: var(--text-dim); line-height: 1.5; margin: 6px 0 8px; }
+.xnavi-dl-btns { display: flex; flex-wrap: nowrap; gap: 6px; }
+.xnavi-dl-btn {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center;
+  padding: 5px 4px; border-radius: 6px;
+  font-size: 11.5px; color: var(--text); text-decoration: none; white-space: nowrap;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); transition: .15s;
+}
+@media (max-width: 390px) { .xnavi-dl-btns { flex-wrap: wrap; } .xnavi-dl-btn { flex: 1 1 45%; } }
+.xnavi-dl-btn:hover { border-color: var(--gold); color: #fff; background: rgba(242,201,76,.12); }
+.xnavi-dl-btn.primary {
+  color: #2e2410; background: var(--gold); border-color: var(--gold); font-weight: 600;
+}
+.xnavi-dl-btn.primary:hover { filter: brightness(1.08); color: #1f1708; }
+#voiceBox .xnavi-dl-card { margin: 12px 0 0; padding: 9px 10px; }
+#voiceBox .xnavi-dl-desc { margin: 4px 0 7px; font-size: 11px; }
+#helpBox .hq-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+#helpBox .hq-list li { font-size: 12px; line-height: 1.55; color: var(--text); }
+#helpBox .hq-list li::marker { color: var(--gold); font-weight: 600; }
+
 /* 世界等级徽标（V1.7.1）：挂「探索度」折叠行右端（老大二次指示——敌人大类不协调、
    英文在组标题行会被挤截断；探索度行整宽够放）。绝对定位于按钮行，平级不触发折叠 */
 .stats-head-wrap { position: relative; }
@@ -622,14 +655,14 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 .hq h4 { font-size: 12.5px; color: var(--gold); margin: 14px 0 6px; letter-spacing: .3px; }
 .hq h4:first-child { margin-top: 0; }
 .hq p { font-size: 12px; line-height: 1.7; color: var(--text); margin: 4px 0; }
-.hq p b { color: var(--brown); font-weight: 600; }
+.hq p b, .hq li b { color: var(--brown); font-weight: 600; }
 .hq code {
   display: block; font-family: Consolas, "Courier New", monospace; font-size: 11px;
   color: #ffd166; background: rgba(0,0,0,.25); padding: 6px 8px; border-radius: 5px;
   margin: 4px 0; word-break: break-all; user-select: text; cursor: text;
   border: 1px dashed rgba(255,209,102,.28);
 }
-.hq p code { display: inline; padding: 1px 5px; font-size: 10.5px; }
+.hq p code, .hq li code { display: inline; padding: 1px 5px; margin: 0 1px; font-size: 10.5px; border: none; border-radius: 3px; }
 .hq .hq-note { color: var(--text-dim); font-size: 11.5px; }
 .hq hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
 .hq .hq-dot { font-weight: 700; }
@@ -1033,6 +1066,8 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 
 /* 流程点序号着色 */
 .flow-pts .fp.fp-t-take .num, .flow-pts .fp.fp-t-deliver .num { color: #7dd3a0; }
+.flow-pts .fp.fp-t-shrine .num { color: #5ec8ff; }
+.flow-pts .fp.fp-t-chest .num { color: #f2c94c; }
 .flow-pts .fp.fp-t-battle .num { color: #ff8a8a; }
 .flow-pts .fp.fp-t-npc .num { color: var(--fd-gold); }
 .flow-pts .fp.fp-t-other .num { color: #9fc6ff; }
@@ -1052,13 +1087,39 @@ body.sidebar-collapsed #liveStatus { left: 50%; }
 .flow-pts .fp.fp-done { opacity: .6; border-style: dashed; }
 .flow-pts .fp.fp-done .num { color: #7dd3a0; }
 
+/* 任务卡流程地点：2 列卡片（序号 + 地点短名 + 右侧类型徽章，单行截断不撑高） */
+#questCard .flow-pts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#questCard .fp {
+  display: flex; align-items: center; gap: 5px; width: auto; height: auto; flex: none;
+  padding: 6px 8px; justify-content: flex-start; min-width: 0;
+}
+#questCard .fp .num { flex: 0 0 15px; font-size: 13px; line-height: 1; text-align: center; }
+#questCard .fp .txt {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--fd-text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3;
+}
+#questCard .fp .fp-badge {
+  flex: 0 0 auto; font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 4px;
+  color: var(--fd-text-3); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08);
+  white-space: nowrap;
+}
+#questCard .fp.fp-t-take .fp-badge, #questCard .fp.fp-t-deliver .fp-badge { color: #7dd3a0; border-color: rgba(125,211,160,.25); background: rgba(125,211,160,.08); }
+#questCard .fp.fp-t-shrine .fp-badge { color: #5ec8ff; border-color: rgba(94,200,255,.32); background: rgba(94,200,255,.1); }
+#questCard .fp.fp-t-chest .fp-badge { color: #f2c94c; border-color: rgba(242,201,76,.32); background: rgba(242,201,76,.1); }
+#questCard .fp.fp-t-battle .fp-badge { color: #ff9c9c; border-color: rgba(255,138,138,.25); background: rgba(255,138,138,.08); }
+#questCard .fp.fp-t-npc .fp-badge { color: var(--fd-gold); border-color: rgba(242,201,76,.28); background: rgba(242,201,76,.08); }
+#questCard .fp .tip {
+  max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 /* 底部操作：金色统一操作栏 */
 .tk-actions { display: flex; gap: 8px; margin-top: 14px; }
 .tk-actions .btn {
-  flex: 1; min-height: 40px; border-radius: var(--fd-r-ctl); padding: 9px 4px; font-size: 13px;
+  flex: 1; min-height: 40px; border-radius: var(--fd-r-ctl); padding: 9px 6px; font-size: 13px;
   cursor: pointer; border: 1px solid var(--fd-gold); font-family: inherit;
   background: var(--fd-gold); color: #2e2410; font-weight: bold; transition: .15s;
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
 }
 .tk-actions .btn:active { transform: scale(.97); }
 .tk-actions .btn.act:hover { filter: brightness(1.1); }

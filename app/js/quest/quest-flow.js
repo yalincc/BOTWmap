@@ -21,8 +21,8 @@
   /* 游戏世界坐标 -> 地图像素（与 build_quests_v2.py 同一口径） */
   function px(gx, gz) { return [gx * 2 + 12000, gz * 2 + 10000]; }
 
-  var TYPE_COLOR = { take: '#7dd3a0', deliver: '#7dd3a0', battle: '#ff8a8a', npc: '#eac27e', other: '#9fc6ff' };
-  var TYPE_CN = { take: '接取', deliver: '交付', battle: '战斗', npc: '关键 NPC', other: '其他' };
+  var TYPE_COLOR = { take: '#7dd3a0', deliver: '#7dd3a0', shrine: '#5ec8ff', chest: '#f2c94c', battle: '#ff8a8a', npc: '#eac27e', other: '#9fc6ff' };
+  var TYPE_CN = { take: '接取', deliver: '交付', shrine: '神庙', chest: '宝箱', battle: '战斗', npc: '关键 NPC', other: '其他' };
 
   var map = null, ready = false;
   var curKey = null;    /* 当前画着连线的任务 key */
