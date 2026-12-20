@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-20T16:19:50+0800",
+  "generated": "2026-12-21T00:15:07+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -44,13 +44,11 @@
     "bytes": 21564108
   },
   "map": {
-    "version": "v1.9.3",
-    "build": "02008258",
+    "version": "v1.9.4",
+    "build": "dcd4787a",
     "notes": [
-      "以 romfs 官方简中重建全部 152 条任务并校对",
-      "修正 EX/寻宝宝箱与神庙挑战真实坐标",
-      "任务卡优化，完善任务流程地点",
-      "更新帮助 FAQ 页，加入 xnavi 下载地址"
+      "校准全部 900 个克洛格真实坐标，消除最多 17m 偏移",
+      "同步修正 900 个克洛格海拔高度，修复城堡等处串层"
     ],
     "files": [
       {
@@ -5330,8 +5328,8 @@
       },
       {
         "p": "data/marker_heights.js",
-        "h": "f716abe094f9c16d85cb6b2d97ed0f08ab5943aff64351c691b29eb66f6be367",
-        "s": 87454
+        "h": "3d811fb799a0cf7c42f47c1e56572f66d4dce4563430d95cc67e376ee0b2b7f5",
+        "s": 87468
       },
       {
         "p": "data/pb_lists.js",
@@ -5385,7 +5383,7 @@
       },
       {
         "p": "index.html",
-        "h": "d3ee0df2966e5b7e90e34efcf3fc30530a5dff94ec0d96b2b1fa16bc6c38a62a",
+        "h": "14fb70f0be9029915de37d04831b8c8ea8335dcf93d091af54b744a4f433dc78",
         "s": 27769
       },
       {
@@ -5410,8 +5408,8 @@
       },
       {
         "p": "js/data.js",
-        "h": "a960e6e7a5a0fbc1b9a4cb6e6109a0fdf75a40d99ce8a7bb661916b28227b498",
-        "s": 655382
+        "h": "92a2e683316e5ef6c3ccf2a2608168eaf658539c9d939de202cee14a01e658cd",
+        "s": 660792
       },
       {
         "p": "js/dragon_paths.js",
@@ -5525,8 +5523,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "c61f8aac36cf5216fd2f3761d5caf5acfe82f917c1fa9f64ea8a2cab953c5dcb",
-        "s": 131760
+        "h": "41de83f60db9528f428b5141bcf017450d47ebfa3546dd9e1f0fe98b5ef14a13",
+        "s": 132218
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6915,7 +6913,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19354816,
+    "bytes": 19360698,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
