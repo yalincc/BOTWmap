@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-21T00:15:07+0800",
+  "generated": "2026-12-21T00:15:44+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -45,7 +45,7 @@
   },
   "map": {
     "version": "v1.9.4",
-    "build": "dcd4787a",
+    "build": "fab61533",
     "notes": [
       "校准全部 900 个克洛格真实坐标，消除最多 17m 偏移",
       "同步修正 900 个克洛格海拔高度，修复城堡等处串层"
@@ -5328,8 +5328,8 @@
       },
       {
         "p": "data/marker_heights.js",
-        "h": "3d811fb799a0cf7c42f47c1e56572f66d4dce4563430d95cc67e376ee0b2b7f5",
-        "s": 87468
+        "h": "ee6bc6db8228ca6133dcdb1167868d0d54e36a002cb7fb75eca956739b944040",
+        "s": 87455
       },
       {
         "p": "data/pb_lists.js",
@@ -5408,8 +5408,8 @@
       },
       {
         "p": "js/data.js",
-        "h": "92a2e683316e5ef6c3ccf2a2608168eaf658539c9d939de202cee14a01e658cd",
-        "s": 660792
+        "h": "9c4396a1351e0acc972abe024e45f67e0ca847a1505aeb90c54c78f0d2710232",
+        "s": 660791
       },
       {
         "p": "js/dragon_paths.js",
@@ -6913,7 +6913,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19360698,
+    "bytes": 19360684,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
