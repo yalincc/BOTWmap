@@ -280,6 +280,7 @@ window.BOTW_I18N.zh = {
   "quest.flowClose": "关闭连线",
   "quest.saveSync": "完成状态：存档自动同步（游戏内为准）",
   "quest.manualMark": "完成状态：手动标记",
+  "quest.unmarkedWithFlag": "完成状态：未标记（支持存档同步，也可手动标记）",
   "quest.unmarked": "完成状态：未标记（无存档标志，可手动标记）",
   "quest.noPlace": "本任务在地图上无固定坐标，请用下方「流程地点」定位",
   "quest.doneSave": "已完成 ✓（存档）",

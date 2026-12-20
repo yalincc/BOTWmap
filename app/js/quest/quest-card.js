@@ -543,7 +543,9 @@
       ? (global.I18N ? global.I18N.t('quest.saveSync', '完成状态：存档自动同步（游戏内为准）') : '完成状态：存档自动同步（游戏内为准）')
       : src === 'manual'
         ? (global.I18N ? global.I18N.t('quest.manualMark', '完成状态：手动标记') : '完成状态：手动标记')
-        : (global.I18N ? global.I18N.t('quest.unmarked', '完成状态：未标记（无存档标志，可手动标记）') : '完成状态：未标记（无存档标志，可手动标记）');
+        : q.flag
+          ? (global.I18N ? global.I18N.t('quest.unmarkedWithFlag', '完成状态：未标记（支持存档同步，也可手动标记）') : '完成状态：未标记（支持存档同步，也可手动标记）')
+          : (global.I18N ? global.I18N.t('quest.unmarked', '完成状态：未标记（无存档标志，可手动标记）') : '完成状态：未标记（无存档标志，可手动标记）');
     h += '<div class="qcard-src">' + srcText + '</div>';
 
     /* 底部操作 */

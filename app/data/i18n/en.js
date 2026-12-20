@@ -280,6 +280,7 @@ window.BOTW_I18N.en = {
   "quest.flowClose": "Hide Flow",
   "quest.saveSync": "Status: Synced from save (game-authoritative)",
   "quest.manualMark": "Status: Manually marked",
+  "quest.unmarkedWithFlag": "Status: Unmarked (syncs with save, or mark manually)",
   "quest.unmarked": "Status: Unmarked (can be marked manually)",
   "quest.noPlace": "No fixed coordinates on map; use flow points below to locate",
   "quest.doneSave": "Completed ✓ (Save)",
