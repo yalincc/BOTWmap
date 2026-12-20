@@ -887,9 +887,21 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.3';
+  const APP_VERSION = '1.9.4';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.4',
+      date: '2026-12-21',
+      zh: [
+        '校准全部 900 个克洛格真实坐标，消除最多 17m 偏移',
+        '同步修正 900 个克洛格海拔高度，修复城堡等处串层'
+      ],
+      en: [
+        'Aligned all 900 Korok Seed coordinates to exact romfs positions (fixing up to 17m drift)',
+        'Synced exact Y heights for all 900 Koroks, fixing elevation errors such as Hyrule Castle'
+      ]
+    },
     {
       ver: 'v1.9.3',
       date: '2026-12-20',
