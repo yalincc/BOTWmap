@@ -887,9 +887,21 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.5';
+  const APP_VERSION = '1.9.6';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.6',
+      date: '2026-12-21',
+      zh: [
+        '统一全站坐标显示格式为 X · Z · Y，修复部分错误标点',
+        '完成 125 条声之记忆坐标与高度校对，优化卡片体验'
+      ],
+      en: [
+        'Unified coordinate format to X · Z · Y and fixed misplaced markers',
+        'Audited all 125 Voice Memories coordinates/heights and improved card UX'
+      ]
+    },
     {
       ver: 'v1.9.5',
       date: '2026-12-21',
