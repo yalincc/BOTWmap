@@ -706,13 +706,13 @@
       h += '<div class="tk-kv" style="align-items:flex-start"><span class="tk-k">' + (isEn ? 'Weapon Tier' : '升级档位') + '</span><span class="tk-v" style="display:flex;flex-direction:column;gap:1px">' + scaleRows + '</span></div>';
     }
 
-    /* 坐标（X · Z · 高度 Y） */
+    /* 坐标（X · Z · Y） */
     var gx = Math.round((p[0] - 12000) / 2), gz = Math.round((p[1] - 10000) / 2);
     var gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(null, p) : null;
     if (gyH == null && trgInfo && trgInfo.y != null) gyH = Math.round(trgInfo.y);
     var tCoord = window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标';
-    var hText = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
-    h += '<div class="tk-kv tk-kv-coord"><span class="tk-k">' + esc(tCoord) + '</span><span class="tk-v fd-num"><a href="#" class="co-link" id="chCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
+    var coordTxt = window.fmtCoord ? window.fmtCoord(gx, gz, gyH) : ('X ' + gx + ' · Z ' + gz + (gyH != null ? ' · Y ' + gyH : ''));
+    h += '<div class="tk-kv tk-kv-coord"><span class="tk-k">' + esc(tCoord) + '</span><span class="tk-v fd-num"><a href="#" class="co-link" id="chCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">' + coordTxt + '</a></span></div>';
 
     /* 触发型宝箱 / 不可达 Bug 宝箱：获取方式说明 */
     var how = triggerHow(p);

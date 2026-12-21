@@ -1500,7 +1500,7 @@ const UI = (() => {
     const navPoint = matPx || (pts.length ? matCenter(pts) : null);
     $('cardMetaRegion').textContent = matPx ? nearestRegion(matPx) : (isEn ? 'Worldwide' : '全图分布');
     $('cardMetaCoord').textContent = matPx
-      ? 'X ' + map.gameCoord(matPx)[0] + ' · Z ' + map.gameCoord(matPx)[1]
+      ? window.fmtCoord(map.gameCoord(matPx)[0], map.gameCoord(matPx)[1])
       : '—';
     $('cardMetaPos').textContent = matPx ? posLabel(m, pts, matPx) : (m.count ? (isEn ? m.count + ' locations worldwide' : '全图 ' + m.count + ' 个点位') : (isEn ? 'No fixed spawn' : '无固定刷点'));
     $('cardMeta').classList.remove('hidden');
@@ -1673,8 +1673,8 @@ const UI = (() => {
     $('cardRegion').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.region', '区域') : '区域') + '</span><span class="fd-v">' + esc(dispRegion) + '</span>';
     $('cardTower').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.tower', '塔域') : '塔域') + '</span><span class="fd-v">' + esc(dispTower) + '</span>';
     const gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(mk.id, mk.px) : null;
-    const hSuffix = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
-    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + hSuffix + '</span>';
+    const coordTxt = window.fmtCoord ? window.fmtCoord(gx, gz, gyH) : ('X ' + gx + ' · Z ' + gz + (gyH != null ? ' · Y ' + gyH : ''));
+    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">' + coordTxt + '</span>';
     if (window.CardLayout) {
       window.CardLayout.closeOthersMobile('infoCard');
       window.CardLayout.resetMobileExpand($('infoCard'));
@@ -1784,7 +1784,7 @@ const UI = (() => {
     $('cardRegion').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.region', '区域') : '区域') + '</span><span class="fd-v">' + (window.I18N ? window.I18N.t('card.custom', '自定义') : '自定义') + '</span>';
     $('cardTower').classList.add('hidden');
     $('cardTower').innerHTML = '';
-    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">X ' + gx + ' · Z ' + gz + '</span>';
+    $('cardCoord').innerHTML = '<span class="fd-l">' + (window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标') + '</span><span class="fd-v fd-num">' + (window.fmtCoord ? window.fmtCoord(gx, gz) : ('X ' + gx + ' · Z ' + gz)) + '</span>';
     $('cardExtra').innerHTML = c.note ? '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.note', '备注') : '备注') + '</span><span class="fd-v">' + esc(c.note) + '</span></div>' : '';
     $('cardKorok').classList.add('hidden');
     $('cardKorok').innerHTML = '';
@@ -1980,7 +1980,7 @@ const UI = (() => {
   /* ---------- 坐标读数 ---------- */
   function onCoord(game, mpx) {
     const inMap = mpx[0] >= 0 && mpx[1] >= 0 && mpx[0] <= 24000 && mpx[1] <= 20000;
-    const txt = inMap ? `X: ${game[0]}  Z: ${game[1]}` : 'X: --  Z: --';
+    const txt = inMap ? (window.fmtCoord ? window.fmtCoord(game[0], game[1]) : `X ${game[0]} · Z ${game[1]}`) : 'X -- · Z --';
     window.__hoverCoord = txt;
     if ($('coordReadout')) $('coordReadout').textContent = txt;
     if ((!map || !map.live || !map.live.online) && typeof window._botwRefreshStatus === 'function') {

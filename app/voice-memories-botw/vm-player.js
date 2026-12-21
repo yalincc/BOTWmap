@@ -437,10 +437,11 @@
     var titleText = en ? it.title_en : (it.title_zh || it.title_en);
     var placeText = en ? (it.place_en || '') : (it.place_zh || it.place_en || '');
     var transcript = en ? (it.transcript_en || '') : (it.transcript_zh || it.transcript_en || '');
-    /* 权威反算：mx = 2*gameX + 12000 => gameX = mx/2 - 6000; my = 10000 - 2*gameY => gameY = 5000 - my/2 */
-    var gx = it.mx != null ? Math.round(it.mx / 2 - 6000) : '?';
-    var gy = it.my != null ? Math.round(5000 - it.my / 2) : '?';
-    var coordStr = it.gz != null ? (gx + ', ' + gy + ', ' + it.gz) : (gx + ', ' + gy);
+    /* 与 map.gameCoord(px) 保持一致：gx = (mx - 12000) / 2, gz = (my - 10000) / 2；it.gz 在 vm-data.js 中实为海拔高度 Y */
+    var gx = it.mx != null ? Math.round((it.mx - 12000) / 2) : null;
+    var gz = it.my != null ? Math.round((it.my - 10000) / 2) : null;
+    var gy = (it.gz != null && it.gz !== '') ? Math.round(it.gz) : null;
+    var coordStr = window.fmtCoord ? window.fmtCoord(gx, gz, gy) : ('X ' + (gx != null ? gx : '--') + ' · Z ' + (gz != null ? gz : '--') + (gy != null ? ' · Y ' + gy : ''));
 
     ui.card.innerHTML =
       '<div class="vm-c-head">' +

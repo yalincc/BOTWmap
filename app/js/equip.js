@@ -736,7 +736,7 @@
       var gyH = (window.BOTW_HEIGHTS && window.BOTW_HEIGHTS.lookup) ? window.BOTW_HEIGHTS.lookup(null, pt) : null;
       var trgObj = (window.ChestTrigger && window.ChestTrigger.get) ? window.ChestTrigger.get(pt) : null;
       if (gyH == null && trgObj && trgObj.y != null) gyH = Math.round(trgObj.y);
-      var hText = (gyH != null) ? (' · ' + (isEn ? 'Height ' : '高度 ') + gyH) : '';
+      var coordTxt = window.fmtCoord ? window.fmtCoord(gx, gz, gyH) : ('X ' + gx + ' · Z ' + gz + (gyH != null ? ' · Y ' + gyH : ''));
       var tCoord = window.I18N ? window.I18N.t('card.coord', '坐标') : '坐标';
       var tDesc = isEn ? 'Notes' : '说明';
       var isField = (idx >= normalPts.length + hardPts.length) || (!allPts.length);
@@ -760,7 +760,7 @@
       var descTxt = extras.length ? (baseDesc + ' · ' + extras.join(' · ')) : baseDesc;
 
       var mHtml = '<div class="tk-kv tk-kv-div"><span class="tk-k">' + esc(tCoord) + '</span>' +
-        '<span class="tk-v fd-num"><a href="#" class="co-link" id="eqCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">X ' + gx + ' · Z ' + gz + hText + '</a></span></div>';
+        '<span class="tk-v fd-num"><a href="#" class="co-link" id="eqCoordLocate" title="' + (isEn ? 'Click to locate' : '点击定位') + '">' + coordTxt + '</a></span></div>';
       mHtml += '<div class="tk-kv"><span class="tk-k">' + esc(tDesc) + '</span><span class="tk-v"' +
         (isBugPt ? ' style="color:#fca5a5;font-weight:500"' : (extras.length ? ' style="color:#eac27e"' : '')) + '>' + esc(descTxt) + '</span></div>';
       metaEl.innerHTML = mHtml;

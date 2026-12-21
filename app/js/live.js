@@ -161,7 +161,7 @@ const LIVE = (() => {
       el.textContent = (window.I18N && window.I18N.t('map.unlocated')) || '未定位';
       return;
     }
-    el.textContent = `${Math.round(L.gx)}, ${Math.round(L.gy)}, ${Math.round(L.gz)}`;
+    el.textContent = window.fmtCoord ? window.fmtCoord(L.gx, L.gz, L.gy) : `X ${Math.round(L.gx)} · Z ${Math.round(L.gz)} · Y ${Math.round(L.gy)}`;
   }
   function initCleanMode() {
     const btn = document.getElementById('btnClean');
@@ -837,7 +837,7 @@ const LIVE = (() => {
       txt = '定位中… 请移动角色';
       cls = 'warn';
     } else {
-      txt = `X: ${Math.round(L.gx)}  Y: ${Math.round(L.gy)}  Z: ${Math.round(L.gz)}` +
+      txt = (window.fmtCoord ? window.fmtCoord(L.gx, L.gz, L.gy) : `X ${Math.round(L.gx)} · Z ${Math.round(L.gz)} · Y ${Math.round(L.gy)}`) +
             (L.tdist != null ? ` · 目标 ${Math.round(L.tdist)}m` : '');
       cls = 'on';
     }

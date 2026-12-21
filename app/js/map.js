@@ -1,6 +1,17 @@
 /* ============ 旷野之息互动地图 · 地图引擎（Canvas） ============ */
 'use strict';
 
+/* 统一坐标显示格式：X · Z · Y（Y 为海拔高度，无高度时仅 X · Z） */
+window.fmtCoord = function (gx, gz, gy) {
+  var fmt = function (v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v) : v; };
+  if (gx == null || gz == null) return 'X -- · Z --';
+  var s = 'X ' + fmt(gx) + ' · Z ' + fmt(gz);
+  if (gy != null && gy !== '' && (typeof gy !== 'number' || isFinite(gy))) {
+    s += ' · Y ' + fmt(gy);
+  }
+  return s;
+};
+
 /* 通用按需脚本加载器（幂等缓存 Promise，失败可重试） */
 window.loadScriptOnce = window.loadScriptOnce || (function () {
   const _cache = {};
