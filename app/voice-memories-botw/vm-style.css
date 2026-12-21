@@ -217,6 +217,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.vm-c-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.vm-c-nav,
 .vm-c-close {
   width: 26px;
   height: 26px;
@@ -229,6 +236,7 @@
   cursor: pointer;
   flex-shrink: 0;
 }
+.vm-c-nav:hover,
 .vm-c-close:hover {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;

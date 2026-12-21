@@ -1368,6 +1368,10 @@ const UI = (() => {
   let navMk = null;   // v1.4.0：当前卡片对应的导航目标（标记或材料点），用于导航/停止切换
 
   function onSelect(hit) {
+    // 非声之记忆点击（含其他标点与空白处）统一关闭声之记忆卡并恢复主信息卡
+    if (!(hit && hit.ext && hit.ext.type === 'vm') && window.BOTW_VM && typeof window.BOTW_VM.closeCard === 'function') {
+      window.BOTW_VM.closeCard();
+    }
     if (!hit) { currentMarker = null; navMk = null; hideInfo(); return; }
     // V1.6.0 外部图层命中：任务点 → 任务卡片；装备点 → 装备卡片（两卡互斥）
     if (hit.ext) {

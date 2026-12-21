@@ -420,10 +420,24 @@
     else updateCardPlayState('');
   }
   function closeCard() {
+    if (!ui.card || ui.card.classList.contains('vm-hidden')) return;
     stopPlayback();
-    if (ui.card) ui.card.classList.add('vm-hidden');
+    ui.card.classList.add('vm-hidden');
     restoreOtherPopups();
     redraw();
+  }
+  function jumpToOffset(delta) {
+    if (!currentItem || !DATA.length) return;
+    var idx = DATA.indexOf(currentItem);
+    if (idx < 0) return;
+    var target = DATA[(idx + delta + DATA.length) % DATA.length];
+    if (map && target.mx != null && target.my != null) {
+      var vy = (window.CardLayout && window.CardLayout.focusY) ? window.CardLayout.focusY(map, { withCard: true }) : (map.h / 2);
+      map.view.x = map.w / 2 - target.mx * map.view.scale;
+      map.view.y = vy - target.my * map.view.scale;
+      if (map.pulseAt) map.pulseAt(target.mx, target.my);
+    }
+    openCard(target, false);
   }
   function updateCardPlayState(statusText) {
     if (!ui.card) return;
@@ -451,7 +465,11 @@
           '<div class="vm-c-title">' + esc(titleText) + '</div>' +
           '<div class="vm-c-sub">📍 ' + esc(placeText) + ' &nbsp;|&nbsp; ' + esc(coordStr) + '</div>' +
         '</div>' +
-        '<button type="button" class="vm-c-close" id="vmCardClose" title="' + esc(tr('关闭', 'Close')) + '">×</button>' +
+        '<div class="vm-c-acts">' +
+          '<button type="button" class="vm-c-nav" id="vmCardPrev" title="' + esc(tr('上一个', 'Prev')) + '">‹</button>' +
+          '<button type="button" class="vm-c-nav" id="vmCardNext" title="' + esc(tr('下一个', 'Next')) + '">›</button>' +
+          '<button type="button" class="vm-c-close" id="vmCardClose" title="' + esc(tr('关闭', 'Close')) + '">×</button>' +
+        '</div>' +
       '</div>' +
       '<div class="vm-c-body"><div class="vm-c-transcript">' + esc(transcript) + '</div></div>' +
       '<div class="vm-c-foot">' +
@@ -461,6 +479,8 @@
           (done ? tr('✓ 已听', '✓ Done') : tr('○ 标为已听', '○ Mark Done')) + '</button>' +
         '<button type="button" class="vm-act-btn" id="vmNavBtn">' + tr('🧭 导航', '🧭 Nav') + '</button>' +
       '</div>';
+    ui.card.querySelector('#vmCardPrev').onclick = function () { jumpToOffset(-1); };
+    ui.card.querySelector('#vmCardNext').onclick = function () { jumpToOffset(1); };
     ui.card.querySelector('#vmCardClose').onclick = closeCard;
     ui.card.querySelector('#vmPlayBtn').onclick = togglePlayCurrent;
     ui.card.querySelector('#vmMarkDoneBtn').onclick = function () { setDone(it.id, !doneMap[it.id]); };
