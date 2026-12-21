@@ -923,28 +923,40 @@ const LIVE = (() => {
     }
     map.live.pointsLoaded = true;    // points 口径已成功应用 → saveLoaded 判定依据（map.js）
     const points = j.points;
-    // 已完成点的空间网格（128px 格）
+    // 已完成点的索引：
+    //   1. doneById（优先）：p.t + ':' + p.en —— korok(900)/tower(15)/beast(4) 均与 mk.id 100% 精确一致，
+    //      彻底免疫坐标校准/偏移与相邻串标（Debug #63：v1.9.4 校准 900 克洛格坐标后旧 8px 距离匹配漏 216 + 串 2）。
+    //   2. grid（兜底，128px 格 + 8px 半径）：仅用于 p.en 为空或与 mk.id 不同名的类型（16 个 DLC 神庙、23 个回忆）；
+    //      korok 严禁回落坐标兜底，杜绝相邻克洛格（如 Seed356/Seed357 仅隔 5.71px）串标。
     const CELL = 128;
+    const doneById = new Set();
     const grid = new Map();
     for (const p of points) {
       if (!p.done) continue;
+      if (p.en) doneById.add(p.t + ':' + p.en);
+      if (p.t === 'korok') continue;
       const gk = Math.floor(p.x / CELL) + '_' + Math.floor(p.y / CELL);
       if (!grid.has(gk)) grid.set(gk, []);
       grid.get(gk).push(p);
     }
-    // 每个可收集标注：附近 8px 内存在同类型存档点 → 存档已完成
     const done = new Set();
     for (const mk of map.markers) {
       const t = DONE_TYPES[mk.cat];
-      const cx = Math.floor(mk.px[0] / CELL), cy = Math.floor(mk.px[1] / CELL);
       let hit = false;
-      for (let dx = -1; dx <= 1 && !hit; dx++) {
-        for (let dy = -1; dy <= 1 && !hit; dy++) {
-          const arr = grid.get((cx + dx) + '_' + (cy + dy));
-          if (!arr) continue;
-          for (const p of arr) {
-            if (p.t === t && Math.hypot(p.x - mk.px[0], p.y - mk.px[1]) <= 8) {
-              hit = true; break;
+      if (t) {
+        if (doneById.has(t + ':' + mk.id)) {
+          hit = true;
+        } else if (t !== 'korok') {
+          const cx = Math.floor(mk.px[0] / CELL), cy = Math.floor(mk.px[1] / CELL);
+          for (let dx = -1; dx <= 1 && !hit; dx++) {
+            for (let dy = -1; dy <= 1 && !hit; dy++) {
+              const arr = grid.get((cx + dx) + '_' + (cy + dy));
+              if (!arr) continue;
+              for (const p of arr) {
+                if (p.t === t && Math.hypot(p.x - mk.px[0], p.y - mk.px[1]) <= 8) {
+                  hit = true; break;
+                }
+              }
             }
           }
         }
