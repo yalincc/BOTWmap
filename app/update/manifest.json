@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-21T00:15:44+0800",
+  "generated": "2026-12-21T14:15:45+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.1.5",
@@ -44,11 +44,11 @@
     "bytes": 21564108
   },
   "map": {
-    "version": "v1.9.4",
-    "build": "fab61533",
+    "version": "v1.9.5",
+    "build": "c17f707c",
     "notes": [
-      "校准全部 900 个克洛格真实坐标，消除最多 17m 偏移",
-      "同步修正 900 个克洛格海拔高度，修复城堡等处串层"
+      "修复 216 个克洛格存档同步漏标与相邻串标问题",
+      "修正海拉鲁猜谜试练答案错误和武器迷任务翻译错误"
     ],
     "files": [
       {
@@ -5348,8 +5348,8 @@
       },
       {
         "p": "data/quests.js",
-        "h": "39ce741d88b7205d72e40274096595375764806ec9a709041ea27555b8d6b481",
-        "s": 157970
+        "h": "286e639174ed4aee02c1de64f3b3645d7f4a5d788aea0665ab441fcaf7782693",
+        "s": 157961
       },
       {
         "p": "data/save_flags.js",
@@ -5383,7 +5383,7 @@
       },
       {
         "p": "index.html",
-        "h": "14fb70f0be9029915de37d04831b8c8ea8335dcf93d091af54b744a4f433dc78",
+        "h": "08f0842607feffb948f9de8505b553c8b45ec7604a87e0fe25f76902bc91192b",
         "s": 27769
       },
       {
@@ -5448,8 +5448,8 @@
       },
       {
         "p": "js/live.js",
-        "h": "b969e0f61fea4cac93900d40128b956542456b6ccd2fb15445408bea3639dff4",
-        "s": 85171
+        "h": "50142c457c9bdfa5788b7f336b06b7e8d361d7bf7f94f1475959054e7aa1585a",
+        "s": 85903
       },
       {
         "p": "js/main.js",
@@ -5523,8 +5523,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "41de83f60db9528f428b5141bcf017450d47ebfa3546dd9e1f0fe98b5ef14a13",
-        "s": 132218
+        "h": "b9d65b081b0d8db50646bf7f9758cd866531223426d681b9711543242015fb5d",
+        "s": 132633
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6913,7 +6913,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19360684,
+    "bytes": 19361822,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },

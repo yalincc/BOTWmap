@@ -887,9 +887,21 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.4';
+  const APP_VERSION = '1.9.5';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.5',
+      date: '2026-12-21',
+      zh: [
+        '修复 216 个克洛格存档同步漏标与相邻串标问题',
+        '修正海拉鲁猜谜试练答案错误和武器迷任务翻译错误'
+      ],
+      en: [
+        'Fixed 216 Korok Seeds missing or cross-matching during save sync',
+        'Fixed Riddles of Hyrule answer error and Weapon Connoisseur naming errors'
+      ]
+    },
     {
       ver: 'v1.9.4',
       date: '2026-12-21',
