@@ -2523,6 +2523,8 @@ const UI = (() => {
       setOptBtn('stDoneMode', S.s.doneMode);
       const exDragon = $('stExDragon');
       if (exDragon) exDragon.classList.toggle('sel', !!S.s.dragonPath);
+      const exDragonDrops = $('stExDragonDrops');
+      if (exDragonDrops) exDragonDrops.classList.toggle('sel', !!S.s.dragonDrops);
       const exTrail = $('stExTrail');
       if (exTrail) exTrail.classList.toggle('sel', S.s.liveTrail !== false);
       const dlcOn = !!(window.EnemyTiers && window.EnemyTiers.dlcState && (window.EnemyTiers.dlcState().quest || window.EnemyTiers.dlcState().dlc2));
@@ -2590,6 +2592,9 @@ const UI = (() => {
         const k = b.dataset.k;
         if (k === 'dragonPath') {
           S.s.dragonPath = !S.s.dragonPath;
+          S.save(); map.draw(); syncSettings();
+        } else if (k === 'dragonDrops') {
+          S.s.dragonDrops = !S.s.dragonDrops;
           S.save(); map.draw(); syncSettings();
         } else if (k === 'liveTrail') {
           S.s.liveTrail = (S.s.liveTrail === false);
@@ -2678,7 +2683,7 @@ const UI = (() => {
       map.regionStyle = Object.assign({}, DEFAULT_STYLE);
       S.s.doneMode = S.D.doneMode;
       S.s.hideCats = Object.assign({}, S.D.hideCats);
-      S.s.dragonPath = true; S.s.liveTrail = true; S.s.regionShow = true;
+      S.s.dragonPath = true; S.s.dragonDrops = false; S.s.liveTrail = true; S.s.regionShow = true;
       S.s.iconNames = true; S.s.chestEquipNames = true; S.s.taskNames = false;
       S.s.iconNameMinPct = 1600; S.s.chestEquipNameMinPct = 1600; S.s.taskNameMinPct = 2000;
       if (window.EnemyTiers && window.EnemyTiers.setDlc) {

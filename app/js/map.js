@@ -99,6 +99,7 @@ const DEFAULT_SETTINGS = {
   // 存量用户不受影响：load() 里已存的 hideCats 覆盖默认值。
   hideCats: { shrine: 0, seed: 0, memory: 0, chest: 0, tower: 0, beast: 0, equip: 0, quest: 0, boss: 0 },
   dragonPath: true,
+  dragonDrops: false,
   // 2026-10-22：玩家移动轨迹（定位时记录的虚线淡红线）开关，默认显示 = 保持原行为
   // （老用户 localStorage 里没有这个键，走默认值；设成隐藏会让老用户轨迹突然消失）
   liveTrail: true,
@@ -209,8 +210,9 @@ class BotwMap {
     this.KOROK_PATHS = (typeof KOROK_PATHS !== 'undefined' && KOROK_PATHS.items) ? KOROK_PATHS.items : [];
     this._pathById = new Map();
     for (const p of this.KOROK_PATHS) this._pathById.set(p.id, p);
-    // 龙飞行轨迹（v1.4.3）：数据源 dragon_paths.js（DragonDropItemTarget 488 点聚类还原 3 龙路线）
+    // 龙飞行轨迹（RomFS 官方三次贝塞尔轨道 + 488 个固定掉落落点）
     this.DRAGON_PATHS = (typeof DRAGON_PATHS !== 'undefined' && DRAGON_PATHS.items) ? DRAGON_PATHS.items : [];
+    this.DRAGON_DROPS = (typeof DRAGON_PATHS !== 'undefined' && Array.isArray(DRAGON_PATHS.drops)) ? DRAGON_PATHS.drops : [];
     this.tileCache = new Map();   // 瓦片 LRU 缓存：key -> HTMLImageElement
     this.tilePending = new Set(); // 正在加载的瓦片 key
     this._tileDrawPending = false;
@@ -571,6 +573,7 @@ class BotwMap {
     /* —— 线层：静态折线画在图标之下 —— */
     this._stage('korokPaths', c => this._drawKorokPaths(c, vis));
     this._stage('dragonPaths', c => this._drawDragonPaths(c));
+    this._stage('dragonDrops', c => this._drawDragonDrops(c));
 
     this._stage('measure', c => this._drawMeasure(c));
     this._stage('materials', c => this._drawMaterials(c)); // 材料层（下层：不遮挡神庙/塔等主标记）
@@ -582,6 +585,8 @@ class BotwMap {
     // V1.6.0 外部图层：任务 / 装备 / 宝箱 / 营地（各自注册，独立隔离）
     const exts = this._extDraw;
     for (let i = 0; i < exts.length; i++) this._stage('ext' + i, exts[i]);
+    // 龙起点圆点、透明底龙形象与推荐时间角标归入 Step 1 并登记 _placedBoxes，由地名层自动避让
+    this._stage('dragonHeads', c => this._drawDragonHeads(c));
 
     /* —— Step 2：地名避让图标 —— */
     this._stage('regions', c => this._drawRegions(c));
@@ -1132,85 +1137,356 @@ class BotwMap {
   }
 
   /* 点击轨迹折线 → 选中对应克洛格（点到线段距离，容差 12px） */
-  /* 龙飞行轨迹（v1.4.3）：3 条龙路线平滑曲线，颜色按 data color 字段；任意缩放显示（含全图 100%） */
+  /* 龙飞行轨迹（RomFS 官方三次贝塞尔轨道）：支持多路线、leadIn 入水/升空段、方向箭头与选中高亮 */
   _drawDragonPaths(ctx) {
     const scale = this.view.scale;
-    // V1.6.6：改由设置面板「龙飞行轨迹」开关控制（原为图层面板敌人组 dragon 勾选）
-    if (!window.BOTW_SETTINGS.s.dragonPath || !this.DRAGON_PATHS.length) return;
+    // V1.6.6：改由设置面板「龙飞行轨迹」开关控制
+    if (!window.BOTW_SETTINGS.s.dragonPath || !this.DRAGON_PATHS.length) {
+      if (this._dragonCardEl) this._closeDragonCard();
+      return;
+    }
     const { w, h } = this;
-    const COLORS = { farosh: 'rgba(232,190,64,.92)', dinraal: 'rgba(232,96,64,.92)', naydra: 'rgba(88,168,240,.92)' };
-    const EDGE = { farosh: 'rgba(110,85,20,.65)', dinraal: 'rgba(110,40,20,.65)', naydra: 'rgba(30,80,140,.65)' };
-    const ICONS = { farosh: this._getIcon('icons_48.png'), dinraal: this._getIcon('icons_46.png'), naydra: this._getIcon('icons_47.png') };
-    const lw = Math.max(2.5, Math.min(6, 2.5 * Math.pow(scale, 0.5)));
+    const COLORS = { farosh: 'rgba(232,190,64,.95)', dinraal: 'rgba(238,96,64,.95)', naydra: 'rgba(88,168,240,.95)' };
+    const RET_COLORS = { farosh: 'rgba(181,122,28,.92)', dinraal: 'rgba(168,54,32,.92)', naydra: 'rgba(42,102,172,.92)' };
+    const ARROW_FILL = { farosh: '#f5d259', dinraal: '#ff7854', naydra: '#78c2ff' };
+    const RET_ARROW_FILL = { farosh: '#c98922', dinraal: '#c4462a', naydra: '#3e84c9' };
+    const EDGE = { farosh: 'rgba(80,60,12,.78)', dinraal: 'rgba(92,28,16,.78)', naydra: 'rgba(20,56,105,.78)' };
+    const lw = Math.max(2.6, Math.min(6, 2.5 * Math.pow(scale, 0.5)));
+    const selId = this._selectedDragonRouteId || null;
+    const arrowGap = Math.max(480, Math.min(1650, 105 / Math.max(scale, 0.04)));
+    const arrowSize = Math.max(6.8, Math.min(10.5, 6.2 + scale * 12));
+
+    // 语言切换后若卡片正在打开，自动同步文案
+    if (this._dragonCardEl) {
+      const curLang = (window.I18N && window.I18N.getLang()) || 'zh';
+      if (this._dragonCardLang !== curLang) this._renderDragonCard();
+    }
+
+    const toS = (q) => [this.view.x + q[0] * scale, this.view.y + q[1] * scale];
+    const inViewPts = (pts) => {
+      for (let i = 0; i < pts.length; i++) {
+        const sx = this.view.x + pts[i][0] * scale, sy = this.view.y + pts[i][1] * scale;
+        if (sx >= -80 && sy >= -80 && sx <= w + 80 && sy <= h + 80) return true;
+      }
+      return false;
+    };
+    const strokePoly = (pts, color, width, dash) => {
+      ctx.beginPath();
+      const [s0x, s0y] = toS(pts[0]);
+      ctx.moveTo(s0x, s0y);
+      for (let i = 1; i < pts.length; i++) {
+        const [sx, sy] = toS(pts[i]);
+        ctx.lineTo(sx, sy);
+      }
+      ctx.setLineDash(dash || []);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    const drawArrows = (pts, fill, edge) => {
+      if (pts.length < 2) return;
+      let acc = arrowGap * 0.45;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-3) continue;
+        acc += dist;
+        if (acc < arrowGap) continue;
+        acc = 0;
+        const [sx, sy] = toS(b);
+        if (sx < -24 || sy < -24 || sx > w + 24 || sy > h + 24) continue;
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(arrowSize * 1.15, 0);
+        ctx.lineTo(-arrowSize * 0.85, arrowSize * 0.68);
+        ctx.lineTo(-arrowSize * 0.42, 0);
+        ctx.lineTo(-arrowSize * 0.85, -arrowSize * 0.68);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const p of this.DRAGON_PATHS) {
-      const segs = p.segments || (p.points ? [p.points] : []);
-      if (!segs.length) continue;
       const col = COLORS[p.color] || COLORS.farosh;
       const edge = EDGE[p.color] || EDGE.farosh;
-      const toS = (q) => [this.view.x + q[0] * scale, this.view.y + q[1] * scale];
-      for (let si = 0; si < segs.length; si++) {
-        const pts = segs[si];
-        if (!pts || pts.length < 2) continue;
-        let inView = false;
-        for (const [x, y] of pts) {
-          const sx = this.view.x + x * scale, sy = this.view.y + y * scale;
-          if (sx >= -80 && sy >= -80 && sx <= w + 80 && sy <= h + 80) { inView = true; break; }
+      const afill = ARROW_FILL[p.color] || ARROW_FILL.farosh;
+      const routes = (Array.isArray(p.routes) && p.routes.length)
+        ? p.routes
+        : (p.segments || (p.points ? [p.points] : [])).map((pts, i) => ({
+            id: (p.id || p.color) + '_' + i, points: pts, closed: false, start: i === 0 ? p.start : null, end: pts[pts.length - 1]
+          }));
+
+      for (const rt of routes) {
+        const isSel = selId && selId === rt.id;
+        const wMain = isSel ? lw + 1.8 : lw;
+        // 1) 入场引导段（如费罗龙破水而出 Start → PreMainRoute），以淡虚线接进主环
+        if (Array.isArray(rt.leadIn) && rt.leadIn.length >= 2 && inViewPts(rt.leadIn)) {
+          strokePoly(rt.leadIn, edge, wMain + 1.6, [6, 5]);
+          strokePoly(rt.leadIn, col, Math.max(2, wMain - 0.5), [6, 5]);
         }
-        if (!inView) continue;
-        // Catmull-Rom → 三次贝塞尔平滑（贴合龙的飞行动线）
-        ctx.beginPath();
-        const [s0x, s0y] = toS(pts[0]);
-        ctx.moveTo(s0x, s0y);
-        for (let i = 0; i < pts.length - 1; i++) {
-          const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-          const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-          const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-          const [c1x, c1y] = toS(c1), [c2x, c2y] = toS(c2), [p2x, p2y] = toS(p2);
-          ctx.bezierCurveTo(c1x, c1y, c2x, c2y, p2x, p2y);
-        }
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = lw + 2.6;
-        ctx.stroke();
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-        // 终点圆点：仅最后一段末尾（同色 + 深色描边）
-        if (si === segs.length - 1) {
-          const [ex, ey] = pts[pts.length - 1];
-          const [esx, esy] = toS([ex, ey]);
-          const r = Math.max(3.5, Math.min(7, 4 * scale * 5));
-          ctx.beginPath();
-          ctx.arc(esx, esy, r, 0, Math.PI * 2);
-          ctx.fillStyle = col;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(8,12,8,.85)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-        }
-      }
-      // 起点图标：刷新点（start）画官方龙图标，固定 30px（参考强力怪固定尺寸）
-      const st = p.start;
-      if (st) {
-        const [sx, sy] = this.m2s(st);
-        const img = ICONS[p.color];
-        const sz = 30;
-        if (img && img.complete && img.naturalWidth > 0) {
-          ctx.drawImage(img, sx - sz / 2, sy - sz / 2, sz, sz);
-        } else {
-          ctx.beginPath();
-          ctx.arc(sx, sy, 8, 0, Math.PI * 2);
-          ctx.fillStyle = col;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(8,12,8,.85)';
-          ctx.lineWidth = 2;
-          ctx.stroke();
+        // 2) 官方贝塞尔主航线（含往返折返点时：返程加深颜色画在下层，去程亮色画在上层）
+        const pts = rt.points;
+        if (Array.isArray(pts) && pts.length >= 2 && inViewPts(pts)) {
+          const ti = (typeof rt.turnIndex === 'number' && rt.turnIndex > 0 && rt.turnIndex < pts.length - 1) ? rt.turnIndex : -1;
+          if (ti > 0) {
+            const outSeg = pts.slice(0, ti + 1);
+            const retSeg = pts.slice(ti);
+            const retCol = RET_COLORS[p.color] || 'rgba(181,122,28,.92)';
+            const retArrow = RET_ARROW_FILL[p.color] || '#c98922';
+            const wRet = Math.max(2.1, wMain - 0.5);
+            if (isSel) {
+              strokePoly(retSeg, 'rgba(255,255,255,.42)', wRet + 5.2);
+              strokePoly(outSeg, 'rgba(255,255,255,.55)', wMain + 5.8);
+            }
+            strokePoly(retSeg, 'rgba(30,22,8,.82)', wRet + 2.4);
+            strokePoly(retSeg, retCol, wRet);
+            drawArrows(retSeg, retArrow, 'rgba(10,12,14,.85)');
+            strokePoly(outSeg, edge, wMain + 2.6);
+            strokePoly(outSeg, col, wMain);
+            drawArrows(outSeg, afill, 'rgba(10,12,14,.85)');
+          } else {
+            if (isSel) strokePoly(pts, 'rgba(255,255,255,.55)', wMain + 5.8);
+            strokePoly(pts, edge, wMain + 2.6);
+            strokePoly(pts, col, wMain);
+            drawArrows(pts, afill, 'rgba(10,12,14,.85)');
+          }
+          // 仅开放航线（如奥尔龙 A-4 升空离场）画终点圆点；闭合环线不画假端点
+          if (!rt.closed && rt.end) {
+            const [esx, esy] = toS(rt.end);
+            const r = Math.max(4, Math.min(7.5, 4.2 + scale * 5));
+            ctx.beginPath();
+            ctx.arc(esx, esy, r, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(8,12,8,.9)';
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+          }
         }
       }
     }
     ctx.restore();
+  }
+
+  /* 龙固定掉落落点层（488 个 RomFS DragonDropItemTarget）：浅色小圆点 + 细虚线微环 */
+  _drawDragonDrops(ctx) {
+    if (!window.BOTW_SETTINGS.s.dragonDrops || !this.DRAGON_DROPS || !this.DRAGON_DROPS.length) return;
+    const scale = this.view.scale;
+    const { w, h } = this;
+    const FILL = { farosh: 'rgba(255,232,143,.78)', dinraal: 'rgba(255,178,153,.78)', naydra: 'rgba(166,216,255,.78)' };
+    const RING = { farosh: 'rgba(255,236,158,.85)', dinraal: 'rgba(255,188,164,.85)', naydra: 'rgba(176,222,255,.85)' };
+    const r = Math.max(2.6, Math.min(4.8, 2.4 + scale * 6.5));
+    const showRing = scale >= 0.09;
+    ctx.save();
+    for (let i = 0; i < this.DRAGON_DROPS.length; i++) {
+      const d = this.DRAGON_DROPS[i];
+      const sx = this.view.x + d[0] * scale;
+      const sy = this.view.y + d[1] * scale;
+      if (sx < -12 || sy < -12 || sx > w + 12 || sy > h + 12) continue;
+      const did = d[3];
+      if (showRing) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, r + 2.4, 0, Math.PI * 2);
+        ctx.setLineDash([2.2, 2.2]);
+        ctx.strokeStyle = RING[did] || RING.farosh;
+        ctx.lineWidth = 1.05;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = FILL[did] || FILL.farosh;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16,20,16,.72)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _hitDragonDrop(mx, my) {
+    if (!window.BOTW_SETTINGS.s.dragonDrops || !this.DRAGON_DROPS || !this.DRAGON_DROPS.length) return null;
+    const tol = 9 / this.view.scale;
+    let best = null, bd = 1e18;
+    for (let i = 0; i < this.DRAGON_DROPS.length; i++) {
+      const d = this.DRAGON_DROPS[i];
+      const dist = Math.hypot(mx - d[0], my - d[1]);
+      if (dist <= tol && dist < bd) { bd = dist; best = d; }
+    }
+    return best;
+  }
+
+  /* 龙起点圆点 + 透明底龙形象（按非透明 bbox 统一尺寸）+ 推荐火堆时间角标；
+     均归入 Step 1 并登记 registerIconBox，遵循 BOTWmap 三步避让规范让地名自动避让。 */
+  _dragonBodyPoints(rt) {
+    const pts = rt && Array.isArray(rt.points) ? rt.points : [];
+    if (pts.length < 4) return [];
+    const ratios = rt.id === 'dinraal_main' ? [0.28, 0.66]
+      : rt.id === 'farosh_floria' ? [0.28]
+      : rt.id === 'farosh_hylia' ? [0.42]
+      : rt.id === 'farosh_gerudo' ? [0.45]
+      : [0.55];
+    return ratios.map(f => ({
+      rt,
+      pos: pts[Math.min(pts.length - 1, Math.max(0, Math.floor(pts.length * f)))]
+    }));
+  }
+
+  _dragonIconSpec(color) {
+    // 全部为 RomFS 图鉴完整透明底龙头，bbox 统一满格（?v=3 防旧缓存）
+    const SPECS = {
+      dinraal: { file: 'icons_46.png?v=3', sx: 5, sy: 2, sw: 87, sh: 92, maxDim: 38 },
+      naydra:  { file: 'icons_47.png?v=3', sx: 1, sy: 2, sw: 95, sh: 90, maxDim: 38 },
+      farosh:  { file: 'icons_48.png?v=3', sx: 2, sy: 4, sw: 92, sh: 88, maxDim: 38 },
+    };
+    return SPECS[color] || SPECS.farosh;
+  }
+
+  _dragonTimeSpots() {
+    const isEn = !!(window.I18N && window.I18N.getLang() === 'en');
+    return [
+      { routeId: 'dinraal_main', px: [15148.2, 2555.8],  col: '#ee6040', zh: '奥尔汀大化石 · 早/晚', en: 'Eldin Skeleton · AM/PM' },
+      { routeId: 'dinraal_main', px: [5702.8, 8765.5],   col: '#ee6040', zh: '塔邦挞大桥 · 早 6:00~7:00', en: 'Tabantha Bridge · 6–7 AM' },
+      { routeId: 'farosh_floria', px: [15588.2, 15872.1], col: '#e8be40', zh: '乌拉伊特湖 · 早 5:00', en: 'Riola Spring · 5 AM' },
+      { routeId: 'farosh_hylia', px: [11866.3, 14815.7], col: '#e8be40', zh: '海利亚湖 · 早 6:00~7:00', en: 'Lake Hylia · 6–7 AM' },
+      { routeId: 'farosh_gerudo', px: [3839.2, 11606.3], col: '#e8be40', zh: '格鲁德高地 · 晚', en: 'Gerudo Highlands · Night' },
+      { routeId: 'naydra_main', px: [18357.6, 12336.5],  col: '#58a8f0', zh: '拉聂尔神道东口 · 早 6:00~7:00', en: 'Lanayru E. Gate · 6–7 AM' },
+    ].map(s => Object.assign({}, s, { label: isEn ? s.en : s.zh }));
+  }
+
+  _drawDragonHeads(ctx) {
+    if (!window.BOTW_SETTINGS.s.dragonPath || !this.DRAGON_PATHS.length) return;
+    const scale = this.view.scale;
+    const { w, h } = this;
+    const COLORS = { farosh: '#e8be40', dinraal: '#ee6040', naydra: '#58a8f0' };
+    const selId = this._selectedDragonRouteId || null;
+    ctx.save();
+    for (const p of this.DRAGON_PATHS) {
+      const col = COLORS[p.color] || COLORS.farosh;
+      const spec = this._dragonIconSpec(p.color);
+      const img = this._getIcon(spec.file);
+      const routes = (Array.isArray(p.routes) && p.routes.length) ? p.routes : [];
+      for (const rt of routes) {
+        const isSel = selId && selId === rt.id;
+        // 1) 起点：干净利落的属性色小圆点
+        if (rt.start) {
+          const sx = this.view.x + rt.start[0] * scale;
+          const sy = this.view.y + rt.start[1] * scale;
+          if (sx >= -16 && sy >= -16 && sx <= w + 16 && sy <= h + 16) {
+            const rad = isSel ? 7 : 5.5;
+            ctx.beginPath();
+            ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+            ctx.strokeStyle = isSel ? '#fff6d1' : 'rgba(10,14,10,.92)';
+            ctx.lineWidth = isSel ? 2.4 : 1.8;
+            ctx.stroke();
+            this.registerIconBox(sx, sy, rad + 2, rad + 2);
+          }
+        }
+        // 2) 透明底龙形象放在轨迹开阔段
+        const bodies = this._dragonBodyPoints(rt);
+        for (const b of bodies) {
+          const sx = this.view.x + b.pos[0] * scale;
+          const sy = this.view.y + b.pos[1] * scale;
+          if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
+          const ratio = Math.min(spec.maxDim / spec.sw, spec.maxDim / spec.sh);
+          const mult = isSel ? 1.15 : 1.0;
+          const dw = spec.sw * ratio * mult;
+          const dh = spec.sh * ratio * mult;
+          ctx.save();
+          ctx.shadowColor = isSel ? 'rgba(255,248,210,.75)' : 'rgba(0,0,0,.85)';
+          ctx.shadowBlur = isSel ? 10 : 6;
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, spec.sx, spec.sy, spec.sw, spec.sh, sx - dw / 2, sy - dh / 2, dw, dh);
+          } else {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+          }
+          ctx.restore();
+          this.registerIconBox(sx, sy, dw / 2 + 2, dh / 2 + 2);
+        }
+      }
+    }
+    // 3) 黄金火堆推荐刷新时间角标（放大至一定比例后显示，避免全图拥挤）
+    if (scale >= 0.085) {
+      const spots = this._dragonTimeSpots();
+      ctx.font = '600 10.5px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const sp of spots) {
+        const sx = this.view.x + sp.px[0] * scale;
+        const sy = this.view.y + sp.px[1] * scale;
+        if (sx < -50 || sy < -20 || sx > w + 50 || sy > h + 20) continue;
+        const tw = ctx.measureText(sp.label).width;
+        const bw = tw + 10, bh = 16;
+        const ox = sx, oy = sy - 16;
+        // 精确位置锚点圆点
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = sp.col || '#f3d87c';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(10,14,10,.9)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(18,24,18,.84)';
+        ctx.strokeStyle = (sp.col || '#e8be40') + '99';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const rx = ox - bw / 2, ry = oy - bh / 2, rr = 4;
+        ctx.moveTo(rx + rr, ry);
+        ctx.lineTo(rx + bw - rr, ry);
+        ctx.quadraticCurveTo(rx + bw, ry, rx + bw, ry + rr);
+        ctx.lineTo(rx + bw, ry + bh - rr);
+        ctx.quadraticCurveTo(rx + bw, ry + bh, rx + bw - rr, ry + bh);
+        ctx.lineTo(rx + rr, ry + bh);
+        ctx.quadraticCurveTo(rx, ry + bh, rx, ry + bh - rr);
+        ctx.lineTo(rx, ry + rr);
+        ctx.quadraticCurveTo(rx, ry, rx + rr, ry);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f3d87c';
+        ctx.fillText(sp.label, ox, oy + 0.5);
+        this.registerIconBox(ox, oy, bw / 2 + 2, bh / 2 + 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  _hitDragonHead(mx, my) {
+    if (!window.BOTW_SETTINGS.s.dragonPath || !this.DRAGON_PATHS.length) return null;
+    const tol = 18 / this.view.scale;
+    let best = null, bd = 1e18;
+    for (const p of this.DRAGON_PATHS) {
+      const routes = (Array.isArray(p.routes) && p.routes.length) ? p.routes : [];
+      for (const rt of routes) {
+        if (rt.start) {
+          const d = Math.hypot(mx - rt.start[0], my - rt.start[1]);
+          if (d <= tol * 0.7 && d < bd) { bd = d; best = Object.assign({}, p, { _route: rt }); }
+        }
+        for (const b of this._dragonBodyPoints(rt)) {
+          const d = Math.hypot(mx - b.pos[0], my - b.pos[1]);
+          if (d <= tol && d < bd) { bd = d; best = Object.assign({}, p, { _route: rt }); }
+        }
+      }
+    }
+    return best;
   }
 
   _hitKorokPath(mx, my) {
@@ -1229,22 +1505,430 @@ class BotwMap {
     return idx == null ? null : this.markers[idx];
   }
 
-  /* 龙轨迹命中（v1.4.3）：鼠标距离轨迹折线 ≤ 阈值即命中，返回龙对象 */
+  /* 龙轨迹命中：支持命中起点龙头像（优先）以及主线/leadIn 折线，返回 { dragon, route } 增强对象 */
   _hitDragonPath(mx, my) {
     if (!window.BOTW_SETTINGS.s.dragonPath || !this.DRAGON_PATHS.length) return null;
-    const tol = 10 / this.view.scale;   // 屏幕 10px 阈值（≈线宽+余量），换算成地图距离
+    const tol = 10 / this.view.scale;
+    const iconTol = 18 / this.view.scale;
     let best = null, bd = 1e18;
     for (const p of this.DRAGON_PATHS) {
-      const segs = p.segments || (p.points ? [p.points] : []);
-      for (const pts of segs) {
-        if (!pts || pts.length < 2) continue;
-        for (let i = 1; i < pts.length; i++) {
-          const d = this._segDist(mx, my, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
-          if (d <= tol && d < bd) { bd = d; best = p; }
+      const routes = (Array.isArray(p.routes) && p.routes.length)
+        ? p.routes
+        : (p.segments || (p.points ? [p.points] : [])).map((pts, i) => ({
+            id: (p.id || p.color) + '_' + i, points: pts, closed: false, start: i === 0 ? p.start : null
+          }));
+      for (const rt of routes) {
+        if (rt.start) {
+          const di = Math.hypot(mx - rt.start[0], my - rt.start[1]);
+          if (di <= iconTol && di * 0.5 < bd) {
+            bd = di * 0.5;
+            best = { dragon: p, route: rt };
+          }
         }
+        const testLine = (pts) => {
+          if (!Array.isArray(pts) || pts.length < 2) return;
+          for (let i = 1; i < pts.length; i++) {
+            const d = this._segDist(mx, my, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+            if (d <= tol && d < bd) {
+              bd = d;
+              best = { dragon: p, route: rt };
+            }
+          }
+        };
+        testLine(rt.points);
+        testLine(rt.leadIn);
       }
     }
-    return best;
+    return best ? Object.assign({}, best.dragon, { _route: best.route }) : null;
+  }
+
+  /* ---------- 龙详情卡片（中英双语 · 可拖拽 · PC/手机双端适配） ---------- */
+  _dragonMeta(dragonId) {
+    const MAP = {
+      dinraal: {
+        icon: 'assets/icons/icons_46.png?v=3',
+        accent: '#ee6040',
+        elem: { zh: '火', en: 'Fire' },
+        prereq: {
+          zh: '完成「寻找英帕」',
+          en: 'Complete "Seek Out Impa"'
+        },
+        line1: { zh: '塔邦挞大桥，早上 6:00-7:00', en: 'Tabantha Bridge, 6:00–7:00 AM' },
+        line2: { zh: '奥尔汀大化石，早 / 晚', en: 'Eldin Great Skeleton, AM / PM' },
+        tip: {
+          zh: '建议穿耐火套装或喝耐火药（耐火 LV2）',
+          en: 'Equip Flamebreaker armor or Fireproof Elixir (Flame Guard Lv2).'
+        },
+        drops: [
+          { zh: '犄角碎片', en: 'Shard of Dinraal\'s Horn', partZh: '头部龙角', partEn: 'Horn' },
+          { zh: '牙齿碎片', en: 'Shard of Dinraal\'s Fang', partZh: '嘴部 / 獠牙', partEn: 'Mouth / Fang' },
+          { zh: '爪子', en: 'Dinraal\'s Claw', partZh: '四肢龙爪', partEn: 'Claw' },
+          { zh: '鳞片', en: 'Dinraal\'s Scale', partZh: '身体任意部位', partEn: 'Body' }
+        ]
+      },
+      farosh: {
+        icon: 'assets/icons/icons_48.png?v=3',
+        accent: '#e8be40',
+        elem: { zh: '雷', en: 'Electric' },
+        prereq: {
+          zh: '完成「寻找英帕」',
+          en: 'Complete "Seek Out Impa"'
+        },
+        line1: { zh: '乌拉伊特湖，早上 5:00', en: 'Riola Spring, 5:00 AM' },
+        line2: { zh: '海利亚湖，早上 6:00-7:00', en: 'Lake Hylia, 6:00–7:00 AM' },
+        tip: {
+          zh: '建议穿橡胶套装、雷鸣头盔或喝麻痹防护药',
+          en: 'Equip Rubber armor, Thunder Helm, or Electro Elixir.'
+        },
+        drops: [
+          { zh: '犄角碎片', en: 'Shard of Farosh\'s Horn', partZh: '头部龙角', partEn: 'Horn' },
+          { zh: '牙齿碎片', en: 'Shard of Farosh\'s Fang', partZh: '嘴部 / 獠牙', partEn: 'Mouth / Fang' },
+          { zh: '爪子', en: 'Farosh\'s Claw', partZh: '四肢龙爪', partEn: 'Claw' },
+          { zh: '鳞片', en: 'Farosh\'s Scale', partZh: '身体任意部位', partEn: 'Body' }
+        ]
+      },
+      naydra: {
+        icon: 'assets/icons/icons_47.png?v=3',
+        accent: '#58a8f0',
+        elem: { zh: '冰', en: 'Ice' },
+        prereq: {
+          zh: '净化智慧之泉怨念',
+          en: 'Free Naydra at Spring of Wisdom'
+        },
+        line1: { zh: '拉聂尔神道东口，早上 6:00-7:00', en: 'Lanayru East Gate, 6:00–7:00 AM' },
+        line2: { zh: '每日跨 0:00 重置', en: 'Daily spawn resets at midnight' },
+        tip: {
+          zh: '建议穿防寒套装或喝暖暖药（耐寒 LV2）',
+          en: 'Equip cold-resistant armor or Spicy Elixir (Cold Resistance Lv2).'
+        },
+        drops: [
+          { zh: '犄角碎片', en: 'Shard of Naydra\'s Horn', partZh: '头部龙角', partEn: 'Horn' },
+          { zh: '牙齿碎片', en: 'Shard of Naydra\'s Fang', partZh: '嘴部 / 獠牙', partEn: 'Mouth / Fang' },
+          { zh: '爪子', en: 'Naydra\'s Claw', partZh: '四肢龙爪', partEn: 'Claw' },
+          { zh: '鳞片', en: 'Naydra\'s Scale', partZh: '身体任意部位', partEn: 'Body' }
+        ]
+      }
+    };
+    return MAP[dragonId] || MAP.farosh;
+  }
+
+  _closeDragonCard() {
+    if (this._dragonCardEl && this._dragonCardEl.parentNode) {
+      this._dragonCardEl.parentNode.removeChild(this._dragonCardEl);
+    }
+    this._dragonCardEl = null;
+    this._dragonCardState = null;
+    this._dragonCardDragged = false;
+    if (this._selectedDragonRouteId) {
+      this._selectedDragonRouteId = null;
+      this.draw();
+    }
+  }
+
+  _showDragonCard(drHit, sx, sy) {
+    if (!drHit) return;
+    const routes = Array.isArray(drHit.routes) && drHit.routes.length ? drHit.routes : [];
+    const route = drHit._route || routes[0];
+    if (!route) return;
+    // 清理普通选中状态，避免两张卡片叠在一起
+    this._selectMarker(null);
+    if (this.matSel != null) this._selectMaterial(null);
+    this._fireBlankClose();
+
+    this._selectedDragonRouteId = route.id;
+    this._dragonCardState = { dragon: drHit, route, sx, sy };
+    if (!this._dragonCardEl) {
+      const el = document.createElement('div');
+      el.className = 'dlg-popup';
+      el.id = 'dragonCard';
+      el.addEventListener('click', ev => ev.stopPropagation());
+      el.addEventListener('mousedown', ev => ev.stopPropagation());
+      el.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+      document.body.appendChild(el);
+      this._dragonCardEl = el;
+      this._dragonCardDragged = false;
+    }
+    this._renderDragonCard();
+    this._positionDragonCard(sx, sy);
+    this.draw();
+  }
+
+  _renderDragonCard() {
+    const el = this._dragonCardEl;
+    const st = this._dragonCardState;
+    if (!el || !st) return;
+    const { dragon, route } = st;
+    const isEn = !!(window.I18N && window.I18N.getLang() === 'en');
+    this._dragonCardLang = isEn ? 'en' : 'zh';
+    const meta = this._dragonMeta(dragon.id || dragon.color);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const dName = isEn ? (dragon.en || dragon.name) : dragon.name;
+    const elemLabel = isEn ? meta.elem.en : meta.elem.zh;
+    const routes = Array.isArray(dragon.routes) ? dragon.routes : [route];
+    const lenKm = (route.lengthM / 1000).toFixed(1) + ' km';
+    const altTxt = route.altRange ? (route.altRange[0] + ' ~ ' + route.altRange[1] + ' m') : '-';
+    const typeTxt = route.closed ? (isEn ? 'Closed loop' : '闭合环线') : (isEn ? 'Open path' : '开放航线');
+    const sg = route.startGame ? ('X ' + Math.round(route.startGame[0]) + ' · Z ' + Math.round(route.startGame[2]) + ' · Y ' + Math.round(route.startGame[1])) : '';
+
+    const tabsHtml = routes.length > 1
+      ? '<div class="dlg-tabs">' + routes.map(rt =>
+          '<button type="button" class="dlg-tab' + (rt.id === route.id ? ' active' : '') + '" data-rt="' + esc(rt.id) + '">' +
+          esc(isEn ? (rt.en || rt.name) : rt.name) + '</button>'
+        ).join('') + '</div>'
+      : '<div class="dlg-subroute">' + esc(isEn ? (route.en || route.name) : route.name) + '</div>';
+
+    const dropsHtml = meta.drops.map(d =>
+      '<div class="dlg-drop-row"><span class="dlg-drop-k">' + esc(isEn ? d.en : d.zh) + '</span>' +
+      '<span class="dlg-drop-v">' + esc(isEn ? d.partEn : d.partZh) + '</span></div>'
+    ).join('');
+
+    el.innerHTML =
+      '<div class="dlg-card-head">' +
+        '<span class="dlg-chip" style="border-color:' + meta.accent + '66;color:' + meta.accent + ';">' +
+          '<span class="dlg-chip-dot" style="background:' + meta.accent + ';"></span>' +
+          esc(isEn ? 'Dragon Path · Official Rail' : '龙飞行轨迹 · 官方轨道') +
+        '</span>' +
+        '<button type="button" class="dlg-card-close" aria-label="' + (isEn ? 'Close' : '关闭') + '">&times;</button>' +
+      '</div>' +
+      '<div class="dlg-name-row">' +
+        '<img src="' + esc(meta.icon) + '" alt="' + esc(dName) + '">' +
+        '<span class="dlg-card-name">' + esc(dName) + '</span>' +
+        '<button type="button" class="dlg-next-btn" title="' + (isEn ? 'Next dragon' : '切换下一条龙') + '">' + (isEn ? 'Next ›' : '下一条 ›') + '</button>' +
+        '<span class="dlg-elem" style="border-color:' + meta.accent + '66;color:' + meta.accent + ';">' + esc(elemLabel) + '</span>' +
+      '</div>' +
+      tabsHtml +
+      '<div class="dlg-stats">' +
+        '<div class="dlg-stat"><span class="dlg-stat-k">' + (isEn ? 'Length' : '总长') + '</span><span class="dlg-stat-v">' + esc(lenKm) + '</span></div>' +
+        '<div class="dlg-stat"><span class="dlg-stat-k">' + (isEn ? 'Altitude' : '高度') + '</span><span class="dlg-stat-v">' + esc(altTxt) + '</span></div>' +
+        '<div class="dlg-stat"><span class="dlg-stat-k">' + (isEn ? 'Type' : '形态') + '</span><span class="dlg-stat-v">' + esc(typeTxt) + '</span></div>' +
+      '</div>' +
+      ((typeof route.turnIndex === 'number' && route.turnIndex > 0)
+        ? '<div class="dlg-leg">' +
+            '<span><i style="background:#f5d259"></i>' + (isEn ? 'Outbound (South)' : '去程（南下）') + '</span>' +
+            '<span><i style="background:#b57a1c"></i>' + (isEn ? 'Return (North)' : '返程（北上）') + '</span>' +
+          '</div>'
+        : '') +
+      (sg ? '<div class="dlg-row dlg-start-row">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Start' : '起点') + '</span>' +
+        '<div class="dlg-row-body fd-num">' +
+          '<a href="#" class="co-link dlg-coord-link" title="' + (isEn ? 'Click to locate' : '点击定位到起点') + '">' + esc(sg) + '</a>' +
+        '</div></div>' : '') +
+      '<div class="dlg-row">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Drops' : '掉落') + '</span>' +
+        '<div class="dlg-row-body">' + dropsHtml + '</div>' +
+      '</div>' +
+      '<div class="dlg-row">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Prereq' : '前置') + '</span>' +
+        '<div class="dlg-row-body">' + esc(isEn ? meta.prereq.en : meta.prereq.zh) + '</div>' +
+      '</div>' +
+      '<div class="dlg-row">' +
+        '<span class="dlg-row-label dlg-row-label-2l">' + (isEn ? 'Best<br>Spots' : '推荐<br>刷点') + '</span>' +
+        '<div class="dlg-row-body dlg-mech">' +
+          '<div class="dlg-mech-line">' + esc(isEn ? meta.line1.en : meta.line1.zh) + '</div>' +
+          '<div class="dlg-mech-line">' + esc(isEn ? meta.line2.en : meta.line2.zh) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dlg-row">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Tip' : '提示') + '</span>' +
+        '<div class="dlg-row-body dlg-tip-val">' + esc(isEn ? meta.tip.en : meta.tip.zh) + '</div>' +
+      '</div>' +
+      '<div class="dlg-row">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Note' : '注意') + '</span>' +
+        '<div class="dlg-row-body dlg-note-val">' + esc(isEn
+          ? 'If not spawning after resting, look away for a few seconds; if stuck, reload or warp far away to reset.'
+          : '若火堆后未刷，不看刷点转开视角等数秒；龙卡住不刷时，可读档或传送远点重置。') + '</div>' +
+      '</div>';
+
+    const closeBtn = el.querySelector('.dlg-card-close');
+    if (closeBtn) closeBtn.addEventListener('click', ev => { ev.stopPropagation(); this._closeDragonCard(); });
+    const nextBtn = el.querySelector('.dlg-next-btn');
+    if (nextBtn) nextBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!this.DRAGON_PATHS.length) return;
+      const curId = dragon.id || dragon.color;
+      const idx = this.DRAGON_PATHS.findIndex(x => (x.id || x.color) === curId);
+      const nextDr = this.DRAGON_PATHS[(idx + 1) % this.DRAGON_PATHS.length];
+      const nextRt = (Array.isArray(nextDr.routes) && nextDr.routes[0]) || null;
+      if (!nextRt) return;
+      this._selectedDragonRouteId = nextRt.id;
+      this._dragonCardState.dragon = nextDr;
+      this._dragonCardState.route = nextRt;
+      this._renderDragonCard();
+      if (nextRt.start) {
+        const sc = Math.min(Math.max(this.view.scale, 0.14), this.maxScale || 1.5);
+        this.setView(this.w / 2 - nextRt.start[0] * sc, this.h / 2 - nextRt.start[1] * sc, sc);
+        this._onViewChange && this._onViewChange();
+      } else {
+        this.draw();
+      }
+    });
+    const locLink = el.querySelector('.dlg-coord-link');
+    if (locLink) locLink.addEventListener('click', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (route.start) {
+        const sc = Math.min(Math.max(this.view.scale, 0.25), this.maxScale || 1.5);
+        this.setView(this.w / 2 - route.start[0] * sc, this.h / 2 - route.start[1] * sc, sc);
+        this._onViewChange && this._onViewChange();
+      }
+    });
+    el.querySelectorAll('.dlg-tab').forEach(btn => {
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const tid = btn.getAttribute('data-rt');
+        const nextRt = routes.find(r => r.id === tid);
+        if (!nextRt) return;
+        this._selectedDragonRouteId = nextRt.id;
+        this._dragonCardState.route = nextRt;
+        this._renderDragonCard();
+        if (nextRt.start) {
+          const sc = Math.min(Math.max(this.view.scale, 0.14), this.maxScale || 1.5);
+          this.setView(this.w / 2 - nextRt.start[0] * sc, this.h / 2 - nextRt.start[1] * sc, sc);
+          this._onViewChange && this._onViewChange();
+        } else {
+          this.draw();
+        }
+      });
+    });
+
+    // 整卡任意非交互区域可拖拽（对齐全站卡片交互约定），补 setPointerCapture 防丢焦
+    this._bindWholeCardDrag(el, () => { this._dragonCardDragged = true; });
+  }
+
+  _bindWholeCardDrag(el, onStart) {
+    if (!el || el._dragBound) return;
+    el._dragBound = true;
+    el.addEventListener('pointerdown', ev => {
+      if (window.innerWidth <= 640) return;
+      if (ev.button != null && ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea')) return;
+      ev.stopPropagation();
+      const r = el.getBoundingClientRect();
+      if (onStart) onStart();
+      el.classList.add('dragged');
+      el.style.left = Math.round(r.left) + 'px';
+      el.style.top = Math.round(r.top) + 'px';
+      const sx0 = ev.clientX, sy0 = ev.clientY, ol = r.left, ot = r.top;
+      try { if (el.setPointerCapture) el.setPointerCapture(ev.pointerId); } catch (err) {}
+      const onMove = (me) => {
+        const nx = Math.max(8, Math.min(ol + me.clientX - sx0, window.innerWidth - r.width - 8));
+        const ny = Math.max(8, Math.min(ot + me.clientY - sy0, window.innerHeight - r.height - 8));
+        el.style.left = Math.round(nx) + 'px';
+        el.style.top = Math.round(ny) + 'px';
+      };
+      const onUp = (ue) => {
+        try { if (el.releasePointerCapture) el.releasePointerCapture(ue.pointerId); } catch (err) {}
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  }
+
+  _closeDragonDropCard() {
+    if (this._dragonDropCardEl && this._dragonDropCardEl.parentNode) {
+      this._dragonDropCardEl.parentNode.removeChild(this._dragonDropCardEl);
+    }
+    this._dragonDropCardEl = null;
+  }
+
+  _showDragonDropCard(dd, sx, sy) {
+    if (!dd) return;
+    if (this._dragonCardEl) this._closeDragonCard();
+    this._selectMarker(null);
+    if (this.matSel != null) this._selectMaterial(null);
+    this._fireBlankClose();
+    const isEn = !!(window.I18N && window.I18N.getLang() === 'en');
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const gx = Math.round((dd[0] - 12000) / 2), gz = Math.round((dd[1] - 10000) / 2), gy = dd[2];
+    const dnMap = isEn
+      ? { farosh: 'Farosh', dinraal: 'Dinraal', naydra: 'Naydra' }
+      : { farosh: '费罗龙', dinraal: '奥尔龙', naydra: '聂尔龙' };
+    const colMap = { farosh: '#e8be40', dinraal: '#ee6040', naydra: '#58a8f0' };
+    const coordTxt = window.fmtCoord ? window.fmtCoord(gx, gz, gy) : ('X ' + gx + ' · Z ' + gz + ' · Y ' + gy);
+    const copyVal = gx + ', ' + gz + ', ' + gy;
+    const accent = colMap[dd[3]] || '#e8be40';
+
+    let el = this._dragonDropCardEl;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'dlg-popup dlg-drop-card';
+      el.id = 'dragonDropCard';
+      el.addEventListener('click', ev => ev.stopPropagation());
+      el.addEventListener('mousedown', ev => ev.stopPropagation());
+      el.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+      document.body.appendChild(el);
+      this._dragonDropCardEl = el;
+      this._bindWholeCardDrag(el, () => { el._dragged = true; });
+    }
+    el._dragged = false;
+    el.innerHTML =
+      '<div class="dlg-card-head">' +
+        '<span class="dlg-chip" style="border-color:' + accent + '66;color:' + accent + ';">' +
+          '<span class="dlg-chip-dot" style="background:' + accent + ';"></span>' +
+          esc((isEn ? 'Dragon Drop · ' : '龙掉落点 · ') + (dnMap[dd[3]] || dd[3])) +
+        '</span>' +
+        '<button type="button" class="dlg-card-close" aria-label="' + (isEn ? 'Close' : '关闭') + '">&times;</button>' +
+      '</div>' +
+      '<div class="dlg-row" style="border-top:none;padding-top:2px;">' +
+        '<span class="dlg-row-label">' + (isEn ? 'Coord' : '坐标') + '</span>' +
+        '<div class="dlg-row-body fd-num dlg-coord-inline">' +
+          '<a href="#" class="co-link dd-loc" title="' + (isEn ? 'Click to locate' : '点击定位') + '">' + esc(coordTxt) + '</a>' +
+          '<button type="button" class="dlg-copy-btn">' + (isEn ? 'Copy' : '复制') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    el.querySelector('.dlg-card-close').addEventListener('click', ev => { ev.stopPropagation(); this._closeDragonDropCard(); });
+    el.querySelector('.dd-loc').addEventListener('click', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const sc = Math.min(Math.max(this.view.scale, 0.35), this.maxScale || 1.5);
+      this.setView(this.w / 2 - dd[0] * sc, this.h / 2 - dd[1] * sc, sc);
+      this._onViewChange && this._onViewChange();
+    });
+    const cpBtn = el.querySelector('.dlg-copy-btn');
+    cpBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const done = () => { cpBtn.textContent = isEn ? 'Copied' : '已复制'; setTimeout(() => { cpBtn.textContent = isEn ? 'Copy' : '复制'; }, 1200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyVal).then(done).catch(done);
+      else done();
+    });
+
+    if (window.innerWidth <= 640) {
+      el.classList.add('mobile-sheet'); el.style.left = ''; el.style.top = '';
+    } else {
+      el.classList.remove('mobile-sheet');
+      const cr = this.canvas.getBoundingClientRect();
+      const w = el.offsetWidth || 276, h = el.offsetHeight || 96;
+      let x = cr.left + sx + 16, y = cr.top + sy - h * 0.5;
+      if (x + w + 12 > window.innerWidth) x = cr.left + sx - w - 16;
+      el.style.left = Math.round(Math.max(12, Math.min(x, window.innerWidth - w - 12))) + 'px';
+      el.style.top = Math.round(Math.max(12, Math.min(y, window.innerHeight - h - 12))) + 'px';
+    }
+  }
+
+  _positionDragonCard(sx, sy) {
+    const el = this._dragonCardEl;
+    if (!el || this._dragonCardDragged) return;
+    if (window.innerWidth <= 640) {
+      el.classList.add('mobile-sheet');
+      el.style.left = '';
+      el.style.top = '';
+      return;
+    }
+    el.classList.remove('mobile-sheet');
+    const cr = this.canvas.getBoundingClientRect();
+    const w = el.offsetWidth || 336;
+    const h = el.offsetHeight || 380;
+    let x = cr.left + sx + 18;
+    let y = cr.top + sy - h * 0.45;
+    if (x + w + 12 > window.innerWidth) x = cr.left + sx - w - 18;
+    x = Math.max(12, Math.min(x, window.innerWidth - w - 12));
+    y = Math.max(12, Math.min(y, window.innerHeight - h - 12));
+    el.style.left = Math.round(x) + 'px';
+    el.style.top = Math.round(y) + 'px';
   }
 
   /* 点到线段距离（地图坐标） */
@@ -1699,6 +2383,11 @@ class BotwMap {
 
   _describeHit(hit) {
     const isEn = (window.I18N && window.I18N.getLang() === 'en');
+    if (hit.dragon) {
+      const rtName = hit.dragon._route ? (isEn ? (hit.dragon._route.en || hit.dragon._route.name || '') : (hit.dragon._route.name || '')) : '';
+      const dName = isEn ? (hit.dragon.en || hit.dragon.name) : hit.dragon.name;
+      return { tag: isEn ? 'Dragon' : '龙', name: rtName ? (dName + ' · ' + rtName) : dName, done: false };
+    }
     if (hit.custom) {
       return { tag: isEn ? 'Pin' : '标记', name: hit.custom.name || (isEn ? 'Custom Pin' : '自定义标记'), done: false };
     }
@@ -1752,6 +2441,13 @@ class BotwMap {
   }
 
   _activateHit(hit, sx, sy) {
+    if (this._dragonCardEl) this._closeDragonCard();
+    if (this._dragonDropCardEl) this._closeDragonDropCard();
+    if (hit.dragon) {
+      if (this._dragonDropCardEl) this._closeDragonDropCard();
+      this._showDragonCard(hit.dragon, sx, sy);
+      return;
+    }
     if (hit.custom) this._selectCustom(hit.custom);
     else if (hit.material != null) {
       if (hit.cluster != null) this._expandCluster(hit.material, hit.cluster, hit.matPx[0], hit.matPx[1], sx, sy);
@@ -1805,9 +2501,30 @@ class BotwMap {
   }
 
   _handleSelectClick(sx, sy) {
-    const hits = this.hitTestAll(sx, sy);
+    const hits = this.hitTestAll(sx, sy).slice();
+    const m = this.s2m(sx, sy);
+    const drHead = this._hitDragonHead(m[0], m[1]);
+    if (drHead) {
+      // 龙头像绘在普通图标层之上：重叠时放在首位进重叠选择器，绝不吞掉相邻神庙
+      hits.unshift({ dragon: drHead });
+    }
     if (!hits.length) {
+      const dd = this._hitDragonDrop(m[0], m[1]);
+      if (dd) {
+        this._hideOverlapPicker();
+        this._showDragonDropCard(dd, sx, sy);
+        return;
+      }
+      const dr = this._hitDragonPath(m[0], m[1]);
+      if (dr) {
+        this._hideOverlapPicker();
+        if (this._dragonDropCardEl) this._closeDragonDropCard();
+        this._showDragonCard(dr, sx, sy);
+        return;
+      }
       this._hideOverlapPicker();
+      if (this._dragonCardEl) this._closeDragonCard();
+      if (this._dragonDropCardEl) this._closeDragonDropCard();
       this._selectMarker(null);
       if (this.matSel != null) this._selectMaterial(null);
       this._fireBlankClose();
@@ -1968,10 +2685,11 @@ class BotwMap {
       } else {
         // 如果鼠标在侧栏、卡片、弹窗等 UI 层上方，不触发地图点位悬停，防止遮挡阅读
         if (e.target !== cv) {
-          const hadHover = !!(this.hover || this.hoverMat || this.hoverDragon || this.hoverExt);
+          const hadHover = !!(this.hover || this.hoverMat || this.hoverDragon || this.hoverDragonDrop || this.hoverExt);
           this.hover = null;
           this.hoverMat = null;
           this.hoverDragon = null;
+          this.hoverDragonDrop = null;
           if (this.hoverExt) {
             this.hoverExt = null;
             for (const fn of this.extHoverHooks) { try { fn(null); } catch (err) {} }
@@ -1989,8 +2707,10 @@ class BotwMap {
         // v1.4.0：材料悬停名字提示（聚合簇不提示；hit.material 是材料 id，需解析成材料对象）
         this.hoverMat = (hit && hit.material != null && hit.cluster == null && this.MATS)
           ? (this.MATS.materials[hit.material] || null) : null;
-        // v1.4.3：龙轨迹悬停名字提示（标记/材料命中时不干扰）
-        this.hoverDragon = (!this.hover && !this.hoverMat) ? this._hitDragonPath(m[0], m[1]) : null;
+        // 龙掉落点 / 龙轨迹悬停名字提示（标记/材料命中时不干扰）
+        this.hoverDragonDrop = (!this.hover && !this.hoverMat) ? this._hitDragonDrop(m[0], m[1]) : null;
+        this.hoverDragon = (!this.hover && !this.hoverMat && !this.hoverDragonDrop)
+          ? (this._hitDragonHead(m[0], m[1]) || this._hitDragonPath(m[0], m[1])) : null;
         if (this._onHover) this._onHover(this.hover);
         // V1.6.1 调整5：ext hover 预览——复用已有 hit（零额外遍历），仅变化时通知
         this._hoverSX = sx; this._hoverSY = sy;
@@ -2047,7 +2767,9 @@ class BotwMap {
 
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        if (this.mode === 'measure' && this.measurePoints.length) { this.measurePoints = []; this.draw(); }
+        if (this._dragonDropCardEl) { this._closeDragonDropCard(); }
+        else if (this._dragonCardEl) { this._closeDragonCard(); }
+        else if (this.mode === 'measure' && this.measurePoints.length) { this.measurePoints = []; this.draw(); }
         else if (this.mode !== 'browse') { this.setMode('browse'); }
         else if (this.measurePoints.length) { this.measurePoints = []; this.draw(); }
       }
@@ -2289,10 +3011,23 @@ class BotwMap {
       kind: isEn ? 'Material' : '材料',
       name: (window.I18N ? window.I18N.nameOf(mat) : (isEn ? (mat.en || mat.cn || mat.name || '') : (mat.cn || mat.name || mat.en || '')))
     };
-    if (dr) return {
-      kind: isEn ? 'Dragon' : '龙',
-      name: (window.I18N ? window.I18N.nameOf(dr) : (isEn ? (dr.en || dr.name || dr.cn || '') : (dr.name || dr.cn || dr.en || '')))
-    };
+    if (this.hoverDragonDrop) {
+      const dd = this.hoverDragonDrop;
+      const gx = Math.round((dd[0] - 12000) / 2), gz = Math.round((dd[1] - 10000) / 2), gy = dd[2];
+      const coordTxt = window.fmtCoord ? window.fmtCoord(gx, gz, gy) : ('X ' + gx + ' · Z ' + gz + ' · Y ' + gy);
+      return {
+        kind: isEn ? 'Drop' : '掉落点',
+        name: coordTxt
+      };
+    }
+    if (dr) {
+      const baseName = window.I18N ? window.I18N.nameOf(dr) : (isEn ? (dr.en || dr.name || dr.cn || '') : (dr.name || dr.cn || dr.en || ''));
+      const rtName = dr._route ? (isEn ? (dr._route.en || dr._route.name || '') : (dr._route.name || '')) : '';
+      return {
+        kind: isEn ? 'Dragon' : '龙',
+        name: rtName ? (baseName + ' · ' + rtName) : baseName
+      };
+    }
     if (ex) {
       if (ex.type === 'quest' && ex.quest) return {
         kind: isEn ? 'Quest' : '任务',

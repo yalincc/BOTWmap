@@ -115,6 +115,7 @@ window.BOTW_I18N.zh = {
   "settings.labelZoom": "显示缩放",
   "settings.extraDisplay": "附加显示",
   "settings.extra.dragon": "龙的轨迹",
+  "settings.extra.dragonDrops": "龙的掉落物",
   "settings.extra.trail": "移动轨迹",
   "settings.extra.clearTrail": "清轨迹",
   "settings.extra.dlcQuest": "DLC2 一击剑怪",

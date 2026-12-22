@@ -115,6 +115,7 @@ window.BOTW_I18N.en = {
   "settings.labelZoom": "Min Zoom",
   "settings.extraDisplay": "Extra Layers",
   "settings.extra.dragon": "Dragon Paths",
+  "settings.extra.dragonDrops": "Dragon Drops",
   "settings.extra.trail": "Player Trail",
   "settings.extra.clearTrail": "Clear Trail",
   "settings.extra.dlcQuest": "DLC2 Trial Foes",
