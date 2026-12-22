@@ -129,8 +129,43 @@
     .ver-chip:hover { border-color: var(--gold-border); color: var(--text-primary); }
     .ver-badge {
       position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%;
-      background: var(--gold); border: 1.5px solid var(--win-bg);
+      background: var(--accent); border: 1.5px solid var(--win-bg);
     }
+    .ver-badge.is-map { background: var(--gold); }
+
+    /* 按需更新横幅：平时不渲染，有新版本时柔和提示（地图更新优先用暖金色区分） */
+    .upd-banner {
+      height: 28px; flex-shrink: 0; padding: 0 10px 0 14px;
+      display: flex; align-items: center; gap: 6px;
+      background: var(--gold-soft); border-bottom: 1px solid var(--gold-border);
+      font-size: var(--fs-xs); color: var(--text-primary);
+    }
+    .upd-banner.is-overlay {
+      position: absolute; top: 46px; left: 0; right: 0; z-index: 9;
+      backdrop-filter: blur(8px);
+    }
+    .upd-banner.is-nav-only {
+      background: var(--accent-soft); border-bottom-color: var(--accent-border);
+    }
+    .upd-banner-dot {
+      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--gold);
+    }
+    .upd-banner.is-nav-only .upd-banner-dot { background: var(--accent); }
+    .upd-banner-text {
+      flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text-primary);
+    }
+    .upd-banner-go {
+      flex-shrink: 0; background: transparent; border: none; padding: 2px 4px; border-radius: 4px;
+      font-size: var(--fs-xs); font-weight: 700; color: var(--gold); cursor: pointer;
+    }
+    .upd-banner.is-nav-only .upd-banner-go { color: var(--accent); }
+    .upd-banner-go:hover { text-decoration: underline; }
+    .upd-banner-close {
+      flex-shrink: 0; width: 18px; height: 18px; border-radius: 4px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 13px; line-height: 1; display: grid; place-items: center; cursor: pointer;
+    }
+    .upd-banner-close:hover { background: var(--subtle-hover); color: var(--text-primary); }
 
     .segmented {
       position: absolute; left: 50%; transform: translateX(-50%);
@@ -164,8 +199,8 @@
     .n-stage {
       flex: 1; min-height: 0; position: relative;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      /* 上 padding 大于下 padding → 标题到存档这一组整体下移，上下居中；底 padding 留够避免存档压住底栏分割线 */
-      padding: 24px 16px 20px;
+      /* 上留白容纳按需更新横幅（点 × 不跳动），同时收紧存档行到底栏分割线的空隙 */
+      padding: 34px 16px 12px;
     }
     .n-title { font-size: 22px; font-weight: 650; height: 26px; line-height: 26px; letter-spacing: .3px; color: var(--text-primary); white-space: nowrap; flex-shrink: 0; transition: color .25s; }
     .n-title.bad { color: var(--danger); }

@@ -6,6 +6,8 @@ export function CleanupStaleCore():Promise<string>;
 
 export function CloseOverlay():Promise<main.OverlayStatus>;
 
+export function CorePort():Promise<number>;
+
 export function CoreRunning():Promise<boolean>;
 
 export function ExportDiagnostics():Promise<string>;
@@ -64,7 +66,7 @@ export function UpdateStart(arg1:string):Promise<Record<string, any>>;
 
 export function UpdateState():Promise<Record<string, any>>;
 
-export function UploadDiagnostics(arg1:string,arg2:string):Promise<string>;
+export function UploadDiagnostics(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function Version():Promise<string>;
 

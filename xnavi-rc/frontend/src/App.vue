@@ -15,7 +15,28 @@ let pollTimer = null
 let progTimer = null
 let updCheckTimer = null
 
-const hasNewUpdate = computed(() => !!(core.upd.navReady || core.upd.mapReady))
+const bannerDismissed = ref(false)
+const hasNavUpdate = computed(() => !!core.upd.navReady)
+const hasMapUpdate = computed(() => !!core.upd.mapReady)
+const hasNewUpdate = computed(() => hasNavUpdate.value || hasMapUpdate.value)
+const showUpdateBanner = computed(() => hasNewUpdate.value && !bannerDismissed.value && !(mode.value === 'advanced' && tab.value === 'updates'))
+const updateBannerText = computed(() => {
+  const nv = core.upd.navVersion || ''
+  const mv = core.upd.mapVersion || ''
+  if (hasNavUpdate.value && hasMapUpdate.value) {
+    return `导航 ${nv} 与离线地图 ${mv} 有新版本`.replace(/\s+/g, ' ')
+  }
+  if (hasMapUpdate.value) {
+    return mv ? `离线地图有新版本 ${mv}（建议更新以获取最新标点）` : '离线地图有新版本（建议更新以获取最新标点）'
+  }
+  return nv ? `导航程序有新版本 ${nv}` : '导航程序有新版本'
+})
+const updateTip = computed(() => {
+  if (hasNavUpdate.value && hasMapUpdate.value) return '导航与离线地图有新版本，点击前往更新'
+  if (hasMapUpdate.value) return '离线地图有新版本，点击前往更新'
+  if (hasNavUpdate.value) return '导航程序有新版本，点击前往更新'
+  return '查看版本与更新'
+})
 function goUpdates() { mode.value = 'advanced'; tab.value = 'updates'; settingsOpen.value = false }
 
 // ---------- 主题 ----------
@@ -80,10 +101,10 @@ function setOpt(k) {
 }
 
 // ---------- toast ----------
-function showToast(msg) {
+function showToast(msg, ms = 1800) {
   toast.value = msg
   if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toast.value = '' }, 1800)
+  toastTimer = setTimeout(() => { toast.value = '' }, ms)
 }
 function copyTheme() {
   const txt = JSON.stringify({ theme: theme.value, custom: custom.value }, null, 2)
@@ -117,7 +138,7 @@ onMounted(async () => {
           clearInterval(updCheckTimer)
           updCheckTimer = null
           if (core.upd.navReady || core.upd.mapReady) {
-            showToast('发现新版本，点击版本号前往更新')
+            showToast(updateTip.value, 4500)
           }
         }
       }, 600)
@@ -151,9 +172,9 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
           </svg>
         </div>
         <span class="brand-name">Xnavi</span>
-        <button class="ver-chip" :title="hasNewUpdate ? '发现新版本，点击前往更新' : '查看版本与更新'" @click="goUpdates">
-          <i v-if="hasNewUpdate" class="dot ok" style="margin-right:4px;"></i>
+        <button class="ver-chip" :title="updateTip" @click="goUpdates">
           <span class="mono">{{ core.version.value }}</span>
+          <i v-if="hasNewUpdate" class="ver-badge" :class="{ 'is-map': hasMapUpdate }" aria-hidden="true"></i>
         </button>
       </div>
 
@@ -178,6 +199,14 @@ function goLogs() { mode.value = 'advanced'; tab.value = 'logs'; settingsOpen.va
         </button>
       </div>
     </header>
+
+    <!-- 按需更新横幅：普通模式下悬浮在顶部留白区（点 × 不跳动）；高级设置下贴顶栏排布不遮挡页签 -->
+    <div v-if="showUpdateBanner" class="upd-banner" :class="{ 'is-nav-only': hasNavUpdate && !hasMapUpdate, 'is-overlay': mode === 'normal' }" role="status">
+      <i class="upd-banner-dot" aria-hidden="true"></i>
+      <span class="upd-banner-text">{{ updateBannerText }}</span>
+      <button class="upd-banner-go" @click="goUpdates">去更新 →</button>
+      <button class="upd-banner-close" title="本次隐藏" aria-label="本次隐藏" @click="bannerDismissed = true">×</button>
+    </div>
 
     <!-- 设置浮层 -->
     <div v-if="settingsOpen" class="popover open" @click.stop>

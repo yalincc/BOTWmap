@@ -399,7 +399,9 @@ async function checkUpd() {
   const u = core.upd
   if (u.checkError) showToast('检查失败：' + u.checkError)
   else if (!u.navReady && !u.mapReady) showToast('已是最新版本')
-  else showToast('发现新版本')
+  else if (u.navReady && u.mapReady) showToast('导航与离线地图有新版本')
+  else if (u.mapReady) showToast('离线地图有新版本')
+  else showToast('导航程序有新版本')
 }
 async function doUpdate(kind) {
   if (updBusy.value) return

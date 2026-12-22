@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "generated": "2026-12-21T14:15:45+0800",
+  "generated": "2026-12-22T13:40:53+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.1.5",
-    "build": "83e65edc",
+    "version": "v4.2.0",
+    "build": "b605a6c2",
     "notes": [
-      "优化置顶小窗"
+      "修复端口冲突导致无法启动定位的问题",
+      "优化新版本提醒，明确区分导航与离线地图更新",
+      "增强检查更新兼容性，避免清单格式异常报错"
     ],
     "files": [
       {
@@ -26,8 +28,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "42e5fc55f63066c5e44bffb8504a9089b350a3f4528da102b8fe99c8a6b06040",
-        "s": 8278016
+        "h": "cb970ae8058b797b2a2c656d5a4a8b05a6bceac1038079e55a4aab2e4f83ba8e",
+        "s": 8281088
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -36,12 +38,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "6244a5cf4d9caff4fb767df2a00209da05491723ab3d2857a476388d80a4f2c7",
-        "s": 13039104
+        "h": "e09c5c85fc92177c510206708f98ad83eca6c4fe403fe24c89a0900ed18562ea",
+        "s": 13043712
       }
     ],
     "count": 6,
-    "bytes": 21564108
+    "bytes": 21571788
   },
   "map": {
     "version": "v1.9.6",
