@@ -222,6 +222,9 @@ func (a *App) RestartApp() string {
 // WorkDir 程序所在目录（连接页显示离线地图路径用）。
 func (a *App) WorkDir() string { return a.workDir }
 
+// CorePort 返回 status.json 记录的 core 实际监听端口（支持动态回环端口发现）。
+func (a *App) CorePort() int { return a.corePort() }
+
 // SetZoom 按缩放档位等比调整窗口尺寸（基准 520×375）。
 // 前端 CSS zoom 已把内容等比放大，这里同步放大窗口，避免"大字挤在小窗里"。
 func (a *App) SetZoom(v float64) {

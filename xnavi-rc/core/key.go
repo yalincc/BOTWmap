@@ -104,10 +104,13 @@ func currentKey() Key {
 }
 
 // selectedKeyID 当前真正在用的钥匙 ID。
-// 兜底读 currentPlatform()：状态上报可能早于分发器选钥匙（启动首轮）。
+// 未开启定位且未选中钥匙时返回空串，避免把启动兜底的 Ryujinx 误报进 status.json。
 func selectedKeyID() string {
 	if k := currentKey(); k != nil {
 		return k.ID()
+	}
+	if !locateEnabled.Load() {
+		return ""
 	}
 	if p := currentPlatform(); p != nil {
 		return strings.ToLower(p.Name())
@@ -174,9 +177,13 @@ func platformOfKey(k Key) Platform {
 }
 
 // selectedKeyName 给人看的平台名（写进 status.json 的 emulator 字段，界面文案靠它切换）。
+// 未开启定位且未选中钥匙时返回空串，避免把未探测前的兜底值 Ryujinx 当成真实已选平台。
 func selectedKeyName() string {
 	if k := currentKey(); k != nil && k.Family() == "pc" {
 		return "Savage Wind"
+	}
+	if !locateEnabled.Load() && currentKey() == nil {
+		return ""
 	}
 	if p := currentPlatform(); p != nil {
 		return p.Name()

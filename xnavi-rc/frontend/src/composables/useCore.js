@@ -86,9 +86,17 @@ export function lockVersion(v) {
   if (v) { version.value = v; versionLocked = true }
 }
 
-// ---- 端口发现：认 app=="xnavi" 指纹，不要求 ok:true（停定位时也要能连上）----
+// ---- 端口发现：优先读 status.json 的真实端口（支持 L3 动态回环端口），再回退 8766~8770 ----
 export async function discover() {
+  const candidates = []
+  try {
+    const p = await window.go?.main?.App?.CorePort?.()
+    if (p > 0) candidates.push(p)
+  } catch (e) { /* 浏览器调试无绑定 */ }
   for (const p of PORTS) {
+    if (!candidates.includes(p)) candidates.push(p)
+  }
+  for (const p of candidates) {
     try {
       const r = await fetch(`http://127.0.0.1:${p}/pos?who=gui&t=${Date.now()}`, {
         cache: 'no-store', signal: AbortSignal.timeout(600)

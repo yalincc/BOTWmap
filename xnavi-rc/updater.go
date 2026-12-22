@@ -53,10 +53,31 @@ type updEntry struct {
 	Size int64  `json:"s"`
 }
 
+// updNotes 兼容清单中 notes 为 []string（标准）或单个 string（防异常清单锁死更新）。
+type updNotes []string
+
+func (n *updNotes) UnmarshalJSON(data []byte) error {
+	var list []string
+	if err := json.Unmarshal(data, &list); err == nil {
+		*n = list
+		return nil
+	}
+	var single string
+	if err := json.Unmarshal(data, &single); err == nil {
+		if s := strings.TrimSpace(single); s != "" {
+			*n = []string{s}
+		} else {
+			*n = nil
+		}
+		return nil
+	}
+	return fmt.Errorf("notes must be string or []string")
+}
+
 type updSection struct {
 	Version  string     `json:"version"`
 	Build    string     `json:"build,omitempty"` // 内容指纹（同版本内区分构建），老的清单无此字段
-	Notes    []string   `json:"notes"`
+	Notes    updNotes   `json:"notes"`
 	Files    []updEntry `json:"files"`
 	Count    int        `json:"count"`
 	Bytes    int64      `json:"bytes"`

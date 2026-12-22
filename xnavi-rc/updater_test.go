@@ -314,3 +314,19 @@ func TestCompareVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdNotesUnmarshal(t *testing.T) {
+	var m1, m2 updManifest
+	if err := json.Unmarshal([]byte(`{"map":{"version":"v1","notes":["a","b"]}}`), &m1); err != nil {
+		t.Fatalf("array notes should decode: %v", err)
+	}
+	if len(m1.Map.Notes) != 2 || m1.Map.Notes[0] != "a" || m1.Map.Notes[1] != "b" {
+		t.Fatalf("unexpected array notes: %#v", m1.Map.Notes)
+	}
+	if err := json.Unmarshal([]byte(`{"map":{"version":"v1","notes":"single note"}}`), &m2); err != nil {
+		t.Fatalf("string notes should decode: %v", err)
+	}
+	if len(m2.Map.Notes) != 1 || m2.Map.Notes[0] != "single note" {
+		t.Fatalf("unexpected string notes: %#v", m2.Map.Notes)
+	}
+}

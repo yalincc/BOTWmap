@@ -208,27 +208,36 @@ func main() {
 	if tlsCfg == nil {
 		tlsMode = false // 证书缺失降级 http（定位照常，防息屏不可用）
 	}
-	owned, skipped := listenOwnedPorts(port, tlsCfg)
+	owned, skipped, loopbackOnly := listenOwnedPorts(port, tlsCfg)
 	if len(owned) == 0 {
-		fmt.Printf("  !! HTTP %d~%d 全部被占用：网页端不可用，定位导航照常运行\n", port, port+4)
-		fmt.Println("  !! 排查：netstat -ano | findstr 876  →  结束残留的 navicemu.exe / 旧版 xnavi-core.exe 后重启")
+		primaryPort = 0
+		port = 0
+		fmt.Printf("  !! HTTP 监听全部失败（含 127.0.0.1 动态端口）：GUI 无法连接控制核心，定位不会启动\n")
+		fmt.Println("  !! 排查：检查防火墙/安全软件拦截，或管理员运行 netsh interface ipv4 show excludedportrange protocol=tcp")
 	} else {
-		port = owned[0] // 主端口 = 最低已拥有端口（lanUrl/二维码/状态面板都用它）
+		port = owned[0] // 主端口 = 实际绑定端口（可能为 L3 动态回环端口）
 		primaryPort = port
+		if loopbackOnly {
+			logInfo("HTTP 已降级到本机回环 127.0.0.1:%d（固定端口或通配绑定失败，局域网镜像暂不可用）", port)
+		}
 		if tlsCfg != nil {
 			fmt.Printf("  API -> https://127.0.0.1:%d/pos (http + https dual mode)\n", port)
 		} else {
 			fmt.Printf("  API -> http://127.0.0.1:%d/pos\n", port)
 		}
 		if len(skipped) > 0 {
-			logInfo("owned ports: %s  (被占用跳过: %s)", joinPorts(owned), joinPorts(skipped))
+			logInfo("owned ports: %s  (跳过: %s)", joinPorts(owned), joinPorts(skipped))
 		} else {
 			logInfo("owned ports: %s", joinPorts(owned))
 		}
 	}
 	lanURLMu.Lock()
 	lanURLTLS = tlsMode
-	lanURL = makeLanURL(port, currentGame.Name(), tlsMode) // 手机镜像 URL（/pos.lanUrl 供网页二维码面板读取）
+	if primaryPort > 0 && !loopbackOnly {
+		lanURL = makeLanURL(port, currentGame.Name(), tlsMode) // 手机镜像 URL（/pos.lanUrl 供网页二维码面板读取）
+	} else {
+		lanURL = ""
+	}
 	lanURLUpdatedAt = time.Now()
 	lanURLMu.Unlock()
 
@@ -663,20 +672,15 @@ func loadTLSCfgIfEnabled(tlsMode bool, certDir string) *tls.Config {
 	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 }
 
-// listenOwnedPorts 依次独占绑定 port..port+4，成功的口立即进入服务
-// （tlsCfg 非 nil 时每个口走 http+https 双协议）。
-// 返回 (成功端口升序, 被占跳过端口)。全部失败时 owned 为空。
-func listenOwnedPorts(base int, tlsCfg *tls.Config) (owned []int, skipped []int) {
-	lc := net.ListenConfig{Control: exclusiveAddrControl}
+// listenOwnedPorts 三级端口绑定，返回 (成功端口, 跳过端口, 是否仅回环)：
+//   L1: :base..:base+4 独占通配绑定（兼容局域网手机镜像 + 固定端口）
+//   L2: 127.0.0.1:base..:base+4 仅回环绑定（隔离局域网/防火墙/双栈或选项冲突）
+//   L3: 127.0.0.1:0 系统分配动态回环端口（彻底免疫固定端口段被占或系统保留）
+// 每一级失败均记录真实 err，不再吞错误报"全部被占用"。
+func listenOwnedPorts(base int, tlsCfg *tls.Config) (owned []int, skipped []int, loopbackOnly bool) {
 	hdl := &server{}
 	errLog := log.New(&errFilter{w: os.Stderr}, "", log.LstdFlags)
-	for p := base; p < base+5; p++ {
-		ln, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf(":%d", p))
-		if err != nil {
-			skipped = append(skipped, p)
-			continue
-		}
-		owned = append(owned, p)
+	serve := func(ln net.Listener) {
 		if tlsCfg != nil {
 			dl := newDualListener(ln, tlsCfg)
 			go dl.run()
@@ -685,9 +689,49 @@ func listenOwnedPorts(base int, tlsCfg *tls.Config) (owned []int, skipped []int)
 		} else {
 			go http.Serve(ln, hdl)
 		}
-		break
 	}
-	return owned, skipped
+	actualPort := func(ln net.Listener, fallback int) int {
+		if ta, ok := ln.Addr().(*net.TCPAddr); ok && ta.Port > 0 {
+			return ta.Port
+		}
+		return fallback
+	}
+
+	// L1：通配独占绑定（port..port+4）
+	lc := net.ListenConfig{Control: exclusiveAddrControl}
+	for p := base; p < base+5; p++ {
+		ln, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf(":%d", p))
+		if err != nil {
+			logWarn("[net] L1 bind :%d failed: %v", p, err)
+			skipped = append(skipped, p)
+			continue
+		}
+		owned = append(owned, actualPort(ln, p))
+		serve(ln)
+		return owned, skipped, false
+	}
+
+	// L2：仅回环绑定（去掉 SO_EXCLUSIVEADDRUSE，绕过双栈/局域网防火墙/选项冲突）
+	for p := base; p < base+5; p++ {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+		if err != nil {
+			logWarn("[net] L2 bind 127.0.0.1:%d failed: %v", p, err)
+			continue
+		}
+		owned = append(owned, actualPort(ln, p))
+		serve(ln)
+		return owned, skipped, true
+	}
+
+	// L3：系统分配动态回环端口（GUI 经 status.json 读取真实端口）
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		logWarn("[net] L3 bind 127.0.0.1:0 failed: %v", err)
+		return nil, skipped, true
+	}
+	owned = append(owned, actualPort(ln, 0))
+	serve(ln)
+	return owned, skipped, true
 }
 
 func joinPorts(ps []int) string {
