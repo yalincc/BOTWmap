@@ -887,9 +887,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.7';
+  const APP_VERSION = '1.9.8';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.8',
+      date: '2026-12-22',
+      zh: [
+        '修复四个英杰之诗 DLC 误标大精灵蒂拉接取的问题',
+        '补齐四处英杰石碑、16 座 DLC 神庙与关键试练坐标',
+        '完善《Ex 英杰们的诗篇》全流程指引与幻影战位置'
+      ],
+      en: [
+        'Fixed all 4 Champion\'s Ballad DLC quests pointing to Great Fairy Tera',
+        'Added 4 Hero reliefs, 16 DLC shrines, and key trial coordinates',
+        'Completed EX The Champions\' Ballad flow guide and blight battle locations'
+      ]
+    },
     {
       ver: 'v1.9.7',
       date: '2026-12-22',

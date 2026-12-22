@@ -20,6 +20,18 @@
 
 ---
 
+## [BOTWmap v1.9.8] - 2026-12-22 修复英杰之诗 DLC 接取地点与神庙流程
+
+> **摘要（Release 正文用这几条）**
+> - 修复四个英杰之诗 DLC 误标大精灵蒂拉接取的问题
+> - 补齐四处英杰石碑、16 座 DLC 神庙与关键试练坐标
+> - 完善《Ex 英杰们的诗篇》全流程指引与幻影战位置
+
+- **清除脏接取点（Debug #68）**：`main_13`～`main_16` 原在 `quests-flowpts-baseline.json` 中误绑 `GreatFairyBeforeRevival`（大精灵蒂拉，西南角格鲁德沙漠），导致任务卡显示错误位置并拉出跨图连线；已在 `build_quests_from_romfs.py` 定点覆写后清零。
+- **补齐 16 座 DLC 神庙与试练关键点**：对照 `progress_points.json` 与 `map_locations.js` 补全 `main_12`～`main_16` 的四处英杰石碑（`FldObj_DLC_HeroMapRelief_A_01`）、4 座初始台地神庙、12 座四英杰试练神庙（误差 `≤ 0.57m`）、沙海之主/熔岩巨人/飞行训练场等关键点及幻影盖侬/导师战位置。
+
+---
+
 ## [BOTWmap v1.9.7] - 2026-12-22 升级官方龙轨迹、488 个掉落落点与龙详情卡
 
 > **摘要（Release 正文用这几条）**

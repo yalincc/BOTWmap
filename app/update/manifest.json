@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-22T17:13:32+0800",
+  "generated": "2026-12-22T20:17:44+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.2.0",
@@ -46,12 +46,12 @@
     "bytes": 21571788
   },
   "map": {
-    "version": "v1.9.7",
-    "build": "dd6bf8db",
+    "version": "v1.9.8",
+    "build": "7d5228ce",
     "notes": [
-      "升级三条龙轨迹为官方精确航线",
-      "新增 488 个龙掉落落点开关",
-      "新增龙详情卡，可查看前置与推荐刷点"
+      "修复四个英杰之诗 DLC 误标大精灵蒂拉接取的问题",
+      "补齐四处英杰石碑、16 座 DLC 神庙与关键试练坐标",
+      "完善《Ex 英杰们的诗篇》全流程指引与幻影战位置"
     ],
     "files": [
       {
@@ -5351,8 +5351,8 @@
       },
       {
         "p": "data/quests.js",
-        "h": "286e639174ed4aee02c1de64f3b3645d7f4a5d788aea0665ab441fcaf7782693",
-        "s": 157961
+        "h": "070c32667afb2e0122e7ff85c89e51654f88fff50e79c6c78ecba643ef582fb2",
+        "s": 158577
       },
       {
         "p": "data/save_flags.js",
@@ -5386,7 +5386,7 @@
       },
       {
         "p": "index.html",
-        "h": "2f6dd866911c2e1b70b2aedef0cd7cfe0c0fbceed7bbd7de83c7da1e57aadcc6",
+        "h": "6f2194a05e5ce5412ebac190dbdf6c4fc0acbaf9ef0c4cde6836c6043fba7dbb",
         "s": 27923
       },
       {
@@ -5526,8 +5526,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "d88e9a9fd23fb8d8b1081b369bedd180bd59dd94db65c133c51a6f508c6d19c4",
-        "s": 134243
+        "h": "c01daefa73d6e62130c917f5d2f85d2dcaff576733958d026d945c97cffd1251",
+        "s": 134817
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6916,7 +6916,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19469625,
+    "bytes": 19470815,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
