@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-22T13:40:53+0800",
+  "generated": "2026-12-22T17:13:32+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.2.0",
@@ -46,11 +46,12 @@
     "bytes": 21571788
   },
   "map": {
-    "version": "v1.9.6",
-    "build": "c17f707c",
+    "version": "v1.9.7",
+    "build": "dd6bf8db",
     "notes": [
-      "统一全站坐标显示格式为 X · Z · Y，修复部分错误标点",
-      "完成 125 条声之记忆坐标与高度校对，优化卡片体验"
+      "升级三条龙轨迹为官方精确航线",
+      "新增 488 个龙掉落落点开关",
+      "新增龙详情卡，可查看前置与推荐刷点"
     ],
     "files": [
       {
@@ -320,8 +321,8 @@
       },
       {
         "p": "assets/icons/icons_46.png",
-        "h": "b3edd221bf7b13eeac62cb93c3f4c8ee989204373f23d09083048a12aa0e55b8",
-        "s": 5798
+        "h": "cbac59324442fc0849a5ccc31cc865978a8f0a994a5ccb8c5444d4e4982f09fb",
+        "s": 14895
       },
       {
         "p": "assets/icons/icons_47.png",
@@ -330,8 +331,8 @@
       },
       {
         "p": "assets/icons/icons_48.png",
-        "h": "d8f5804fef232f5bd77f650067b058946eb6cd8381451b6375659aa55bc3dc26",
-        "s": 3869
+        "h": "4d5daf2eca3d270752298d1cbb0ae17e0500384261da872b119bb4d245a6a7e8",
+        "s": 9871
       },
       {
         "p": "assets/icons/molduga.png",
@@ -5240,8 +5241,8 @@
       },
       {
         "p": "css/style.css",
-        "h": "271e6743eea6c1783c3ccc4bf95c1b459ff654374604b638058bbd1fca9216c1",
-        "s": 81167
+        "h": "74c2d8e74395b00e2c25417b2cef1d6d76122ff23a1291ed4bbab9b81ffa2f14",
+        "s": 87788
       },
       {
         "p": "data/armors.js",
@@ -5315,8 +5316,8 @@
       },
       {
         "p": "data/i18n/en.js",
-        "h": "26a546bf6a9b3a6cf3f9a84fa9c31159feb419b877d681c6af6a7ad583720dbf",
-        "s": 15849
+        "h": "ed14646d35ce17b67d579277d49afd3a213dda396eaecf84caacd6faaf54f0ad",
+        "s": 15897
       },
       {
         "p": "data/i18n/quests_en.js",
@@ -5325,8 +5326,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "466e22a5fddb6637ca1c16052c487078ff0f04605ca1960a2224cdae75551c74",
-        "s": 16363
+        "h": "1d1311ba7770fec151c59673a9a43f3c8cc6fe2eb9bd202ffc691ab907fe43c9",
+        "s": 16414
       },
       {
         "p": "data/marker_heights.js",
@@ -5385,8 +5386,8 @@
       },
       {
         "p": "index.html",
-        "h": "52d5e4c251fde6a65eedb790cfcae990eb49bbda759cad78afcfd98dc85b96de",
-        "s": 27769
+        "h": "2f6dd866911c2e1b70b2aedef0cd7cfe0c0fbceed7bbd7de83c7da1e57aadcc6",
+        "s": 27923
       },
       {
         "p": "js/adv-settings.js",
@@ -5415,8 +5416,8 @@
       },
       {
         "p": "js/dragon_paths.js",
-        "h": "16ecea654c90a6ba183c9461083f90d2d421b4f4c9c2f9799fac5f0170b36a08",
-        "s": 9148
+        "h": "12f95aebeed31fb6d7b2061fe9c8ee83cd3b5aa00c4e429ff263acb0f81ea818",
+        "s": 54891
       },
       {
         "p": "js/enemies.js",
@@ -5460,8 +5461,8 @@
       },
       {
         "p": "js/map.js",
-        "h": "75df64c52a6003b2a462923ef7b5ffd14d883146e68c627eb0b9b4a3ca41502c",
-        "s": 104657
+        "h": "00083828fcd5b9b951a66f78fb11e2cfd80754d23675ed3069374c67d971b6f8",
+        "s": 141114
       },
       {
         "p": "js/materials.js",
@@ -5525,8 +5526,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "7cdad693491d89f912c2536669199038dfa6d9eb6bcaccf0ddcaa1d38946fea4",
-        "s": 133463
+        "h": "d88e9a9fd23fb8d8b1081b369bedd180bd59dd94db65c133c51a6f508c6d19c4",
+        "s": 134243
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6915,7 +6916,7 @@
       }
     ],
     "count": 1372,
-    "bytes": 19364672,
+    "bytes": 19469625,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },

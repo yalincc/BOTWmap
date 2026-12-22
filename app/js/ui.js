@@ -887,9 +887,23 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.6';
+  const APP_VERSION = '1.9.7';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.7',
+      date: '2026-12-22',
+      zh: [
+        '升级三条龙轨迹为官方精确航线',
+        '新增 488 个龙掉落落点开关',
+        '新增龙详情卡，可查看前置与推荐刷点'
+      ],
+      en: [
+        'Upgraded all 3 dragon routes to official RomFS flight rails',
+        'Added toggle for 488 dragon material drop target points',
+        'Added dragon detail card with prerequisites and recommended farming spots'
+      ]
+    },
     {
       ver: 'v1.9.6',
       date: '2026-12-21',

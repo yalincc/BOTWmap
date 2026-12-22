@@ -1550,8 +1550,13 @@ class BotwMap {
         accent: '#ee6040',
         elem: { zh: '火', en: 'Fire' },
         prereq: {
-          zh: '完成「寻找英帕」',
-          en: 'Complete "Seek Out Impa"'
+          zh: '完成「访问英帕」',
+          en: 'Complete "Seek Out Impa"',
+          questKey: 'main_04',
+          questZh: '访问英帕',
+          questEn: 'Seek Out Impa',
+          beforeZh: '完成「', afterZh: '」',
+          beforeEn: 'Complete "', afterEn: '"'
         },
         line1: { zh: '塔邦挞大桥，早上 6:00-7:00', en: 'Tabantha Bridge, 6:00–7:00 AM' },
         line2: { zh: '奥尔汀大化石，早 / 晚', en: 'Eldin Great Skeleton, AM / PM' },
@@ -1571,8 +1576,13 @@ class BotwMap {
         accent: '#e8be40',
         elem: { zh: '雷', en: 'Electric' },
         prereq: {
-          zh: '完成「寻找英帕」',
-          en: 'Complete "Seek Out Impa"'
+          zh: '完成「访问英帕」',
+          en: 'Complete "Seek Out Impa"',
+          questKey: 'main_04',
+          questZh: '访问英帕',
+          questEn: 'Seek Out Impa',
+          beforeZh: '完成「', afterZh: '」',
+          beforeEn: 'Complete "', afterEn: '"'
         },
         line1: { zh: '乌拉伊特湖，早上 5:00', en: 'Riola Spring, 5:00 AM' },
         line2: { zh: '海利亚湖，早上 6:00-7:00', en: 'Lake Hylia, 6:00–7:00 AM' },
@@ -1592,8 +1602,13 @@ class BotwMap {
         accent: '#58a8f0',
         elem: { zh: '冰', en: 'Ice' },
         prereq: {
-          zh: '净化智慧之泉怨念',
-          en: 'Free Naydra at Spring of Wisdom'
+          zh: '净化智慧之泉怨念（吉塔·萨米神庙）',
+          en: 'Free Naydra at Spring of Wisdom (The Spring of Wisdom)',
+          questKey: 'shrine_24',
+          questZh: '吉塔·萨米神庙',
+          questEn: 'The Spring of Wisdom',
+          beforeZh: '净化智慧之泉怨念（', afterZh: '）',
+          beforeEn: 'Free Naydra at Spring of Wisdom (', afterEn: ')'
         },
         line1: { zh: '拉聂尔神道东口，早上 6:00-7:00', en: 'Lanayru East Gate, 6:00–7:00 AM' },
         line2: { zh: '每日跨 0:00 重置', en: 'Daily spawn resets at midnight' },
@@ -1682,6 +1697,14 @@ class BotwMap {
       '<span class="dlg-drop-v">' + esc(isEn ? d.partEn : d.partZh) + '</span></div>'
     ).join('');
 
+    const prereqHtml = (meta.prereq && meta.prereq.questKey)
+      ? esc(isEn ? meta.prereq.beforeEn : meta.prereq.beforeZh) +
+        '<a href="#" class="co-link dlg-prereq-link" data-qk="' + esc(meta.prereq.questKey) +
+        '" title="' + (isEn ? 'Click to view quest' : '点击查看任务详情') + '">' +
+        esc(isEn ? meta.prereq.questEn : meta.prereq.questZh) + '</a>' +
+        esc(isEn ? meta.prereq.afterEn : meta.prereq.afterZh)
+      : esc(isEn ? meta.prereq.en : meta.prereq.zh);
+
     el.innerHTML =
       '<div class="dlg-card-head">' +
         '<span class="dlg-chip" style="border-color:' + meta.accent + '66;color:' + meta.accent + ';">' +
@@ -1719,7 +1742,7 @@ class BotwMap {
       '</div>' +
       '<div class="dlg-row">' +
         '<span class="dlg-row-label">' + (isEn ? 'Prereq' : '前置') + '</span>' +
-        '<div class="dlg-row-body">' + esc(isEn ? meta.prereq.en : meta.prereq.zh) + '</div>' +
+        '<div class="dlg-row-body">' + prereqHtml + '</div>' +
       '</div>' +
       '<div class="dlg-row">' +
         '<span class="dlg-row-label dlg-row-label-2l">' + (isEn ? 'Best<br>Spots' : '推荐<br>刷点') + '</span>' +
@@ -1771,6 +1794,16 @@ class BotwMap {
         this.setView(this.w / 2 - route.start[0] * sc, this.h / 2 - route.start[1] * sc, sc);
         this._onViewChange && this._onViewChange();
       }
+    });
+    el.querySelectorAll('.dlg-prereq-link').forEach(link => {
+      link.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const qk = link.getAttribute('data-qk');
+        if (!qk || !window.QuestPanel || typeof window.QuestPanel.openCard !== 'function') return;
+        this._closeDragonCard();
+        window.QuestPanel.openCard(qk);
+      });
     });
     el.querySelectorAll('.dlg-tab').forEach(btn => {
       btn.addEventListener('click', ev => {
