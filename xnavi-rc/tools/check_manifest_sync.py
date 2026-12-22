@@ -64,6 +64,61 @@ def git_read_blobs(repo_root, ref, paths):
     return out
 
 
+def validate_manifest_schema(man):
+    """校验 manifest.json 字段类型契约，防止手改或错脚本导致客户端反序列化失败。"""
+    errs = []
+    if not isinstance(man, dict):
+        return ["顶层必须是 JSON 对象"]
+    if not isinstance(man.get("schema"), int):
+        errs.append("schema 必须是 int")
+    if not isinstance(man.get("generated"), str) or not man.get("generated"):
+        errs.append("generated 必须是非空 str")
+    if not isinstance(man.get("filesUrl"), str) or not man.get("filesUrl"):
+        errs.append("filesUrl 必须是非空 str")
+
+    def check_files(label, files):
+        if not isinstance(files, list):
+            errs.append(f"{label}.files 必须是 list")
+            return
+        for i, entry in enumerate(files):
+            if not isinstance(entry, dict):
+                errs.append(f"{label}.files[{i}] 必须是 dict")
+                break
+            if not isinstance(entry.get("p"), str) or not isinstance(entry.get("h"), str) or not isinstance(entry.get("s"), int):
+                errs.append(f"{label}.files[{i}] 必须包含 p(str)/h(str)/s(int)")
+                break
+
+    for sec_name in ("nav", "map"):
+        sec = man.get(sec_name)
+        if sec is None:
+            continue
+        if not isinstance(sec, dict):
+            errs.append(f"{sec_name} 必须是 dict")
+            continue
+        if not isinstance(sec.get("version"), str):
+            errs.append(f"{sec_name}.version 必须是 str")
+        if "notes" in sec:
+            notes = sec.get("notes")
+            if not isinstance(notes, list) or not all(isinstance(x, str) for x in notes):
+                errs.append(f"{sec_name}.notes 必须是 list[str]（当前类型: {type(notes).__name__}）")
+        if "count" in sec and not isinstance(sec.get("count"), int):
+            errs.append(f"{sec_name}.count 必须是 int")
+        if "bytes" in sec and not isinstance(sec.get("bytes"), int):
+            errs.append(f"{sec_name}.bytes 必须是 int")
+        check_files(sec_name, sec.get("files"))
+
+    tiles = man.get("tiles")
+    if tiles is not None:
+        if not isinstance(tiles, dict):
+            errs.append("tiles 必须是 dict")
+        else:
+            if not isinstance(tiles.get("version"), str):
+                errs.append("tiles.version 必须是 str")
+            if "files" in tiles:
+                check_files("tiles", tiles.get("files"))
+    return errs
+
+
 def verify_section(repo_root, ref, label, head_rel_paths, man_entries):
     man_files = {e["p"]: (e["h"], e["s"]) for e in man_entries}
     head_set = set(head_rel_paths)
@@ -101,6 +156,16 @@ def main():
         return 0
 
     man = json.loads(man_raw.decode("utf-8"))
+    schema_errs = validate_manifest_schema(man)
+    if schema_errs:
+        print("=" * 64, file=sys.stderr)
+        print("[pre-push 拦截] manifest.json 字段类型（schema）校验失败！", file=sys.stderr)
+        for e in schema_errs:
+            print(f"  - {e}", file=sys.stderr)
+        print("请使用 xnavi-rc/tools/gen_manifest.py 重新生成 app/update/manifest.json。", file=sys.stderr)
+        print("=" * 64, file=sys.stderr)
+        return 1
+
     map_sec = man.get("map")
     if not map_sec or not map_sec.get("files"):
         print("[pre-push] 警告：manifest.json 缺少 map.files 段，拦截推送！", file=sys.stderr)
