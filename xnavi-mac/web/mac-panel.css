@@ -1,0 +1,24 @@
+/* Only the loopback page can enable the Mac pairing button. */
+#btnMirror:not(.mac-ready) { display: none !important; }
+
+#macPanel { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+#macPanel .st-fold { flex: 1; min-width: 0; gap: 4px; flex-wrap: wrap; }
+#macPanel .st-fold strong { color: var(--gold-lite); font-size: 13px; }
+#macPanel .st-fold span::after { content: ' ▾'; }
+#macPanel .st-fold[aria-expanded=true] span::after { content: ' ▴'; }
+#macPanel .st-opt { white-space: nowrap; padding-inline: 8px; }
+#macOptions label { display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin: 10px 0; color: var(--text); font-size: 13px; }
+#macOptions select { max-width: 70%; text-overflow: ellipsis; }
+#macOptions input { accent-color: var(--gold); cursor: pointer; }
+#macOptions input[type=range] { flex: 1; min-width: 40px; }
+#macOptions output { min-width: 50px; text-align: right; color: var(--gold-lite); }
+#macPanel > .st-fold { margin-bottom: 9px; }
+#macPair { box-sizing: border-box; padding: 0 3px 10px; }
+#macPair img { display: block; margin: 0 auto 10px; width: auto; max-width: 100%; image-rendering: pixelated; }
+#macPair textarea { display: block; box-sizing: border-box; width: 100%; resize: none;
+  padding: 7px; background: #0f1a12; border: 1px solid var(--border); border-radius: 6px;
+  font: 12px/1.45 monospace; color: var(--text); overflow-wrap: anywhere; margin-bottom: 8px; }
+#macPair [data-credentials] { display: contents; }
+#macPair [data-result] { margin: 7px 0 0; color: var(--gold-lite); }
+#macOptions p, #macPair p { margin: 4px 0 10px; color: var(--text-dim); font-size: 12px; line-height: 1.5; }
