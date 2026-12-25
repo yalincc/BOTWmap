@@ -887,9 +887,21 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.8';
+  const APP_VERSION = '1.9.9';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.9',
+      date: '2026-12-25',
+      zh: [
+        '新增导入自定义语音包（.zip），支持本地离线保存与删除',
+        '支持自由切换任意角色语音包，缺失词条自动回退内置语音'
+      ],
+      en: [
+        'Added custom voice pack (.zip) import with offline local storage and delete',
+        'Switch between any character voice pack with automatic fallback for missing clips'
+      ]
+    },
     {
       ver: 'v1.9.8',
       date: '2026-12-22',

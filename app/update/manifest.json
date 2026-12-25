@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-22T20:17:44+0800",
+  "generated": "2026-12-25T17:39:50+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.2.0",
@@ -46,12 +46,11 @@
     "bytes": 21571788
   },
   "map": {
-    "version": "v1.9.8",
-    "build": "7d5228ce",
+    "version": "v1.9.9",
+    "build": "80403809",
     "notes": [
-      "修复四个英杰之诗 DLC 误标大精灵蒂拉接取的问题",
-      "补齐四处英杰石碑、16 座 DLC 神庙与关键试练坐标",
-      "完善《Ex 英杰们的诗篇》全流程指引与幻影战位置"
+      "新增导入自定义语音包（.zip），支持本地离线保存与删除",
+      "支持自由切换任意角色语音包，缺失词条自动回退内置语音"
     ],
     "files": [
       {
@@ -5341,8 +5340,8 @@
       },
       {
         "p": "data/progress_points.json",
-        "h": "0f5298a71d6b414a45e48d1c1ae6175ce85801eca1dac4e189042781fd52bf1c",
-        "s": 117731
+        "h": "32623f9402d92f74dae0368b3cf7b49d05fd623344aa4cebf3d1e8d0eddb0851",
+        "s": 117752
       },
       {
         "p": "data/quest_save.js",
@@ -5351,8 +5350,8 @@
       },
       {
         "p": "data/quests.js",
-        "h": "070c32667afb2e0122e7ff85c89e51654f88fff50e79c6c78ecba643ef582fb2",
-        "s": 158577
+        "h": "cb44a96d59551726d25b1fbc352b4370128e887fa22b93d98952ae1a0d226000",
+        "s": 158598
       },
       {
         "p": "data/save_flags.js",
@@ -5386,8 +5385,8 @@
       },
       {
         "p": "index.html",
-        "h": "6f2194a05e5ce5412ebac190dbdf6c4fc0acbaf9ef0c4cde6836c6043fba7dbb",
-        "s": 27923
+        "h": "db6f098bc8907d8a26f7d9377596968bf2083a13796dbc21ec67873383457019",
+        "s": 27985
       },
       {
         "p": "js/adv-settings.js",
@@ -5411,8 +5410,8 @@
       },
       {
         "p": "js/data.js",
-        "h": "9c4396a1351e0acc972abe024e45f67e0ca847a1505aeb90c54c78f0d2710232",
-        "s": 660791
+        "h": "6dc33fb9947fdc987266c008d1479af0e6abbd72b89b9035e9503ee73115f3b4",
+        "s": 660812
       },
       {
         "p": "js/dragon_paths.js",
@@ -5526,8 +5525,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "c01daefa73d6e62130c917f5d2f85d2dcaff576733958d026d945c97cffd1251",
-        "s": 134817
+        "h": "5157377047b87051fac578f3e36cafceeb6b868c244553526aed44debb9d2f88",
+        "s": 135274
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6550,9 +6549,14 @@
         "s": 4967
       },
       {
+        "p": "voice/voice-custom.js",
+        "h": "908a684bd7f3da46ebbf61047118befe4470b98ce373f46a5418a2f934f2a8be",
+        "s": 9931
+      },
+      {
         "p": "voice/voice-nav.js",
-        "h": "9444f938a5beeb741e51279ec986a5380c6af92eb3a79f57b3f415132aa5af43",
-        "s": 33636
+        "h": "4b0875d32c2c8ba1ddf2b73daf576bad6ddfa303b6d8c1d8d68c3e9fde96a836",
+        "s": 37128
       },
       {
         "p": "voice/yujie/all_done.mp3",
@@ -6915,8 +6919,8 @@
         "s": 14688
       }
     ],
-    "count": 1372,
-    "bytes": 19470815,
+    "count": 1373,
+    "bytes": 19484820,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },

@@ -79,6 +79,10 @@
   }
 
   /* ---------------- 配置存取与宿主桥接 ---------------- */
+  var customPacks = [];
+  function isCustomPack(p) {
+    return typeof window !== 'undefined' && window.VoiceCustom && window.VoiceCustom.isCustomPackId(p);
+  }
   function loadCfg() {
     var res = {};
     for (var k in DEFAULT_CFG) res[k] = DEFAULT_CFG[k];
@@ -89,7 +93,8 @@
         for (var pk in DEFAULT_CFG) {
           if (parsed[pk] !== undefined) res[pk] = parsed[pk];
         }
-        if (res.pack !== 'zelda' && res.pack !== 'yujie') res.pack = 'zelda';
+        var okPack = (res.pack === 'zelda' || res.pack === 'yujie' || (typeof res.pack === 'string' && res.pack.indexOf('custom_') === 0));
+        if (!okPack) res.pack = 'zelda';
       }
     } catch (e) {}
     return res;
@@ -190,31 +195,45 @@
   function pumpQueue() {
     if (!cfg.enabled || externalPaused || !audioEl || !playQueue.length) return;
     var item = playQueue.shift();
-    var src = BASE_PATH + item.pack + '/' + item.clipId + '.mp3';
 
-    audioEl.onended = function () {
-      queueTimer = setTimeout(pumpQueue, 25);
-    };
-    audioEl.onerror = function () {
-      queueTimer = setTimeout(pumpQueue, 25);
-    };
-    audioEl.volume = Math.max(0.05, Math.min(1, (cfg.volume || 85) / 100));
-    audioEl.src = src;
-
-    try {
-      var pr = audioEl.play();
-      if (pr && typeof pr.catch === 'function') {
-        pr.catch(function (err) {
-          if (err && err.name === 'NotAllowedError') {
-            playQueue = [];
-            if (!autoplayWarned) {
-              autoplayWarned = true;
-              showHostToast(tr('voice.autoplayHint', '浏览器限制自动语音，请点击地图任意处解锁', 'Browser blocked auto audio — click anywhere on the map to unlock'));
+    function playSrc(src, isCustomSrc) {
+      audioEl.onended = function () {
+        queueTimer = setTimeout(pumpQueue, 25);
+      };
+      audioEl.onerror = function () {
+        if (isCustomSrc) {
+          // 自定义包缺失某个词条时回退内置包
+          playSrc(BASE_PATH + (isEn() ? 'en' : 'zelda') + '/' + item.clipId + '.mp3', false);
+          return;
+        }
+        queueTimer = setTimeout(pumpQueue, 25);
+      };
+      audioEl.volume = Math.max(0.05, Math.min(1, (cfg.volume || 85) / 100));
+      audioEl.src = src;
+      try {
+        var pr = audioEl.play();
+        if (pr && typeof pr.catch === 'function') {
+          pr.catch(function (err) {
+            if (err && err.name === 'NotAllowedError') {
+              playQueue = [];
+              if (!autoplayWarned) {
+                autoplayWarned = true;
+                showHostToast(tr('voice.autoplayHint', '浏览器限制自动语音，请点击地图任意处解锁', 'Browser blocked auto audio — click anywhere on the map to unlock'));
+              }
             }
-          }
-        });
-      }
-    } catch (e) {}
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (isCustomPack(item.pack)) {
+      window.VoiceCustom.getClipUrl(item.pack, item.clipId).then(function (objUrl) {
+        if (objUrl) playSrc(objUrl, true);
+        else playSrc(BASE_PATH + (isEn() ? 'en' : 'zelda') + '/' + item.clipId + '.mp3', false);
+      });
+    } else {
+      playSrc(BASE_PATH + item.pack + '/' + item.clipId + '.mp3', false);
+    }
   }
 
   function speakClips(clips, opts) {
@@ -222,7 +241,7 @@
     if (!cfg.enabled || externalPaused || !clips || !clips.length) return;
 
     state.lastSpokenClips = clips.slice();
-    var pack = isEn() ? 'en' : ((cfg.pack === 'yujie') ? 'yujie' : 'zelda');
+    var pack = isCustomPack(cfg.pack) ? cfg.pack : (isEn() ? 'en' : ((cfg.pack === 'yujie') ? 'yujie' : 'zelda'));
     state.lastPlaybackPack = pack;
 
     if (opts.interrupt !== false) {
@@ -522,18 +541,10 @@
             '<option value="dense">详细（500 / 300 / 100 / 50m）</option>' +
           '</select>' +
         '</div>' +
-      '</div>' +
-      '<div class="xnavi-dl-card">' +
-        '<div class="xnavi-dl-head">' +
-          '<span class="xnavi-dl-title" id="vnDlTitle">🧭 xnavi 实时导航下载</span>' +
-          '<a class="xnavi-author" href="https://space.bilibili.com/437993101?spm_id_from=333.1007.0.0" target="_blank" rel="noopener" title="打开 B站主页">疋林@Bilibili ↗</a>' +
-        '</div>' +
-        '<p class="xnavi-dl-desc">语音导航需配合本机 xnavi 使用（四平台合一 · 自动同步进度）</p>' +
-        '<div class="xnavi-dl-btns">' +
-          '<a class="xnavi-dl-btn primary" href="https://github.com/yalincc/BOTWmap/releases" target="_blank" rel="noopener">GitHub</a>' +
-          '<a class="xnavi-dl-btn" href="https://pan.baidu.com/s/1KMQ2Bmebb_Q_Kybodb7Zcg?pwd=7pzi" target="_blank" rel="noopener" title="提取码：7pzi">百度网盘</a>' +
-          '<a class="xnavi-dl-btn" href="https://pan.quark.cn/s/acc2ad02a43e" target="_blank" rel="noopener">夸克网盘</a>' +
-          '<a class="xnavi-dl-btn" href="https://qm.qq.com/q/CInBOJfpew" target="_blank" rel="noopener">交流QQ群</a>' +
+        '<div class="vn-sub-row" style="flex-wrap:wrap;gap:6px;margin-top:6px">' +
+          '<input type="file" id="vnCustomFile" accept=".zip" style="display:none">' +
+          '<button type="button" id="vnCustomImport" class="mini" title="导入自定义语音包（.zip，本地离线保存）">＋ 导入语音包</button>' +
+          '<div id="vnCustomList" style="display:flex;flex-wrap:wrap;gap:4px"></div>' +
         '</div>' +
       '</div>' +
       '<div class="vn-foot">' +
@@ -620,6 +631,84 @@
         showHostToast(tr('voice.resetToast', '已恢复语音默认设置', 'Voice settings reset to default'));
       });
     }
+
+    var impBtn = document.getElementById('vnCustomImport');
+    var impFile = document.getElementById('vnCustomFile');
+    if (impBtn && impFile) {
+      impBtn.addEventListener('click', function () {
+        if (!window.VoiceCustom || !window.VoiceCustom.isSupported()) {
+          showHostToast(tr('voice.customUnsupported', '当前浏览器不支持导入 ZIP 语音包', 'Browser does not support ZIP voice pack import'));
+          return;
+        }
+        impFile.value = '';
+        impFile.click();
+      });
+      impFile.addEventListener('change', function () {
+        var f = this.files && this.files[0];
+        if (!f || !window.VoiceCustom) return;
+        window.VoiceCustom.importZip(f).then(function (meta) {
+          cfg.enabled = true;
+          cfg.pack = meta.id;
+          return refreshCustomPacks().then(function () {
+            saveCfg();
+            showHostToast((isEn() ? 'Imported: ' : '已导入语音包：') + meta.name + ' (' + meta.count + ')');
+            testPlay();
+          });
+        }).catch(function (err) {
+          showHostToast(err.message || String(err));
+        });
+      });
+    }
+  }
+
+  function renderCustomList() {
+    var listEl = document.getElementById('vnCustomList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    for (var i = 0; i < customPacks.length; i++) {
+      (function (pk) {
+        var wrap = document.createElement('span');
+        wrap.style.cssText = 'display:inline-flex;align-items:center;gap:2px';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'st-opt' + (cfg.pack === pk.id ? ' sel' : '');
+        b.style.cssText = 'padding:2px 7px;font-size:11.5px';
+        b.textContent = '★ ' + pk.name;
+        b.addEventListener('click', function () {
+          cfg.enabled = true;
+          cfg.pack = pk.id;
+          saveCfg();
+          testPlay();
+        });
+        var d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'mini';
+        d.style.cssText = 'padding:1px 5px;font-size:11px;color:#d9534f';
+        d.textContent = '×';
+        d.title = tr('voice.customDel', '删除此语音包', 'Delete this voice pack');
+        d.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          window.VoiceCustom.deletePack(pk.id).then(function () {
+            if (cfg.pack === pk.id) cfg.pack = 'zelda';
+            return refreshCustomPacks().then(function () { saveCfg(); });
+          });
+        });
+        wrap.appendChild(b);
+        wrap.appendChild(d);
+        listEl.appendChild(wrap);
+      })(customPacks[i]);
+    }
+  }
+
+  function refreshCustomPacks() {
+    if (typeof window === 'undefined' || !window.VoiceCustom || !window.VoiceCustom.isSupported()) {
+      return Promise.resolve([]);
+    }
+    return window.VoiceCustom.listPacks().then(function (list) {
+      customPacks = list || [];
+      syncUI();
+      return customPacks;
+    }).catch(function () { return []; });
   }
 
   function syncUI() {
@@ -665,11 +754,14 @@
     if (btnYujie) btnYujie.textContent = tr('voice.pack.yujieShort', '御姐音', 'Mature');
 
     var packBtns = document.querySelectorAll('#vnSetPackBtns .st-opt');
-    var activePack = (cfg.pack === 'yujie') ? 'yujie' : 'zelda';
+    var activePack = isCustomPack(cfg.pack) ? '' : ((cfg.pack === 'yujie') ? 'yujie' : 'zelda');
     for (var i = 0; i < packBtns.length; i++) {
       var b = packBtns[i];
       b.classList.toggle('sel', b.getAttribute('data-pack') === activePack);
     }
+    var impBtnS = document.getElementById('vnCustomImport');
+    if (impBtnS) impBtnS.textContent = tr('voice.customImport', '＋ 导入语音包', '＋ Import Pack');
+    renderCustomList();
 
     var volLbl = document.getElementById('vnVolLabel');
     var volRange = document.getElementById('vnVolRange');
@@ -745,7 +837,8 @@
     for (var k in DEFAULT_CFG) {
       if (patch[k] !== undefined) cfg[k] = patch[k];
     }
-    if (cfg.pack !== 'zelda' && cfg.pack !== 'yujie') cfg.pack = 'zelda';
+    var okPack = (cfg.pack === 'zelda' || cfg.pack === 'yujie' || isCustomPack(cfg.pack));
+    if (!okPack) cfg.pack = 'zelda';
     if (!cfg.enabled) stopPlayback();
     saveCfg();
     return getConfig();
@@ -774,6 +867,7 @@
       injectStyles();
       mountVoiceBoxUI();
       syncUI();
+      refreshCustomPacks();
 
       if (typeof window !== 'undefined' && window.I18N && typeof window.I18N.onChange === 'function') {
         window.I18N.onChange(function () { syncUI(); });
