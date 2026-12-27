@@ -1,14 +1,12 @@
 {
   "schema": 1,
-  "generated": "2026-12-25T17:39:50+0800",
+  "generated": "2026-12-27T16:05:12+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.2.0",
-    "build": "b605a6c2",
+    "version": "v4.2.1",
+    "build": "c7a55d13",
     "notes": [
-      "修复端口冲突导致无法启动定位的问题",
-      "优化新版本提醒，明确区分导航与离线地图更新",
-      "增强检查更新兼容性，避免清单格式异常报错"
+      "修复及优化 Eden的一些bug"
     ],
     "files": [
       {
@@ -28,8 +26,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "cb970ae8058b797b2a2c656d5a4a8b05a6bceac1038079e55a4aab2e4f83ba8e",
-        "s": 8281088
+        "h": "a9d3f56c49df83fd0791e517c2ec812d582cf8f359302ae25bc952ac64e551b6",
+        "s": 8285184
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -38,12 +36,12 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "e09c5c85fc92177c510206708f98ad83eca6c4fe403fe24c89a0900ed18562ea",
+        "h": "a81658231aa2e3080bd33664fbb520e9bcebc380607e764a9b4d5c6e9d37b984",
         "s": 13043712
       }
     ],
     "count": 6,
-    "bytes": 21571788
+    "bytes": 21575884
   },
   "map": {
     "version": "v1.9.9",
