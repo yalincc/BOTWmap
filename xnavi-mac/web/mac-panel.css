@@ -1,6 +1,7 @@
 /* Only the loopback page can enable the Mac pairing button. */
 #btnMirror:not(.mac-ready) { display: none !important; }
 
+#macProgress { font-size: 12px; line-height: 1.6; color: var(--gold-lite); }
 #macPanel { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 #macPanel .st-fold { flex: 1; min-width: 0; gap: 4px; flex-wrap: wrap; }
 #macPanel .st-fold strong { color: var(--gold-lite); font-size: 13px; }

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"xnavi-mac/internal/progress"
 )
 
 func TestPositionLifecycle(t *testing.T) {
@@ -94,4 +96,42 @@ func TestPairingAndTileRanges(t *testing.T) {
 	if w.Code != http.StatusPartialContent || !bytes.Equal(w.Body.Bytes(), []byte("bcd")) {
 		t.Fatal(w.Code, w.Body.String())
 	}
+}
+
+func TestProgressAccess(t *testing.T) {
+	root := t.TempDir()
+	snap := &progress.Snapshot{Generation: "example-gen", Body: []byte(`{"generated":"example-gen"}`)}
+	s := Session{Progress: func() *progress.Snapshot { return snap }}
+	local := "127.0.0.1:8766"
+	phone := "192.168.0.4:8766"
+	check := func(host, key string, paired bool, path string, status int, visible bool) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+path, nil)
+		if paired {
+			req.AddCookie(&http.Cookie{Name: "xnavi", Value: key})
+		}
+		w := httptest.NewRecorder()
+		s.Handler(root, host, key).ServeHTTP(w, req)
+		if w.Code != status || strings.Contains(w.Body.String(), "example-gen") != visible || (visible && w.Header().Get("Cache-Control") != "no-store") {
+			t.Fatalf("%s %s %d %s", host, path, w.Code, w.Body.String())
+		}
+	}
+	for _, path := range []string{"/progress", "/pos"} {
+		check(local, "", false, path, 200, true)
+		check(phone, "key", false, path, 403, false)
+		status := 404
+		if path == "/pos" {
+			status = 200
+		}
+		check(phone, "key", true, path, status, false)
+		s.ShareProgress = true
+		check(phone, "key", true, path, 200, true)
+		check(phone, "key", false, path, 403, false)
+		check(phone, "key", true, "/save", 404, false)
+		s.ShareProgress = false
+	}
+	check(local, "", false, "/save", 404, false)
+	check(local, "", false, "/botw/data/progress_points.json", 404, false)
+	snap = &progress.Snapshot{Status: "waiting"}
+	check(local, "", false, "/progress", 404, false)
 }

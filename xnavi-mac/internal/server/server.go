@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"xnavi-mac/internal/coordinates"
+	"xnavi-mac/internal/progress"
 	"xnavi-mac/web"
 )
 
@@ -29,11 +30,13 @@ type target struct {
 }
 
 type Session struct {
-	mu     sync.RWMutex
-	xyz    [3]float32
-	seen   time.Time
-	target *target
-	Panel  http.Handler
+	mu            sync.RWMutex
+	xyz           [3]float32
+	seen          time.Time
+	target        *target
+	Panel         http.Handler
+	Progress      func() *progress.Snapshot
+	ShareProgress bool
 }
 
 // Every view consumes the same sample. An invalid frame clears the fix immediately.
@@ -136,6 +139,7 @@ func serveMap(w http.ResponseWriter, r *http.Request, root string) {
 }
 
 func (s *Session) Handler(root, host, key string) http.Handler {
+	allowProgress := s.Progress != nil && ((key == "" && strings.HasPrefix(host, "127.0.0.1:")) || (key != "" && s.ShareProgress))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
@@ -177,7 +181,22 @@ func (s *Session) Handler(root, host, key string) http.Handler {
 				serveMap(w, r, root)
 			case r.URL.Path == "/pos":
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(s.position(time.Now()))
+				sample := s.position(time.Now())
+				if allowProgress {
+					snap := s.Progress()
+					sample["progressGen"] = snap.Generation
+					sample["progressStatus"] = snap.Status
+				}
+				json.NewEncoder(w).Encode(sample)
+			case r.URL.Path == "/progress" && allowProgress:
+				snap := s.Progress()
+				if len(snap.Body) == 0 {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("X-Content-Type-Options", "nosniff")
+				w.Write(snap.Body)
 			default:
 				http.NotFound(w, r)
 			}

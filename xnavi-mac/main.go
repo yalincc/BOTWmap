@@ -1,6 +1,6 @@
 //go:build darwin && arm64
 
-// Command xnavi-mac provides live BOTW positions without starting the save watchers.
+// Command xnavi-mac provides live BOTW positions and reads saved exploration flags without changing game files.
 package main
 
 import (
@@ -23,6 +23,7 @@ import (
 
 	"xnavi-mac/internal/overlay"
 	"xnavi-mac/internal/pairing"
+	"xnavi-mac/internal/progress"
 	"xnavi-mac/internal/reader"
 	"xnavi-mac/internal/server"
 )
@@ -32,6 +33,8 @@ func run(ctx context.Context) error {
 	lan := flag.String("lan", "", "指定本机的局域网 IPv4 地址以开启手机配对")
 	withPanel := flag.Bool("overlay", false, "显示 Mac 悬浮小地图")
 	noOpen := flag.Bool("no-open", false, "不打开浏览器")
+	noProgress := flag.Bool("no-progress", false, "仅定位，不访问存档")
+	shareProgress := flag.Bool("share-progress", false, "允许已配对设备查看探索进度")
 	flag.Parse()
 	if os.Geteuid() == 0 {
 		return errors.New("请勿用 sudo 启动整个地图服务")
@@ -85,6 +88,24 @@ func run(ctx context.Context) error {
 		return errors.New("读取器未就绪，请检查授权和游戏版本")
 	}
 	var live server.Session
+	if !*noProgress {
+		saveRoot, err := progress.DefaultRoot()
+		if err != nil {
+			return err
+		}
+		watcher, err := progress.New(saveRoot, filepath.Join(filepath.Dir(root), "xnavi-rc", "core", "data"))
+		if err != nil {
+			log.Println("未能加载 xnavi-rc/core/data 的进度映射表，仅提供定位")
+		} else {
+			live.Progress = watcher.Snapshot
+			live.ShareProgress = *shareProgress
+			go watcher.Run(ctx)
+			log.Println("已启用本机只读探索进度同步，使用 -no-progress 可关闭")
+			if *shareProgress {
+				log.Println("已允许配对设备查看探索进度")
+			}
+		}
+	}
 	var panel *overlay.Bridge
 	if *withPanel {
 		panel = overlay.New()

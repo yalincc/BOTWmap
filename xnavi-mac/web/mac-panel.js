@@ -1,4 +1,4 @@
-// Loaded only by the loopback, position-only desktop map. Native preferences
+// Loaded only by the loopback desktop map. Native preferences
 // remain authoritative even when this tab is closed or another tab is open.
 (() => {
   'use strict';

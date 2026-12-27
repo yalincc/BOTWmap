@@ -23,6 +23,32 @@
     }
   }
 
+  // Reuse the map's own generation check and applySync. Never fall back to
+  // the upstream binary save endpoint, even when a save is incomplete.
+  let status;
+  function showProgress(sample) {
+    if (!mac.desktop) return;
+    if (!status) {
+      const header = document.querySelector('#settingsBox .sb-head');
+      if (!header) return;
+      status = document.createElement('div');
+      status.id = 'macProgress';
+      status.className = 'st-group';
+      header.after(status);
+    }
+    let text = sample.progressStatus;
+    if (text == null) text = '未开启';
+    else if (text && sample.progressGen) text += '，保留上次进度';
+    else if (!text) {
+      const applied = sample.progressGen && sample.progressGen === window.__botwMap?.live?.progGen;
+      const counts = window.__saveCounts;
+      text = applied && counts ? '已同步 · 宝箱 ' + counts.chest + ' · 克洛格 ' +
+        counts.explore?.korok + ' · 神庙 ' + counts.explore?.shrine : '正在同步';
+    }
+    const label = '存档进度（只读）  ' + text;
+    if (status.textContent !== label) status.textContent = label;
+  }
+
   async function position(url, init) {
     // Let the map go offline immediately. During loading, wait for a valid
     // sample on the next request instead of triggering a 30-second backoff.
@@ -31,6 +57,7 @@
       const response = await window.fetch(url, init);
       if (!response.ok) return response;
       const sample = await response.clone().json();
+      showProgress(sample);
       if (sample.ok) {
         waiting = false;
         reconcileTarget(sample.target);
@@ -48,6 +75,11 @@
     const url = new URL(resource, location.href);
     if (url.origin === location.origin) {
       if (url.pathname === '/pos') return position(url, init);
+      if (url.pathname === '/progress' && (!init?.method || init.method === 'GET')) {
+        const response = await window.fetch(url, init);
+        if (!response.ok) throw new Error('No saved progress available');
+        return response;
+      }
       if (url.pathname === '/target') {
         if (applyingRemote) return new Response(null, { status: 204 });
         lastWrite = performance.now();
@@ -55,7 +87,7 @@
       }
     }
     // Fail locally before the progress loader can request a fallback file.
-    throw new Error('Mac live map supports only position and navigation');
+    throw new Error('Unsupported Mac map request');
   };
 
   mac.liveReady = () => {
