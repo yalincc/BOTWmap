@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-27T16:05:12+0800",
+  "generated": "2026-12-28T21:22:03+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.2.1",
@@ -44,11 +44,10 @@
     "bytes": 21575884
   },
   "map": {
-    "version": "v1.9.9",
-    "build": "80403809",
+    "version": "v1.9.10",
+    "build": "a503fa45",
     "notes": [
-      "新增导入自定义语音包（.zip），支持本地离线保存与删除",
-      "支持自由切换任意角色语音包，缺失词条自动回退内置语音"
+      "新增 Wiki 图鉴互通，详情卡增加「图鉴 ↗」链接"
     ],
     "files": [
       {
@@ -5323,8 +5322,8 @@
       },
       {
         "p": "data/i18n/zh.js",
-        "h": "1d1311ba7770fec151c59673a9a43f3c8cc6fe2eb9bd202ffc691ab907fe43c9",
-        "s": 16414
+        "h": "90b8d43b48693301dae2ef4a98e748d37abe3e1af847528ea9d17e5be1f2e129",
+        "s": 16392
       },
       {
         "p": "data/marker_heights.js",
@@ -5383,8 +5382,8 @@
       },
       {
         "p": "index.html",
-        "h": "db6f098bc8907d8a26f7d9377596968bf2083a13796dbc21ec67873383457019",
-        "s": 27985
+        "h": "7022c6486248781450392f732fd0e28c32e4fbe8797c248c49e6e45a9d1a12d2",
+        "s": 29917
       },
       {
         "p": "js/adv-settings.js",
@@ -5453,8 +5452,8 @@
       },
       {
         "p": "js/main.js",
-        "h": "76156764bfc7a82f8198449c6f8c4075c0afc94b2c8e396979b53a5b8f3b1e0e",
-        "s": 6406
+        "h": "f9cbfb646ab6f832bc18d35a7880f867ea945f1020fae71f759e71c65345f899",
+        "s": 7560
       },
       {
         "p": "js/map.js",
@@ -5523,8 +5522,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "5157377047b87051fac578f3e36cafceeb6b868c244553526aed44debb9d2f88",
-        "s": 135274
+        "h": "1afc754563a0f15649fdcafb924e4365b8d7f452be276aaa15bcf642706f1ab5",
+        "s": 135293
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6918,7 +6917,7 @@
       }
     ],
     "count": 1373,
-    "bytes": 19484820,
+    "bytes": 19487903,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },
