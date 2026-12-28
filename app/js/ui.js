@@ -891,6 +891,16 @@ const UI = (() => {
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
     {
+      ver: 'v1.9.10',
+      date: '2026-12-28',
+      zh: [
+        '新增 Wiki 图鉴互通，详情卡增加「图鉴 ↗」链接'
+      ],
+      en: [
+        'Added Wiki Compendium link ("Wiki ↗") in detail cards'
+      ]
+    },
+    {
       ver: 'v1.9.9',
       date: '2026-12-25',
       zh: [
