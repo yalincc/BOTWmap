@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-28T21:22:03+0800",
+  "generated": "2026-12-28T23:28:15+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
     "version": "v4.2.1",
@@ -44,10 +44,10 @@
     "bytes": 21575884
   },
   "map": {
-    "version": "v1.9.10",
-    "build": "a503fa45",
+    "version": "v1.9.11",
+    "build": "b104ce0e",
     "notes": [
-      "新增 Wiki 图鉴互通，详情卡增加「图鉴 ↗」链接"
+      "修复存在已完成装备时地图武器图标无法完整显示的bug"
     ],
     "files": [
       {
@@ -5382,7 +5382,7 @@
       },
       {
         "p": "index.html",
-        "h": "7022c6486248781450392f732fd0e28c32e4fbe8797c248c49e6e45a9d1a12d2",
+        "h": "aae6f990fad706261d336bb198b29f14bf3131aa8ff7bf176be0cfc01459fe8b",
         "s": 29917
       },
       {
@@ -5427,8 +5427,8 @@
       },
       {
         "p": "js/equip.js",
-        "h": "0541b83455153338608b63358b6b8789e63e270f28d4dc8c306cafdfc39031af",
-        "s": 54857
+        "h": "85f90e6bc6b29aa09fa7d54719416295f5570fa065ef00c4570510b7b7c0607b",
+        "s": 54858
       },
       {
         "p": "js/i18n.js",
@@ -5522,8 +5522,8 @@
       },
       {
         "p": "js/ui.js",
-        "h": "1afc754563a0f15649fdcafb924e4365b8d7f452be276aaa15bcf642706f1ab5",
-        "s": 135293
+        "h": "859d214237a5cf07a77dd9da95da3764ccd85e5a137ea1855c3a012c65e7040d",
+        "s": 135561
       },
       {
         "p": "media/readme-hero-en.jpg",
@@ -6917,7 +6917,7 @@
       }
     ],
     "count": 1373,
-    "bytes": 19487903,
+    "bytes": 19488172,
     "filesUrl": "https://botw.yalin.site/",
     "urlMode": "path"
   },

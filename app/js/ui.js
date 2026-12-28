@@ -887,9 +887,19 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.9';
+  const APP_VERSION = '1.9.11';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.11',
+      date: '2026-12-28',
+      zh: [
+        '修复存在已完成装备时地图武器图标无法完整显示的bug'
+      ],
+      en: [
+        'Fixed weapon icons not fully displaying when completed equipment exists'
+      ]
+    },
     {
       ver: 'v1.9.10',
       date: '2026-12-28',
