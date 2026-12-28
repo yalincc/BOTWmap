@@ -5,8 +5,8 @@
 window.BOTW_I18N = window.BOTW_I18N || {};
 window.BOTW_I18N.zh = {
   // 顶栏
-  "app.title": "旷野之息·全能地图",
-  "app.subtitle": "图层分类显示 · 同步游戏进度 · 实时定位导航",
+  "app.title": "旷野之息·全能互动地图",
+  "app.subtitle": "分类显示，同步进度，实时导航",
   "tool.layer": "图层",
   "tool.layer.title": "显示 / 隐藏图层面板",
   "tool.pin": "标记",
