@@ -25,6 +25,13 @@
 .flow-pts .fp.fp-camp.is-cur{border-color:#7dd3a0;background:rgba(125,211,160,.16);}
 .eq-obtain-h.eq-camp-h{color:#7dd3a0;}
 </style>
+<style>
+.brand-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; }
+.site-links { display: inline-flex; align-items: baseline; gap: 4px; font-size: 11.5px; font-weight: 400; white-space: nowrap; }
+.site-links .site-sep { opacity: 0.35; }
+.site-links a { color: inherit; opacity: 0.6; text-decoration: none; transition: opacity 0.15s; }
+.site-links a:hover { opacity: 1; text-decoration: underline; }
+</style>
 </head>
 <body>
 <div id="app">
@@ -33,7 +40,13 @@
   <aside id="sidebar" data-tab="explore">
     <div class="side-head">
       <div class="brand-text">
-        <h1 data-i18n="app.title">旷野之息 · 全能互动地图</h1>
+        <div class="brand-title-row">
+          <h1 data-i18n="app.title">旷野之息 · 全能互动地图</h1>
+          <nav class="site-links" aria-label="姊妹站">
+            <span class="site-sep">/</span><a href="https://totk.yalin.site" target="_blank" rel="noopener">王国之泪</a>
+            <span class="site-sep">/</span><a href="https://wiki.yalin.site/botw" target="_blank" rel="noopener">Wiki图鉴</a>
+          </nav>
+        </div>
         <p class="sub" data-i18n="app.subtitle">图层分类显示 · 同步游戏进度 · 实时定位导航</p>
       </div>
       <button id="sideClose" class="card-close" title="收起面板" data-i18n-title="side.close">×</button>
@@ -405,8 +418,9 @@
 <script src="js/map.js?v=82&b=20261222"></script>
 <script src="js/card-layout.js?v=12&b=20261209"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
+<script>window.BOTW_COMPENDIUM_URL = 'https://wiki.yalin.site/botw';</script>
 <script src="js/ui.js?v=130&b=20261225"></script>
-<script src="js/main.js?v=13&b=20261203"></script>
+<script src="js/main.js?v=14&b=20261228"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=2&b=20261221"></script>
 <script src="voice/voice-custom.js?v=1&b=20261225"></script>
