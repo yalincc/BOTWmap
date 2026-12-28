@@ -1474,6 +1474,7 @@ const UI = (() => {
     $('cardRegion').classList.add('hidden');
     $('cardTower').classList.add('hidden');
     $('cardCoord').classList.add('hidden');
+    if ($('cardWikiLink')) $('cardWikiLink').classList.add('hidden');
   }
   function hideMaterialOnly() {
     $('cardImg').classList.add('hidden');
@@ -1565,10 +1566,15 @@ const UI = (() => {
     $('cardUsage').classList.remove('hidden');
     hideBaseRows();
     let extra = '';
-    extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.entry', '编号') : '编号') + '</span><span class="fd-v fd-num">' + esc(m.entry) + '</span></div>';
     if (m.count === 0) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.desc', '说明') : '说明') + '</span><span class="fd-v" style="color:#e8b04a">' + (isEn ? 'No fixed spawn (dynamic / habitat only)' : '无固定刷点（动态生成 / 仅栖息地）') + '</span></div>';
-    extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.layer', '图层') : '图层') + '</span><span class="fd-v">' + (map.matIds.has(m.id) ? '<span style="color:#7dffa0">' + (isEn ? 'Enabled' : '已开启') + '</span>' : (isEn ? 'Disabled (click in sidebar to enable)' : '未开启（点击侧栏「材料」行开启）')) + '</span></div>';
     $('cardExtra').innerHTML = extra;
+    const wikiLink = $('cardWikiLink');
+    if (wikiLink && window.BOTW_COMPENDIUM_URL && m.entry) {
+      wikiLink.href = window.BOTW_COMPENDIUM_URL + '/items/' + m.entry;
+      wikiLink.classList.remove('hidden');
+    } else if (wikiLink) {
+      wikiLink.classList.add('hidden');
+    }
     $('cardKorok').classList.add('hidden');
     $('cardKorok').innerHTML = '';
     $('cardDone').classList.add('hidden');
