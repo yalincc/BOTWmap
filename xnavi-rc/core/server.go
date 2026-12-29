@@ -293,7 +293,9 @@ func customMapDir() string {
 }
 
 // resolveBotwFS 返回本地地图静态处理器；没有就返回 nil（调用方回落到引导页）。
-// 惰性解析 + mutex：用户解压 app/ 或在 GUI 改完 map_dir.txt 后，刷新页面即可生效，不必重启 xnavi。
+// 对齐 TOTKmap（totknavi-rc）：HTTP 热路径只做轻量的「目录 + index.html 存在」校验，
+// 绝不在每次静态资源请求时重跑 hasLocalMapDir 扫描 9,000+ 张散装瓦片导致磁盘 I/O 飙升；
+// 完整瓦片完整性校验只在 GUI 侧低频入口（启动/检查更新/诊断/打开浮窗前）执行。
 func resolveBotwFS() http.Handler {
 	botwFSMu.Lock()
 	defer botwFSMu.Unlock()
@@ -310,14 +312,16 @@ func resolveBotwFS() http.Handler {
 		if abs, err := filepath.Abs(c); err == nil {
 			c = abs
 		}
-		if hasLocalMapDir(c) {
-			if botwFS != nil && strings.EqualFold(botwFSRoot, c) {
+		if fi, err := os.Stat(c); err == nil && fi.IsDir() {
+			if idx, idxErr := os.Stat(filepath.Join(c, "index.html")); idxErr == nil && !idx.IsDir() {
+				if botwFS != nil && strings.EqualFold(botwFSRoot, c) {
+					return botwFS
+				}
+				botwFS = http.StripPrefix("/botw", http.FileServer(http.Dir(c)))
+				botwFSRoot = c
+				logInfo("BOTWmap assets mounted: %s", c)
 				return botwFS
 			}
-			botwFS = http.StripPrefix("/botw", http.FileServer(http.Dir(c)))
-			botwFSRoot = c
-			logInfo("BOTWmap assets mounted: %s", c)
-			return botwFS
 		}
 	}
 	botwFS = nil

@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "generated": "2026-12-28T23:28:15+0800",
+  "generated": "2026-12-29T23:23:52+0800",
   "filesUrl": "https://botw.yalin.site/update/files/",
   "nav": {
-    "version": "v4.2.1",
-    "build": "c7a55d13",
+    "version": "v4.2.2",
+    "build": "f583e390",
     "notes": [
-      "修复及优化 Eden的一些bug"
+      "修复本地小地图模式下重复扫描导致硬盘占用过高的bug",
+      "优化本地静态资源访问性能"
     ],
     "files": [
       {
@@ -26,8 +27,8 @@
       },
       {
         "p": "xnavi-core.exe",
-        "h": "a9d3f56c49df83fd0791e517c2ec812d582cf8f359302ae25bc952ac64e551b6",
-        "s": 8285184
+        "h": "62161bb4927dd6e0b0a14214564db47770d8f0f44feacfde6a5b5349c097a5e9",
+        "s": 8282112
       },
       {
         "p": "xnavi-mirror-v0.2.0.apk",
@@ -36,18 +37,20 @@
       },
       {
         "p": "xnavi.exe",
-        "h": "a81658231aa2e3080bd33664fbb520e9bcebc380607e764a9b4d5c6e9d37b984",
+        "h": "dc542931c1551f3b2adfbc700ac5f3b993fb0829b9c73d6e3da578947916a1eb",
         "s": 13043712
       }
     ],
     "count": 6,
-    "bytes": 21575884
+    "bytes": 21572812
   },
   "map": {
     "version": "v1.9.11",
-    "build": "b104ce0e",
+    "build": "7d5228ce",
     "notes": [
-      "修复存在已完成装备时地图武器图标无法完整显示的bug"
+      "修复四个英杰之诗 DLC 误标大精灵蒂拉接取的问题",
+      "补齐四处英杰石碑、16 座 DLC 神庙与关键试练坐标",
+      "完善《Ex 英杰们的诗篇》全流程指引与幻影战位置"
     ],
     "files": [
       {

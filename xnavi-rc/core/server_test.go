@@ -179,3 +179,42 @@ func TestHasLocalMapDirStrictValidation(t *testing.T) {
 		t.Fatal("完整散装 .webp 老整合包目录应通过 hasLocalMapDir")
 	}
 }
+
+func TestResolveBotwFSLightweightMount(t *testing.T) {
+	oldRoots := botwRoots
+	oldFS, oldRoot := botwFS, botwFSRoot
+	defer func() {
+		botwFSMu.Lock()
+		botwRoots = oldRoots
+		botwFS = oldFS
+		botwFSRoot = oldRoot
+		botwFSMu.Unlock()
+	}()
+
+	dir := t.TempDir()
+	idx := filepath.Join(dir, "index.html")
+	if err := os.WriteFile(idx, []byte("<html></html>"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	botwFSMu.Lock()
+	botwRoots = []string{dir}
+	botwFS = nil
+	botwFSRoot = ""
+	botwFSMu.Unlock()
+
+	h1 := resolveBotwFS()
+	if h1 == nil {
+		t.Fatal("热路径 resolveBotwFS 应仅凭目录 + index.html 挂载（不扫瓦片目录）")
+	}
+	h2 := resolveBotwFS()
+	if h2 == nil || botwFSRoot != dir {
+		t.Fatalf("重复调用应复用已挂载 root=%q, got=%q", dir, botwFSRoot)
+	}
+	if err := os.Remove(idx); err != nil {
+		t.Fatal(err)
+	}
+	if h3 := resolveBotwFS(); h3 != nil {
+		t.Fatal("index.html 移除后 resolveBotwFS 应返回 nil")
+	}
+}

@@ -20,6 +20,17 @@
 
 ---
 
+## [xnavi v4.2.2] - 2026-12-29 修复本地小地图模式下重复扫描导致硬盘占用过高的bug
+
+> **摘要（Release 正文用这几条）**
+> - 修复本地小地图模式下重复扫描导致硬盘占用过高的bug
+> - 优化本地静态资源访问性能
+
+- **移除 HTTP 热路径重型目录校验（对齐 TOTKnavi）**：`xnavi-rc/core/server.go` 的 `resolveBotwFS()` 移除每请求执行的 `hasLocalMapDir(c)`（此前散装 `.webp` 形态下每请求会 `os.ReadDir` 扫描 9,000+ 张瓦片），改为轻量的「目录 + `index.html` 存在」校验并复用已挂载 `botwFS`；完整瓦片校验仅保留在 GUI 低频入口。
+- **回归测试**：`xnavi-rc/core/server_test.go` 新增 `TestResolveBotwFSLightweightMount`，覆盖轻量挂载、复用缓存与 `index.html` 移除卸载。
+
+---
+
 ## [BOTWmap v1.9.11] - 2026-12-28 修复存在已完成装备时地图武器图标无法完整显示的bug
 
 > **摘要（Release 正文用这几条）**
