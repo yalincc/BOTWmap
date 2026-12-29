@@ -16,6 +16,7 @@ import (
 	"os"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -93,16 +94,33 @@ func readEdenActorMode(h uintptr, addr uintptr, shrine bool) ([3]float32, bool) 
 
 // edenPlug Eden 平台插头，接入 runLocateLoop。
 type edenPlug struct {
-	p          *edenPlatform
-	lockedAddr uintptr
-	prev       [3]float32
-	hasPrev    bool
-	shrineMode bool
-	bssLock    bool // true = L0 主模块 .bss 跨场景持久槽；false = L1 User Heap 动力学槽
-	trackAddrs []uintptr
-	cands      []candSlot
-	hasManual  bool
-	manual     [3]float32
+	p           *edenPlatform
+	ctx         context.Context
+	stopCh      <-chan struct{}
+	lockedAddr  uintptr
+	prev        [3]float32
+	hasPrev     bool
+	shrineMode  bool
+	bssLock     bool // true = L0 主模块 .bss 跨场景持久槽；false = L1 User Heap 动力学槽
+	trackAddrs  []uintptr
+	cands       []candSlot
+	hasManual   bool
+	manual      [3]float32
+	lastWaitLog time.Time
+}
+
+func (e *edenPlug) stopped() bool {
+	if e.ctx != nil && e.ctx.Err() != nil {
+		return true
+	}
+	if e.stopCh != nil {
+		select {
+		case <-e.stopCh:
+			return true
+		default:
+		}
+	}
+	return false
 }
 
 func (e *edenPlug) Name() string                 { return "Eden" }
@@ -198,6 +216,9 @@ func (e *edenPlug) scanBss() bool {
 	const overlap = 0x40
 	for _, b := range blks {
 		for off := uintptr(0); off < b.Size; off += chunk {
+			if e.stopped() {
+				return false
+			}
 			n := chunk
 			if rem := int(b.Size - off); rem < n {
 				n = rem
@@ -299,21 +320,64 @@ func (e *edenPlug) pickCenter() ([3]float32, float32, bool) {
 	return a.Pos, 120.0, true
 }
 
-// Acquire 取锁：L0 优先扫主模块 .bss 持久槽；未命中则自动降级 L1 User Heap 逐级扩大窗口扫描。
+// selectEdenDistanceBucket 从按最大半径扫出的候选里，按 radii 升序返回首个非空距离档。
+// 与连续扫 120m -> 400m -> 3000m 三遍完全等价，但只读一遍 User Heap。
+func selectEdenDistanceBucket(hits []EdenHit, radii []float32) []EdenHit {
+	if len(hits) == 0 || len(radii) == 0 {
+		return nil
+	}
+	for _, r := range radii {
+		if r <= 0 {
+			return hits
+		}
+		var bucket []EdenHit
+		for _, h := range hits {
+			if h.Dist <= r {
+				bucket = append(bucket, h)
+			}
+		}
+		if len(bucket) > 0 {
+			return bucket
+		}
+	}
+	return nil
+}
+
+// Acquire 取锁：先确认真实 Switch DRAM 已就绪（避免启动窗口期空扫）；
+// L0 优先扫主模块 .bss 持久槽；未命中则降级 L1 User Heap 单遍扫描按距离分桶。
 func (e *edenPlug) Acquire() (uintptr, [3]float32, int, bool) {
+	if e.stopped() {
+		return 0, [3]float32{}, 0, false
+	}
+	if !edenGameReady(e.p.Handle()) {
+		if time.Since(e.lastWaitLog) >= 10*time.Second {
+			e.lastWaitLog = time.Now()
+			logInfo("Eden 已检测到，等待进入游戏加载内存（暂不扫描） / Eden detected, waiting for game DRAM…")
+		}
+		return 0, [3]float32{}, 0, false
+	}
 	if e.scanBss() {
 		e.hasManual = false
 		return e.lockedAddr, e.prev, len(e.cands), true
+	}
+	if e.stopped() {
+		return 0, [3]float32{}, 0, false
 	}
 	center, radius, ok := e.pickCenter()
 	if !ok {
 		return 0, [3]float32{}, 0, false
 	}
-	if e.scanNear(center, radius) || (!e.hasManual && e.scanNear(center, 400)) || (!e.hasManual && e.scanNear(center, 3000)) {
+	radii := []float32{radius}
+	if !e.hasManual {
+		radii = []float32{radius, 400, 3000}
+	}
+	if e.scanNearMulti(center, radii) {
 		e.hasManual = false
 		return e.lockedAddr, e.prev, len(e.cands), true
 	}
-	logInfo("Eden 扫描未发现活动玩家 (等待进入 3D 游戏世界)... / No live player found (waiting for 3D world)...")
+	if !e.stopped() {
+		logInfo("Eden 扫描未发现活动玩家 (等待进入 3D 游戏世界)... / No live player found (waiting for 3D world)...")
+	}
 	return 0, [3]float32{}, 0, false
 }
 
@@ -364,8 +428,19 @@ func (e *edenPlug) Arbitrate() (uintptr, [3]float32, bool) {
 	return 0, [3]float32{}, false
 }
 
-// scanNear 在 center 附近 radius 米内扫 User Heap 动力学三元组。
-func (e *edenPlug) scanNear(center [3]float32, radius float32) bool {
+// scanNearMulti 在 center 附近按 max(radii) 单遍扫 User Heap 动力学三元组，
+// 再按 radii 升序选取首个非空距离档（与多遍扫描结果等价，读量降为 1/3）。
+// 扫描期间感知取消信号与句柄失效，避免进程退出后继续空扫。
+func (e *edenPlug) scanNearMulti(center [3]float32, radii []float32) bool {
+	if len(radii) == 0 || e.stopped() {
+		return false
+	}
+	maxRadius := radii[0]
+	for _, r := range radii[1:] {
+		if r > maxRadius {
+			maxRadius = r
+		}
+	}
 	h := e.p.Handle()
 	blks := edenHeapBlocks(h, 0.0625)
 	if len(blks) == 0 {
@@ -374,6 +449,7 @@ func (e *edenPlug) scanNear(center [3]float32, radius float32) bool {
 
 	var allHits []EdenHit
 	var mu sync.Mutex
+	var aborted atomic.Bool
 
 	const chunk = 8 << 20
 	const overlap = 256
@@ -411,12 +487,21 @@ func (e *edenPlug) scanNear(center [3]float32, radius float32) bool {
 		go func() {
 			defer wg.Done()
 			for j := range ch {
+				if aborted.Load() || e.stopped() {
+					continue
+				}
 				buf := readMem(h, j.addr, j.n)
+				if len(buf) == 0 {
+					if !hLive(h) {
+						aborted.Store(true)
+					}
+					continue
+				}
 				time.Sleep(sleepPerChunk)
 				if len(buf) < 12 {
 					continue
 				}
-				hits := FindEdenTriples(buf, j.addr, &center, radius)
+				hits := FindEdenTriples(buf, j.addr, &center, maxRadius)
 				if len(hits) == 0 {
 					continue
 				}
@@ -427,20 +512,28 @@ func (e *edenPlug) scanNear(center [3]float32, radius float32) bool {
 		}()
 	}
 	for _, j := range jobs {
+		if aborted.Load() || e.stopped() {
+			break
+		}
 		ch <- j
 	}
 	close(ch)
 	wg.Wait()
 
-	var identHits []EdenHit
+	if aborted.Load() || e.stopped() {
+		return false
+	}
+
+	var rawIdentHits []EdenHit
 	for _, hit := range allHits {
 		if !WorldCoordOK(hit.P[0], hit.P[1], hit.P[2]) {
 			continue
 		}
 		if hit.Run >= 2 {
-			identHits = append(identHits, hit)
+			rawIdentHits = append(rawIdentHits, hit)
 		}
 	}
+	identHits := selectEdenDistanceBucket(rawIdentHits, radii)
 	if len(identHits) == 0 {
 		return false
 	}
@@ -521,5 +614,5 @@ func (e *edenPlug) scanNear(center [3]float32, radius float32) bool {
 
 func (t *EdenTracker) Start(ctx context.Context) {
 	logInfo("Eden 追踪管道已启动 (Run>=2 动力学门禁 / 统一主循环) / Eden pipeline started (Run>=2 gate, unified loop)")
-	runLocateLoop(ctx, t.stopCh, t.rescanCh, &edenPlug{p: t.p})
+	runLocateLoop(ctx, t.stopCh, t.rescanCh, &edenPlug{p: t.p, ctx: ctx, stopCh: t.stopCh})
 }

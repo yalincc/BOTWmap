@@ -887,9 +887,41 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.8';
+  const APP_VERSION = '1.9.11';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v1.9.11',
+      date: '2026-12-28',
+      zh: [
+        '修复存在已完成装备时地图武器图标无法完整显示的bug'
+      ],
+      en: [
+        'Fixed weapon icons not fully displaying when completed equipment exists'
+      ]
+    },
+    {
+      ver: 'v1.9.10',
+      date: '2026-12-28',
+      zh: [
+        '新增 Wiki 图鉴互通，详情卡增加「图鉴 ↗」链接'
+      ],
+      en: [
+        'Added Wiki Compendium link ("Wiki ↗") in detail cards'
+      ]
+    },
+    {
+      ver: 'v1.9.9',
+      date: '2026-12-25',
+      zh: [
+        '新增导入自定义语音包（.zip），支持本地离线保存与删除',
+        '支持自由切换任意角色语音包，缺失词条自动回退内置语音'
+      ],
+      en: [
+        'Added custom voice pack (.zip) import with offline local storage and delete',
+        'Switch between any character voice pack with automatic fallback for missing clips'
+      ]
+    },
     {
       ver: 'v1.9.8',
       date: '2026-12-22',
@@ -1462,6 +1494,7 @@ const UI = (() => {
     $('cardRegion').classList.add('hidden');
     $('cardTower').classList.add('hidden');
     $('cardCoord').classList.add('hidden');
+    if ($('cardWikiLink')) $('cardWikiLink').classList.add('hidden');
   }
   function hideMaterialOnly() {
     $('cardImg').classList.add('hidden');
@@ -1553,10 +1586,15 @@ const UI = (() => {
     $('cardUsage').classList.remove('hidden');
     hideBaseRows();
     let extra = '';
-    extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.entry', '编号') : '编号') + '</span><span class="fd-v fd-num">' + esc(m.entry) + '</span></div>';
     if (m.count === 0) extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.desc', '说明') : '说明') + '</span><span class="fd-v" style="color:#e8b04a">' + (isEn ? 'No fixed spawn (dynamic / habitat only)' : '无固定刷点（动态生成 / 仅栖息地）') + '</span></div>';
-    extra += '<div class="row fd-row"><span class="fd-l">' + (window.I18N ? window.I18N.t('card.layer', '图层') : '图层') + '</span><span class="fd-v">' + (map.matIds.has(m.id) ? '<span style="color:#7dffa0">' + (isEn ? 'Enabled' : '已开启') + '</span>' : (isEn ? 'Disabled (click in sidebar to enable)' : '未开启（点击侧栏「材料」行开启）')) + '</span></div>';
     $('cardExtra').innerHTML = extra;
+    const wikiLink = $('cardWikiLink');
+    if (wikiLink && window.BOTW_COMPENDIUM_URL && m.entry) {
+      wikiLink.href = window.BOTW_COMPENDIUM_URL + '/items/' + m.entry;
+      wikiLink.classList.remove('hidden');
+    } else if (wikiLink) {
+      wikiLink.classList.add('hidden');
+    }
     $('cardKorok').classList.add('hidden');
     $('cardKorok').innerHTML = '';
     $('cardDone').classList.add('hidden');

@@ -128,8 +128,19 @@ func (p *edenPlatform) PID() uint32 {
 func (p *edenPlatform) LittleEndian() bool { return true }
 
 // Blocks 返回 User Heap 内的 RW 块（2.65GB 范围）。
+// 当 minMB>=256 且 User Heap 因碎片化均小于阈值、但真实 DRAM 已就绪时，
+// 返回 DRAM 大块本身供上层判定 GameLoaded=true；DRAM 未就绪则返回 nil。
 func (p *edenPlatform) Blocks(minMB float64) []MemBlock {
-	return edenHeapBlocks(p.Handle(), minMB)
+	h := p.Handle()
+	if blocks := edenHeapBlocks(h, minMB); len(blocks) > 0 {
+		return blocks
+	}
+	if minMB >= 256.0 {
+		if arenaLow, sz, ok := findEdenDram(h); ok && sz > 0 && arenaLow >= sz {
+			return []MemBlock{{Base: arenaLow - sz, Size: sz}}
+		}
+	}
+	return nil
 }
 
 // LargestBlock 返回最大的 DRAM 块基址与大小。
@@ -231,10 +242,47 @@ func parseEdenNandDir(iniPath string) string {
 	return ""
 }
 
-// edenFindPid 枚举全部 eden.exe 候选，返回第一个能打开句柄的进程。
+type edenPidCandidate struct {
+	pid      uint32
+	openable bool
+	hasDram  bool
+}
+
+// selectEdenPid 从 eden.exe 候选中择优：
+// 1. 可打开且已分配 Switch DRAM（hasDram=true）优先，同级取最大 PID；
+// 2. 否则取可打开的最大 PID（最新启动实例）；
+// 3. 均不可打开时返回首个候选，让 Attach 报告失败。
+func selectEdenPid(cands []edenPidCandidate) (chosen uint32, skippedUnopenable int, chosenHasDram bool) {
+	if len(cands) == 0 {
+		return 0, 0, false
+	}
+	var bestOpen, bestDram uint32
+	for _, c := range cands {
+		if !c.openable {
+			skippedUnopenable++
+			continue
+		}
+		if c.hasDram && c.pid > bestDram {
+			bestDram = c.pid
+		}
+		if c.pid > bestOpen {
+			bestOpen = c.pid
+		}
+	}
+	if bestDram != 0 {
+		return bestDram, skippedUnopenable, true
+	}
+	if bestOpen != 0 {
+		return bestOpen, skippedUnopenable, false
+	}
+	return cands[0].pid, skippedUnopenable, false
+}
+
+// edenFindPid 枚举全部 eden.exe 候选，优先选择已加载 Switch DRAM 的可打开实例。
 // 踩坑固化（2026-11-18 真机）：残留/提权的 eden.exe（僵尸进程、管理员实例）
 // 在快照枚举中排在真正跑游戏的进程前面，旧实现"取第一个名字匹配"会永远
-// 撞上打不开的进程 → 状态机无限等待。与 findLiveCemu 同思路：打不开就跳过。
+// 撞上打不开的进程 → 状态机无限等待。与 findLiveCemu 同思路：打不开就跳过，
+// 多实例均可打开时优先选已分配 DRAM 的真身。
 func edenFindPid() uint32 {
 	self := uint32(os.Getpid())
 	snap, _, _ := procCreateToolhelp32Snapshot.Call(th32csSnapprocess, 0)
@@ -255,21 +303,30 @@ func edenFindPid() uint32 {
 		}
 		r, _, _ = procProcess32NextW.Call(snap, uintptr(unsafe.Pointer(&e)))
 	}
-	var firstMatch uint32
+	cands := make([]edenPidCandidate, 0, len(pids))
 	for _, pid := range pids {
-		if firstMatch == 0 {
-			firstMatch = pid
-		}
 		h, err := openProcess(pid)
-		if err == nil && h != 0 {
-			closeHandle(h)
-			if len(pids) > 1 {
-				logInfo("Eden 多实例：%d 个候选，跳过打不开的进程，选用 PID %d\n", len(pids), pid)
-			}
-			return pid
+		if err != nil || h == 0 {
+			cands = append(cands, edenPidCandidate{pid: pid})
+			continue
+		}
+		_, _, hasDram := findEdenDram(h)
+		closeHandle(h)
+		cands = append(cands, edenPidCandidate{pid: pid, openable: true, hasDram: hasDram})
+	}
+	chosen, skipped, hasDram := selectEdenPid(cands)
+	if len(pids) > 1 && chosen != 0 {
+		stateTag := "未加载游戏内存"
+		if hasDram {
+			stateTag = "已加载游戏内存"
+		}
+		if skipped > 0 {
+			logInfo("Eden 多实例：%d 个候选，跳过 %d 个打不开的进程，选用 PID %d（%s）\n", len(pids), skipped, chosen, stateTag)
+		} else {
+			logInfo("Eden 多实例：%d 个候选，选用 PID %d（%s）\n", len(pids), chosen, stateTag)
 		}
 	}
-	return firstMatch // 全都打不开：返回首个匹配，让 Attach 报失败（保留旧行为下限）
+	return chosen
 }
 
 // ---------- Eden User Heap 内存枚举 ----------
@@ -331,11 +388,14 @@ func findEdenDram(h uintptr) (arenaLow uintptr, size uintptr, ok bool) {
 }
 
 // edenHeapBlocks 枚举 Switch User Heap 的已提交可读写块。
-// 首选 DRAM 锚点 + 固定偏移窗口（快）；窗口内无块时（游戏重启后堆映射
-// 位置变化，固定偏移失效）退回全进程枚举 MEM_MAPPED 型 RW 块——
-// guest 堆恒为映射型，宿主自身内存是 PRIVATE，天然被排除。
+// 严格限定在 DRAM 锚点 + guestHeap 固定窗口内，绝不回退全进程 MEM_MAPPED 盲扫，
+// 避免在游戏尚未加载完成时触碰 Vulkan/GPU 显存、着色器缓存或 Qt 共享段（Debug #73）。
 func edenHeapBlocks(h uintptr, minMB float64) []MemBlock {
 	if h == 0 {
+		return nil
+	}
+	arenaLow, _, ok := findEdenDram(h)
+	if !ok {
 		return nil
 	}
 	minSize := uintptr(minMB * 1048576.0)
@@ -346,35 +406,27 @@ func edenHeapBlocks(h uintptr, minMB float64) []MemBlock {
 		p := mbi.Protect & 0xFF
 		return (p == 0x04 /*PAGE_READWRITE*/ || p == 0x40 /*PAGE_EXECUTE_READWRITE*/) && (mbi.Protect&pageGuard == 0)
 	}
-	enum := func(start, end uintptr, mappedOnly bool) []MemBlock {
-		var blocks []MemBlock
-		addr := start
-		for addr < end {
-			var mbi MemoryBasicInformation
-			rr, _, _ := procVirtualQueryEx.Call(h, addr, uintptr(unsafe.Pointer(&mbi)), unsafe.Sizeof(mbi))
-			if rr == 0 {
-				break
-			}
-			b, sz := mbi.BaseAddress, mbi.RegionSize
-			if mbi.State == memCommit && isRW(&mbi) && sz >= minSize && (!mappedOnly || mbi.Type == memMapped) {
-				blocks = append(blocks, MemBlock{Base: b, Size: sz})
-			}
-			nxt := b + sz
-			if nxt > addr {
-				addr = nxt
-			} else {
-				addr += 0x1000
-			}
+	var blocks []MemBlock
+	addr := arenaLow + guestHeapLo
+	end := arenaLow + guestHeapHi
+	for addr < end {
+		var mbi MemoryBasicInformation
+		rr, _, _ := procVirtualQueryEx.Call(h, addr, uintptr(unsafe.Pointer(&mbi)), unsafe.Sizeof(mbi))
+		if rr == 0 {
+			break
 		}
-		return blocks
-	}
-	if arenaLow, _, ok := findEdenDram(h); ok {
-		if blocks := enum(arenaLow+guestHeapLo, arenaLow+guestHeapHi, false); len(blocks) > 0 {
-			return blocks
+		b, sz := mbi.BaseAddress, mbi.RegionSize
+		if mbi.State == memCommit && isRW(&mbi) && sz >= minSize {
+			blocks = append(blocks, MemBlock{Base: b, Size: sz})
+		}
+		nxt := b + sz
+		if nxt > addr {
+			addr = nxt
+		} else {
+			addr += 0x1000
 		}
 	}
-	// 兜底：全进程 MEM_MAPPED RW 块（堆映射不在固定窗口内时）
-	return enum(0, uintptr(0x7FFFFFFFFFFF), true)
+	return blocks
 }
 
 // edenMainBssBlocks 枚举 Switch 主模块 / subsdk 静态段（[arenaLow, arenaLow+guestBssHi)，~48MB）。
@@ -464,14 +516,14 @@ func FindEdenBssSlots(buf []byte, base uintptr) []EdenBssSlot {
 	return out
 }
 
-// edenGameReady 判断游戏是否已加载进模拟器：存在大块（≥256MB）已提交可读写内存。
-// 用于区分"游戏没开或未加载完"与"游戏在跑但没装信标模组"，避免模组注入模式
-// 在启动阶段被误判为缺失模组而误回退。
+// edenGameReady 判断游戏是否已加载进模拟器：已分配真实 Switch DRAM（≥1GB）。
+// 用于区分"游戏没开或未加载完"与"游戏已就绪"，避免在启动窗口期触发扫描。
 func edenGameReady(h uintptr) bool {
 	if h == 0 {
 		return false
 	}
-	return len(edenHeapBlocks(h, 256.0)) > 0
+	_, _, ok := findEdenDram(h)
+	return ok
 }
 
 // edenGuestBlocksWithOptions 向后兼容辅助方法。

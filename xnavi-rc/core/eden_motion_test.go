@@ -180,3 +180,68 @@ func TestFindEdenBssSlots(t *testing.T) {
 		t.Fatalf("unexpected hit addrs: %+v", hits)
 	}
 }
+
+// TestSelectEdenPid 验证 Eden 多实例择优策略（Debug #73）：
+// 优先选已分配 DRAM 的可打开实例；均未加载 DRAM 时选最大 PID；均不可打开时退回首个候选。
+func TestSelectEdenPid(t *testing.T) {
+	// 无候选
+	if pid, skipped, hasDram := selectEdenPid(nil); pid != 0 || skipped != 0 || hasDram {
+		t.Fatalf("expected zero result for empty slice, got %d %d %v", pid, skipped, hasDram)
+	}
+	// 跳过打不开的进程，优先选有 DRAM 的真身（即使 PID 较小）
+	pid, skipped, hasDram := selectEdenPid([]edenPidCandidate{
+		{pid: 100, openable: false},
+		{pid: 200, openable: true, hasDram: true},
+		{pid: 300, openable: true, hasDram: false},
+	})
+	if pid != 200 || skipped != 1 || !hasDram {
+		t.Fatalf("expected DRAM candidate 200 (skipped=1, hasDram=true), got %d %d %v", pid, skipped, hasDram)
+	}
+	// 均未加载 DRAM：选最新（最大 PID）的可打开实例
+	pid, skipped, hasDram = selectEdenPid([]edenPidCandidate{
+		{pid: 100, openable: true, hasDram: false},
+		{pid: 250, openable: true, hasDram: false},
+	})
+	if pid != 250 || skipped != 0 || hasDram {
+		t.Fatalf("expected newest openable 250 (skipped=0, hasDram=false), got %d %d %v", pid, skipped, hasDram)
+	}
+	// 均不可打开：退回首个候选
+	pid, skipped, hasDram = selectEdenPid([]edenPidCandidate{
+		{pid: 111, openable: false},
+		{pid: 222, openable: false},
+	})
+	if pid != 111 || skipped != 2 || hasDram {
+		t.Fatalf("expected first fallback 111 (skipped=2, hasDram=false), got %d %d %v", pid, skipped, hasDram)
+	}
+}
+
+// TestSelectEdenDistanceBucket 验证单遍扫描按半径升序分桶（Debug #73）：
+// 与 120m -> 400m -> 3000m 多遍扫描等价。
+func TestSelectEdenDistanceBucket(t *testing.T) {
+	hits := []EdenHit{
+		{Addr: 0x1, Dist: 80},
+		{Addr: 0x2, Dist: 250},
+		{Addr: 0x3, Dist: 1500},
+	}
+	radii := []float32{120, 400, 3000}
+
+	// 有 120m 内命中时只返回 120m 档
+	b1 := selectEdenDistanceBucket(hits, radii)
+	if len(b1) != 1 || b1[0].Addr != 0x1 {
+		t.Fatalf("expected 120m bucket [0x1], got %+v", b1)
+	}
+	// 无 120m 内命中时自动落 400m 档
+	b2 := selectEdenDistanceBucket(hits[1:], radii)
+	if len(b2) != 1 || b2[0].Addr != 0x2 {
+		t.Fatalf("expected 400m bucket [0x2], got %+v", b2)
+	}
+	// 仅剩 3000m 档
+	b3 := selectEdenDistanceBucket(hits[2:], radii)
+	if len(b3) != 1 || b3[0].Addr != 0x3 {
+		t.Fatalf("expected 3000m bucket [0x3], got %+v", b3)
+	}
+	// 零句柄安全检查
+	if edenGameReady(0) || edenHeapBlocks(0, 0.0625) != nil {
+		t.Fatal("zero handle must not be ready or return blocks")
+	}
+}

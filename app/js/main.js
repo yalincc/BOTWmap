@@ -107,7 +107,36 @@
   // URL 调试参数：?z=<放大倍数>&cx=<地图X归一化0-1>&cy=<地图Y归一化0-1>（仅带 z 时生效，便于分级验证）
   const sp = new URLSearchParams(location.search);
   const dz = parseFloat(sp.get('z'));
-  if (dz && dz > 0) {
+  const dlActor = sp.get('actor');
+  const dlQ = sp.get('q');
+  const dlX = sp.get('x');
+  const dlZ = sp.get('z');
+  const dlLabel = sp.get('label');
+  const hasCoordDeepLink = dlX !== null && dlZ !== null && isFinite(parseFloat(dlX)) && isFinite(parseFloat(dlZ));
+  if (hasCoordDeepLink || dlActor || dlQ) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    if (hasCoordDeepLink) {
+      setTimeout(() => {
+        const pxX = parseFloat(dlX) * 2 + 12000;
+        const pxY = parseFloat(dlZ) * 2 + 10000;
+        const s = Math.min(Math.max((map._regionScale || 0.05) * 4, map.minScale), map.maxScale);
+        map.setView(map.w / 2 - pxX * s, map.h / 2 - pxY * s, s);
+        if (dlLabel) UI.toast('已定位「' + dlLabel + '」');
+      }, 450);
+    }
+    if (dlQ || dlActor) {
+      setTimeout(() => {
+        const kw = dlQ || dlActor;
+        const inp = document.getElementById('searchInput');
+        if (inp) {
+          inp.value = kw;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.focus();
+        }
+        UI.toast('已搜索「' + kw + '」');
+      }, 500);
+    }
+  } else if (dz && dz > 0) {
     setTimeout(() => {
       const f = map._regionScale || 0.05;
       const s = Math.min(Math.max(f * dz, map.minScale), map.maxScale);

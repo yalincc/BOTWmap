@@ -25,6 +25,18 @@
 .flow-pts .fp.fp-camp.is-cur{border-color:#7dd3a0;background:rgba(125,211,160,.16);}
 .eq-obtain-h.eq-camp-h{color:#7dd3a0;}
 </style>
+<style>
+.brand-title-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 2px 0 4px; }
+.brand-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.brand-main, .brand-text h1.brand-main { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; color: var(--gold, #f2c94c); letter-spacing: 0.4px; white-space: nowrap; }
+.brand-sub, .brand-text p.brand-sub { margin: 0; font-size: 11.5px; line-height: 1.25; color: rgba(200, 207, 214, 0.72); letter-spacing: 2.25px; white-space: nowrap; }
+.site-links { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 400; line-height: 1.25; white-space: nowrap; flex-shrink: 0; color: #c8cfd6; }
+.site-links a { color: inherit; opacity: 0.62; text-decoration: none; padding: 1px 0; transition: opacity 0.15s; }
+.site-links a:hover { opacity: 1; text-decoration: underline; }
+.brand-text { width: 100%; }
+.card-wiki-link { font-size: 12px; color: #e8c96a; opacity: 0.85; text-decoration: none; padding: 2px 6px; border-radius: 6px; white-space: nowrap; transition: opacity 0.15s, background 0.15s; }
+.card-wiki-link:hover { opacity: 1; background: rgba(232, 201, 106, 0.12); text-decoration: none; }
+</style>
 </head>
 <body>
 <div id="app">
@@ -33,8 +45,16 @@
   <aside id="sidebar" data-tab="explore">
     <div class="side-head">
       <div class="brand-text">
-        <h1 data-i18n="app.title">旷野之息 · 全能互动地图</h1>
-        <p class="sub" data-i18n="app.subtitle">图层分类显示 · 同步游戏进度 · 实时定位导航</p>
+        <div class="brand-title-row">
+          <div class="brand-left">
+            <h1 class="brand-main" data-i18n="app.title">旷野之息·全能互动地图</h1>
+            <p class="brand-sub" data-i18n="app.subtitle">分类显示，同步进度，实时导航</p>
+          </div>
+          <nav class="site-links" aria-label="姊妹站">
+            <a href="https://totk.yalin.site" target="_blank" rel="noopener">王国之泪 ↗</a>
+            <a href="https://wiki.yalin.site/botw" target="_blank" rel="noopener">Wiki图鉴 ↗</a>
+          </nav>
+        </div>
       </div>
       <button id="sideClose" class="card-close" title="收起面板" data-i18n-title="side.close">×</button>
     </div>
@@ -91,7 +111,7 @@
     </div>
 
     <footer class="side-foot">
-      <p class="foot-version"><span>BOTWMAP 1.9.8 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告" data-i18n="foot.changelog" data-i18n-title="foot.changelog.title">📢 更新公告</button></p>
+      <p class="foot-version"><span>BOTWMAP 1.9.11 © 2026 yalincc</span><button type="button" id="btnChangelog" class="foot-cl-btn" title="查看版本更新公告" data-i18n="foot.changelog" data-i18n-title="foot.changelog.title">📢 更新公告</button></p>
       <p>GitHub <a href="https://github.com/yalincc/BOTWmap" target="_blank" rel="noopener">https://github.com/yalincc/BOTWmap</a></p>
     </footer>
   </aside>
@@ -311,6 +331,7 @@
         <span id="cardCat" class="chip fd-chip tk-chip"></span>
         <span id="cardDoneTick" class="tk-done-tick hidden" title="已完成">✓</span>
         <span class="tk-grip-acts" id="cardHeadActs">
+          <a id="cardWikiLink" class="card-wiki-link hidden" target="_blank" rel="noopener">图鉴 ↗</a>
           <button type="button" id="cardMobExpand" class="tk-icon-btn mob-only mob-expand-btn" title="展开/收起">⤢</button>
           <button id="cardClose" class="card-close fd-card-close tk-close" aria-label="关闭">×</button>
         </span>
@@ -383,7 +404,7 @@
   </div>
 </div>
 
-<script src="data/i18n/zh.js?v=27&b=20261222"></script>
+<script src="data/i18n/zh.js?v=29&b=20261228"></script>
 <script src="data/i18n/en.js?v=26&b=20261222"></script>
 <script src="data/i18n/quests_en.js?v=1&b=1641016"></script>
 <script src="js/i18n.js?v=5&b=20261208"></script>
@@ -405,11 +426,13 @@
 <script src="js/map.js?v=82&b=20261222"></script>
 <script src="js/card-layout.js?v=12&b=20261209"></script>
 <script src="js/spot-mark.js?v=1&b=1641016"></script>
-<script src="js/ui.js?v=129&b=20261222"></script>
-<script src="js/main.js?v=13&b=20261203"></script>
+<script>window.BOTW_COMPENDIUM_URL = 'https://wiki.yalin.site/botw';</script>
+<script src="js/ui.js?v=133&b=20261228"></script>
+<script src="js/main.js?v=14&b=20261228"></script>
 <script src="js/korok_paths.js?v=1&b=20261122"></script>
 <script src="data/marker_heights.js?v=2&b=20261221"></script>
-<script src="voice/voice-nav.js?v=9&b=20261220"></script>
+<script src="voice/voice-custom.js?v=1&b=20261225"></script>
+<script src="voice/voice-nav.js?v=11&b=20261225"></script>
 <script src="js/live.js?v=61&b=20261221"></script>
 <!-- 声之记忆 125 条（独立插拔模块；feedPos 钩子在 live.js 内） -->
 <script src="voice-memories-botw/vm-data.js?v=3&b=20261221"></script>
@@ -432,7 +455,7 @@
 <script src="data/weapons.js?v=1&b=1641016"></script>
 <script src="data/armors.js?v=1&b=1641016"></script>
 <script src="data/camp_weapons.js?v=1&b=1641016"></script>
-<script src="js/equip.js?v=50&b=20261221"></script>
+<script src="js/equip.js?v=51&b=20261228"></script>
 <!-- V1.6.1：DLC / 大师模式宝箱层（数据在前，模块在后） -->
 <script src="data/chests.js?v=4&b=1641016"></script>
 <!-- 触发型宝箱查表（狗狗/DLC埋藏/联动/大树，非常驻；生成器 source/build_chest_trigger.js） -->

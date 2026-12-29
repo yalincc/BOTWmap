@@ -296,7 +296,7 @@
           } else if (it.kind === 'shield') drawShield(ctx, sx, sy, size, color);
           else if (it.kind === 'armor') drawTunic(ctx, sx, sy, size, color);
           else drawSword(ctx, sx, sy, size, color);
-          if (pDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, EquipDone.isPointManualOnly(it, p));
+          if (pDone) window.CardLayout.doneCheck(ctx, sx + size / 2 - 5, sy - size / 2 + 5, 7, EquipDone.isPointManualOnly(it, px));
           ctx.restore();
           if (map.registerIconBox) map.registerIconBox(sx, sy, size / 2, size / 2);
           var eqZoomOk = map.isChestEquipLabelZoomOk ? map.isChestEquipLabelZoomOk() : (scale >= 0.75);

@@ -20,6 +20,39 @@
 
 ---
 
+## [BOTWmap v1.9.11] - 2026-12-28 修复存在已完成装备时地图武器图标无法完整显示的bug
+
+> **摘要（Release 正文用这几条）**
+> - 修复存在已完成装备时地图武器图标无法完整显示的bug
+
+- **修复装备图层渲染中断（Debug #75）**：[equip.js](app/js/equip.js) `paint()` 中绘制已完成角标时将循环变量 `px` 误写为未定义的 `p`，导致视口内遇到首个已完成装备点即抛出 `ReferenceError: p is not defined`、后续图标（含初始台地火焰剑等野外点位）全部停止绘制；改为 `px` 后恢复完整绘制。
+- **版本与缓存**：`APP_VERSION = 1.9.11`（同步修正 `v1.9.10` 遗留的 `'1.9.9'`）；`equip.js?v=51&b=20261228`、`ui.js?v=133&b=20261228`。
+
+---
+
+## [xnavi v4.2.1] - 2026-12-27 修复及优化 Eden 的一些 bug
+
+> **摘要（Release 正文用这几条）**
+> - 修复及优化 Eden的一些bug
+
+- **DRAM 就绪门禁与移除全进程盲扫（Debug #73）**：`xnavi-rc/core/platform_eden.go` 移除 `edenHeapBlocks` 在 `findEdenDram` 未命中时的全进程 `MEM_MAPPED` 盲扫兜底（避免启动期触碰 GPU/Vulkan/Qt 共享内存），`edenGameReady` 改为直接判定 DRAM 就绪；`edenPlatform.Blocks(minMB>=256)` 碎片化时兜底返回 DRAM 块本身以维持 `GameLoaded` 判定准确。
+- **单遍扫描与即时中止**：`xnavi-rc/core/watch_eden.go` 的 `Acquire()` 新增 DRAM 就绪门禁（未就绪零 `ReadProcessMemory` 调用）；原 `120m → 400m → 3000m` 三遍重复读合并为单遍扫描 + 升序分桶（`selectEdenDistanceBucket`，读量降为 1/3）；`scanBss` / `scanNearMulti` 接入 `ctx` / `stopCh` 取消与 `!hLive(h)` 失活早退。
+- **多实例择优**：`edenFindPid()` 抽纯函数 `selectEdenPid` 对齐 `findLiveCemu`，可打开且已分配 DRAM 的实例优先，其次最大 PID，并修正误导性跳过日志；新增 `TestSelectEdenPid` 与 `TestSelectEdenDistanceBucket` 单测。
+
+---
+
+## [BOTWmap v1.9.9] - 2026-12-25 新增导入自定义语音包与语音设置页精简
+
+> **摘要（Release 正文用这几条）**
+> - 新增导入自定义语音包（.zip），支持本地离线保存与删除
+> - 支持自由切换任意角色语音包，缺失词条自动回退内置语音
+
+- **自定义语音包导入（`app/voice/voice-custom.js` / `voice-nav.js`）**：纯前端零依赖解析 `.zip` 并持久化至 `IndexedDB`，支持根目录或子目录音频切片、一键删除及缺失词条自动回退内置语音。
+- **界面精简（`app/voice/voice-nav.js`）**：移除语音导航设置弹窗底部与 FAQ 页重复的实时导航下载卡片。
+- **缓存与版本**：`APP_VERSION = 1.9.9`；`voice-custom.js?v=1&b=20261225`、`voice-nav.js?v=11&b=20261225`。
+
+---
+
 ## [BOTWmap v1.9.8] - 2026-12-22 修复英杰之诗 DLC 接取地点与神庙流程
 
 > **摘要（Release 正文用这几条）**
