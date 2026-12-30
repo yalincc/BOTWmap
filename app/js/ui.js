@@ -887,9 +887,19 @@ const UI = (() => {
   }
 
   /* ---------- 版本更新公告弹窗（每版首开自动弹一次，底部可随时回看） ---------- */
-  const APP_VERSION = '1.9.11';
+  const APP_VERSION = '2.0.0';
   const K_SEEN_VER = 'botwmap.seenVer.v1';
   const ANNOUNCEMENTS = [
+    {
+      ver: 'v2.0.0',
+      date: '2026-12-30',
+      zh: [
+        '优化自定义语音包导入，支持最多10个语音包'
+      ],
+      en: [
+        'Improved custom voice pack import, supporting up to 10 packs'
+      ]
+    },
     {
       ver: 'v1.9.11',
       date: '2026-12-28',

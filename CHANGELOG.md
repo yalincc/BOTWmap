@@ -20,6 +20,29 @@
 
 ---
 
+## [xnavi v4.3.0] - 2026-12-30 修复更新备份叠加、空闲写盘与本地小地图缓存优化
+
+> **摘要（Release 正文用这几条）**
+> - 修复更新备份叠加bug，优化自动清理旧残留
+> - 优化空闲挂机时不再反复写入 status.json
+> - 优化本地小地图瓦片缓存与目录读取性能
+
+- **更新备份上限与启动清理（Debug #76）**：`xnavi-rc/updater.go` 新增 `pruneUpdateBackups(a, 1)`，在 `applyPending` 成功写回状态后与 `applyPendingExe` 启动时调用，按 `nav` / `map` / `tiles` 各仅留最新 1 份，失败回滚路径不变；新增 `TestPruneUpdateBackups`。
+- **空闲状态快照零写盘（Debug #77）**：`xnavi-rc/core/monitor.go` 的 `statusLoop()` 剔除 `time` / `ageSec` 后比对业务快照指纹，无变化跳过写盘。
+- **本地 `/botw/` 静态缓存头与目录缓存（Debug #78）**：`xnavi-rc/core/server.go` 新增 `withStaticCacheHeaders`（`assets/tiles/` 设 `public, max-age=604800`，HTML/JS/CSS/JSON 走 `no-cache`）；`resolveBotwFS()` 加 `2s` TTL 缓存避免并发重复读 `map_dir.txt` 与 `os.Stat`；更新 `TestResolveBotwFSLightweightMount`。
+
+---
+
+## [BOTWmap v2.0.0] - 2026-12-30 优化自定义语音包导入，支持最多10个语音包
+
+> **摘要（Release 正文用这几条）**
+> - 优化自定义语音包导入，支持最多10个语音包
+
+- **自定义语音包上限与体验优化（Debug #79）**：`app/voice/voice-custom.js` 新增 `MAX_PACKS = 10` 硬上限（超出时提示用户先删旧包，不自动删除）、同名包覆盖确认、`QuotaExceededError` 中文提示；`app/voice/voice-nav.js` 列表显示单包占用大小（`(X.X MB)`）。
+- **版本与缓存**：`APP_VERSION = 2.0.0`；`ui.js?v=134&b=20261230`、`voice-custom.js?v=2&b=20261230`、`voice-nav.js?v=12&b=20261230`。
+
+---
+
 ## [xnavi v4.2.2] - 2026-12-29 修复本地小地图模式下重复扫描导致硬盘占用过高的bug
 
 > **摘要（Release 正文用这几条）**
