@@ -96,8 +96,9 @@ func statusPath() string {
 	return filepath.Join(filepath.Dir(exe), "status.json")
 }
 
-// statusLoop 每 2s 写一次会话健康快照（原子替换，避免读到半截）。
+// statusLoop 每 2s 检查一次会话健康快照，仅在业务字段变化时原子写盘（空闲 0 写盘）。
 func statusLoop() {
+	var lastSig string
 	for {
 		time.Sleep(2 * time.Second)
 		lock.mu.RLock()
@@ -130,7 +131,6 @@ func statusLoop() {
 		}
 		platName := selectedKeyName() // 当前真正在用的钥匙（SW 运行时不再误报成上一个模拟器）
 		obj := map[string]any{
-			"time":         time.Now().Format(time.RFC3339),
 			"pid":          procPID,
 			"corePid":      os.Getpid(), // v3.2.1 会话签名：GUI 只认自己拉起的这个进程写的快照
 			"port":         primaryPort, // v3.2.2 端口自愈：GUI 按此端口调核心 HTTP（save-override/rescan）
@@ -146,7 +146,6 @@ func statusLoop() {
 			"verified":     verified,
 			"copies":       copies,
 			"lockAddr":     fmt.Sprintf("0x%X", addr),
-			"ageSec":       ageSec,
 			"webConnected": webConnected,
 			"webOrigin":    webOrigin,
 			"mode":         src, // 原为 locModeString()（随 calibrate/chain 一并移除）；
@@ -172,13 +171,25 @@ func statusLoop() {
 				}
 			}
 		}
+		sigBuf, err := json.Marshal(obj)
+		if err != nil {
+			continue
+		}
+		sig := string(sigBuf)
+		if sig == lastSig {
+			continue
+		}
+		obj["time"] = time.Now().Format(time.RFC3339)
+		obj["ageSec"] = ageSec
 		buf, err := json.MarshalIndent(obj, "", " ")
 		if err != nil {
 			continue
 		}
 		tmp := statusPath() + ".tmp"
 		if os.WriteFile(tmp, buf, 0644) == nil {
-			os.Rename(tmp, statusPath())
+			if os.Rename(tmp, statusPath()) == nil {
+				lastSig = sig
+			}
 		}
 	}
 }

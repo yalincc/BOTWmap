@@ -152,6 +152,43 @@ func TestRunUpdateReplacesAndBacksUp(t *testing.T) {
 	}
 }
 
+// 多次更新产生的 backup-* 目录按 kind 只保留最新 1 份，且不误删其他 kind。
+func TestPruneUpdateBackups(t *testing.T) {
+	dir := t.TempDir()
+	upDir := filepath.Join(dir, ".update")
+	names := []string{
+		"backup-20261201-010000-nav",
+		"backup-20261202-010000-nav",
+		"backup-20261203-010000-nav",
+		"backup-20261201-010000-map",
+		"backup-20261204-010000-map",
+	}
+	for _, n := range names {
+		if err := os.MkdirAll(filepath.Join(upDir, n), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := testApp(t, dir)
+	pruneUpdateBackups(a, 1)
+
+	want := map[string]bool{
+		"backup-20261203-010000-nav": true,
+		"backup-20261204-010000-map": true,
+	}
+	entries, err := os.ReadDir(upDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != len(want) {
+		t.Fatalf("expected %d backups, got %d", len(want), len(entries))
+	}
+	for _, e := range entries {
+		if !want[e.Name()] {
+			t.Errorf("unexpected remaining backup: %s", e.Name())
+		}
+	}
+}
+
 // 服务器给的内容与清单哈希不符：报错，且原有文件一个都不能动。
 func TestRunUpdateRejectsCorruptPayload(t *testing.T) {
 	dir := t.TempDir()

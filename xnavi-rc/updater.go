@@ -1130,6 +1130,7 @@ func applyPending(a *App, p updPlan) error {
 
 	_ = os.RemoveAll(srcDir)
 	_ = os.Remove(pendingRoot(a))
+	pruneUpdateBackups(a, 1)
 
 	ap := readApplied(a)
 	switch p.Kind {
@@ -1513,12 +1514,52 @@ func (s *updState) snapshotLocked() map[string]any {
 }
 
 // applyPendingExe 启动时收尾：上次把 xnavi.exe 换成了 .new/.old 的话，这里不再
-// 需要做事（换名已完成），只清理残留的 .old，避免目录里堆垃圾。
+// 需要做事（换名已完成），只清理残留的 .old 和多余的历史更新备份，避免目录里堆垃圾。
 func applyPendingExe(a *App) {
 	old := filepath.Join(a.workDir, "xnavi.exe.old")
 	if _, err := os.Stat(old); err == nil {
 		if err := os.Remove(old); err == nil {
 			logToFile(a, "[update] cleaned previous xnavi.exe.old")
+		}
+	}
+	pruneUpdateBackups(a, 1)
+}
+
+// pruneUpdateBackups 按 kind（nav/map/tiles）只保留最新 keep 份 .update/backup-* 目录。
+func pruneUpdateBackups(a *App, keep int) {
+	if a == nil || keep < 0 {
+		return
+	}
+	updateDir := filepath.Join(a.workDir, ".update")
+	entries, err := os.ReadDir(updateDir)
+	if err != nil {
+		return
+	}
+	byKind := make(map[string][]string)
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasPrefix(name, "backup-") {
+			continue
+		}
+		kind := "other"
+		if idx := strings.LastIndex(name, "-"); idx >= 0 && idx+1 < len(name) {
+			k := name[idx+1:]
+			if k == "nav" || k == "map" || k == "tiles" {
+				kind = k
+			}
+		}
+		byKind[kind] = append(byKind[kind], name)
+	}
+	for _, list := range byKind {
+		if len(list) <= keep {
+			continue
+		}
+		sort.Strings(list)
+		for _, old := range list[:len(list)-keep] {
+			_ = os.RemoveAll(filepath.Join(updateDir, old))
 		}
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 func topLevelKeys(t *testing.T, body []byte) []string {
@@ -182,12 +183,13 @@ func TestHasLocalMapDirStrictValidation(t *testing.T) {
 
 func TestResolveBotwFSLightweightMount(t *testing.T) {
 	oldRoots := botwRoots
-	oldFS, oldRoot := botwFS, botwFSRoot
+	oldFS, oldRoot, oldAt := botwFS, botwFSRoot, botwFSCheckedAt
 	defer func() {
 		botwFSMu.Lock()
 		botwRoots = oldRoots
 		botwFS = oldFS
 		botwFSRoot = oldRoot
+		botwFSCheckedAt = oldAt
 		botwFSMu.Unlock()
 	}()
 
@@ -196,17 +198,37 @@ func TestResolveBotwFSLightweightMount(t *testing.T) {
 	if err := os.WriteFile(idx, []byte("<html></html>"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	tile := filepath.Join(dir, "assets", "tiles", "1_0_0.webp")
+	if err := os.MkdirAll(filepath.Dir(tile), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tile, []byte("WEBP"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	botwFSMu.Lock()
 	botwRoots = []string{dir}
 	botwFS = nil
 	botwFSRoot = ""
+	botwFSCheckedAt = time.Time{}
 	botwFSMu.Unlock()
 
 	h1 := resolveBotwFS()
 	if h1 == nil {
 		t.Fatal("热路径 resolveBotwFS 应仅凭目录 + index.html 挂载（不扫瓦片目录）")
 	}
+	// 验证静态缓存头：瓦片 7 天强缓存，HTML 304 协商缓存
+	recTile := httptest.NewRecorder()
+	h1.ServeHTTP(recTile, httptest.NewRequest(http.MethodGet, "/botw/assets/tiles/1_0_0.webp", nil))
+	if cc := recTile.Header().Get("Cache-Control"); cc != "public, max-age=604800" {
+		t.Fatalf("tile Cache-Control = %q, want %q", cc, "public, max-age=604800")
+	}
+	recHTML := httptest.NewRecorder()
+	h1.ServeHTTP(recHTML, httptest.NewRequest(http.MethodGet, "/botw/index.html", nil))
+	if cc := recHTML.Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("html Cache-Control = %q, want %q", cc, "no-cache")
+	}
+
 	h2 := resolveBotwFS()
 	if h2 == nil || botwFSRoot != dir {
 		t.Fatalf("重复调用应复用已挂载 root=%q, got=%q", dir, botwFSRoot)
@@ -214,7 +236,14 @@ func TestResolveBotwFSLightweightMount(t *testing.T) {
 	if err := os.Remove(idx); err != nil {
 		t.Fatal(err)
 	}
+	// TTL 内复用缓存；过期后重新探测并卸载
+	if hCached := resolveBotwFS(); hCached == nil {
+		t.Fatal("TTL 内应命中缓存")
+	}
+	botwFSMu.Lock()
+	botwFSCheckedAt = time.Time{}
+	botwFSMu.Unlock()
 	if h3 := resolveBotwFS(); h3 != nil {
-		t.Fatal("index.html 移除后 resolveBotwFS 应返回 nil")
+		t.Fatal("index.html 移除且 TTL 过期后 resolveBotwFS 应返回 nil")
 	}
 }

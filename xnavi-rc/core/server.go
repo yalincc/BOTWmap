@@ -246,12 +246,32 @@ func hasLocalMapDir(root string) bool {
 }
 
 // botwFS BOTWmap 静态文件处理器（StripPrefix "/botw"：/botw → 首页，相对路径资源照常）
-// 惰性解析：见 resolveBotwFS（用户解压完 app/ 或修改 map_dir.txt 后刷新即生效，无需重启 xnavi）
+// 惰性解析：见 resolveBotwFS（用户解压完 app/ 或修改 map_dir.txt 后 ≤2s 刷新即生效，无需重启 xnavi）
+const botwFSCacheTTL = 2 * time.Second
+
 var (
-	botwFS       http.Handler
-	botwFSRoot   string
-	botwFSMu     sync.Mutex
+	botwFS          http.Handler
+	botwFSRoot      string
+	botwFSCheckedAt time.Time
+	botwFSMu        sync.Mutex
 )
+
+// withStaticCacheHeaders 为本地 /botw/ 静态资源补充 HTTP 缓存头（对齐 TOTKnavi）：
+// 瓦片目录缓存 7 天避免反复请求 core；HTML/JS/CSS/JSON 走 304 协商缓存确保更新及时生效。
+func withStaticCacheHeaders(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if strings.HasPrefix(p, "assets/tiles/") {
+			w.Header().Set("Cache-Control", "public, max-age=604800")
+		} else {
+			ext := strings.ToLower(filepath.Ext(p))
+			if p == "" || ext == ".html" || ext == ".js" || ext == ".css" || ext == ".json" {
+				w.Header().Set("Cache-Control", "no-cache")
+			}
+		}
+		h.ServeHTTP(w, r)
+	})
+}
 
 //go:embed mirror_fallback.html
 var mirrorFallbackHTML string
@@ -300,6 +320,10 @@ func resolveBotwFS() http.Handler {
 	botwFSMu.Lock()
 	defer botwFSMu.Unlock()
 
+	if botwFS != nil && time.Since(botwFSCheckedAt) < botwFSCacheTTL {
+		return botwFS
+	}
+
 	cands := make([]string, 0, len(botwRoots)+2)
 	if custom := customMapDir(); custom != "" {
 		cands = append(cands, custom) // 最高优先：用户自定义离线地图目录
@@ -314,10 +338,11 @@ func resolveBotwFS() http.Handler {
 		}
 		if fi, err := os.Stat(c); err == nil && fi.IsDir() {
 			if idx, idxErr := os.Stat(filepath.Join(c, "index.html")); idxErr == nil && !idx.IsDir() {
+				botwFSCheckedAt = time.Now()
 				if botwFS != nil && strings.EqualFold(botwFSRoot, c) {
 					return botwFS
 				}
-				botwFS = http.StripPrefix("/botw", http.FileServer(http.Dir(c)))
+				botwFS = http.StripPrefix("/botw", withStaticCacheHeaders(http.FileServer(http.Dir(c))))
 				botwFSRoot = c
 				logInfo("BOTWmap assets mounted: %s", c)
 				return botwFS
@@ -326,6 +351,7 @@ func resolveBotwFS() http.Handler {
 	}
 	botwFS = nil
 	botwFSRoot = ""
+	botwFSCheckedAt = time.Time{}
 	return nil
 }
 
@@ -363,10 +389,6 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if path == "/" {
 			http.Redirect(w, r, "/botw/?follow=1&game=botw", http.StatusFound)
 			return
-		}
-		// HTML 走 304 协商缓存（不重复下大文件，同时保证手机 WebView / 浏览器立即拿到新版 ?v= 入口）
-		if path == "/botw" || path == "/botw/" || strings.HasSuffix(path, ".html") {
-			w.Header().Set("Cache-Control", "no-cache")
 		}
 		fs.ServeHTTP(w, r)
 		return

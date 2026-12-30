@@ -12,6 +12,7 @@
   var DB_VER = 1;
   var STORE_PACKS = 'packs';
   var STORE_CLIPS = 'clips';
+  var MAX_PACKS = 10;
   var AUDIO_EXT_RE = /\.(mp3|wav|webm|ogg)$/i;
   var MIME_MAP = {
     mp3: 'audio/mpeg',
@@ -186,10 +187,27 @@
     }
     var deduped = Object.keys(byId).map(function (k) { return byId[k]; });
     var totalBytes = deduped.reduce(function (s, x) { return s + x.size; }, 0);
+    var finalName = (displayName && String(displayName).trim()) || cleanPackNameFromFile(file.name);
+
+    var existing = await listPacks();
+    var dup = null;
+    for (var m = 0; m < existing.length; m++) {
+      if (existing[m].name === finalName) { dup = existing[m]; break; }
+    }
+    if (dup) {
+      var okOverwrite = typeof confirm === 'function'
+        ? confirm('已存在同名语音包「' + finalName + '」，是否覆盖旧包？')
+        : true;
+      if (!okOverwrite) return null;
+      await deletePack(dup.id);
+    } else if (existing.length >= MAX_PACKS) {
+      throw new Error('自定义语音包最多保存 ' + MAX_PACKS + ' 份，请先删除旧的语音包后再导入');
+    }
+
     var packId = 'custom_' + Date.now().toString(36);
     var packMeta = {
       id: packId,
-      name: (displayName && String(displayName).trim()) || cleanPackNameFromFile(file.name),
+      name: finalName,
       count: deduped.length,
       totalBytes: totalBytes,
       createdAt: Date.now()
@@ -209,8 +227,15 @@
           blob: it.blob
         });
       }
+      function toFriendlyErr(err) {
+        if (err && (err.name === 'QuotaExceededError' || String(err).indexOf('QuotaExceeded') >= 0)) {
+          return new Error('浏览器本地存储空间不足，请先删除不需要的语音包后重试');
+        }
+        return err || new Error('保存语音包失败');
+      }
       tx.oncomplete = function () { resolve(); };
-      tx.onerror = function () { reject(tx.error || new Error('保存语音包失败')); };
+      tx.onerror = function () { reject(toFriendlyErr(tx.error)); };
+      tx.onabort = function () { reject(toFriendlyErr(tx.error)); };
     });
 
     return packMeta;

@@ -647,6 +647,7 @@
         var f = this.files && this.files[0];
         if (!f || !window.VoiceCustom) return;
         window.VoiceCustom.importZip(f).then(function (meta) {
+          if (!meta) return;
           cfg.enabled = true;
           cfg.pack = meta.id;
           return refreshCustomPacks().then(function () {
@@ -673,7 +674,8 @@
         b.type = 'button';
         b.className = 'st-opt' + (cfg.pack === pk.id ? ' sel' : '');
         b.style.cssText = 'padding:2px 7px;font-size:11.5px';
-        b.textContent = '★ ' + pk.name;
+        var sizeLabel = pk.totalBytes > 0 ? ' (' + (pk.totalBytes / (1024 * 1024)).toFixed(1) + ' MB)' : '';
+        b.textContent = '★ ' + pk.name + sizeLabel;
         b.addEventListener('click', function () {
           cfg.enabled = true;
           cfg.pack = pk.id;
